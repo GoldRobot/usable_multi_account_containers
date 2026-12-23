@@ -9,7 +9,7 @@ on:
       tag:
         description: Candidate version tag (tests only by default)
         required: true
-        default: v0.1.6
+        default: v0.1.7
         type: string
       publish_existing_tag:
         description: Publish this version after all checks pass
@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.1.6' }}
+  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.1.7' }}
 
 jobs:
   verify:
@@ -74,6 +74,11 @@ jobs:
         id: firefox
         with:
           firefox-version: latest
+      - name: Left and middle click the real 0.1.6 GitHub XPI from an assigned tab
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        shell: bash
+        run: python tests/browser/release_clicks.py --firefox "$FIREFOX" --addon "dist/candidate/umac-${TAG#v}.xpi"
       - name: Exercise candidate in disposable Firefox profiles
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
@@ -261,7 +266,9 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "target=$TAG" >> "$GITHUB_OUTPUT"
           notes="Experimental. Download the signed XPI and install it from about:addons. See docs/acceptance.md before relying on proxy isolation."
-          if [[ "$TAG" == v0.1.6 ]]; then
+          if [[ "$TAG" == v0.1.7 ]]; then
+            notes="Keep original tab when switching containers is on by default in Site rules. Turn it off to close the original after a new page opens. Downloads keep the source page and Back history in both modes. Empty redirect tabs are cleaned up. Firefox still controls XPI installation. Use Check for Updates in about:addons if a cross-container install link does not prompt. $notes"
+          elif [[ "$TAG" == v0.1.6 ]]; then
             notes="Downloads without a tab keep their named container’s proxy. For No Container, Firefox assignments take priority over local proxy routes on each hop. Cookies stay in the original store. Unrelated rules no longer block background downloads. Browser-owned requests can skip HTTP Basic proxy authentication hooks. If 0.1.5 blocks this update, download the signed XPI using another browser and install it over the existing extension without uninstalling it. $notes"
           elif [[ "$TAG" == v0.1.5 ]]; then
             notes="Firefox assignments take priority. Matching inheritance keeps a known named source for links, typed addresses and redirects. Otherwise the local assignment or No Container applies. Removed the automatic chooser and implicit same-site retention. Reopen once is still available. If 0.1.4 blocks automatic updates, install the signed XPI over the existing extension without uninstalling it. $notes"

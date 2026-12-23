@@ -38,6 +38,12 @@ def smoke(b, lab):
         wait("!$('dialog').open")
 
     wait("$('#new-rule')")
+    require(js("return $('#keep-original-tab').checked"), "Expected the default-on checkbox")
+    click("#keep-original-tab")
+    until(lambda: b.message(op="state")["settings"]["keepOriginalTab"] is False, "checkbox save")
+    b.call("browsingContext.reload", context=b.ui, wait="complete")
+    wait("$('#keep-original-tab') && !$('#keep-original-tab').checked")
+    print("PASS  Keep original tab defaults on and remembers the unchecked preference")
     click('a[href="#containers"]')
     click("#new-container")
     wait("$('#identity-editor')")

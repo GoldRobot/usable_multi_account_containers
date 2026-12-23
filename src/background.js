@@ -3,6 +3,7 @@ import {controller,web} from './events.js';
 import {empty,reconcile,validate,backup,preview,restore} from './settings.js';
 import {network} from './network.js';
 import {nameOf} from './ui/model.js';
+import {transfers} from './transfers.js';
 
 const b=browser, identities=b.contextualIdentities;
 const model={settings:null,revision:0,associations:null,paused:true};
@@ -29,8 +30,9 @@ function route({tabId,record,decision,revision}) {
     await replace(record,record.input,decision.routes[0].target);
   }).catch(()=>notify(tabId,'Routing stopped. Check container and network settings, then retry.'));
 }
-const engine=controller(model,{route,notify});
+const engine=controller(model,{route,notify,visit:record=>moves.visit(record)});
 const {nav}=engine;
+const moves=transfers({tabs:b.tabs,nav,queue,notice:id=>notices.get(id),notify});
 Object.assign(guard,engine,{fault:id=>notify(id,'Routing stopped. Review settings and permissions.')});
 
 function activate(settings) {
@@ -87,7 +89,7 @@ async function normalTab(id) {
   return tab;
 }
 
-async function replace(record,input,target,link=false) {
+async function replace(record,input,target,{link=false,retry=false}={}) {
   const {tabId:id,token}=record;
   const valid=()=>link || nav.get(id,token);
   if (locks.has(id) || !valid()) throw Error('Navigation changed. Review the current destination.');
@@ -99,17 +101,22 @@ async function replace(record,input,target,link=false) {
     tab=await b.tabs.create({url:'about:blank',cookieStoreId:target,windowId:old.windowId,
       active:false,index:old.index+1,pinned:link?false:old.pinned});
     if (!valid() || tab.incognito || tab.cookieStoreId!==target) throw Error();
+    // Retrying a live, stalled channel must still retire that connection
+    // when the new document opens. An automatic move was already canceled.
+    const parent=moves.start(tab,old,record,input,model.settings.keepOriginalTab && !retry,link);
     engine.arm(tab.id,input,target);
-    await b.tabs.update(tab.id,{url:input.url,active:link || old.active});
+    await b.tabs.update(tab.id,{url:input.url});
     if (!valid()) throw Error();
     if (!link) {
       const item=undo.get(id);
       if (item) undo.set(tab.id,item);
-      await b.tabs.remove(id);
+      // Another redirect switched containers before this tab displayed
+      // anything. The last tab now owns the original source.
+      if (parent && old.url==='about:blank' && !old.active) await b.tabs.remove(id);
     }
     return tab.id;
   } catch {
-    if (tab) await b.tabs.remove(tab.id).catch(()=>{});
+    if (tab && moves.forget(tab.id)) await b.tabs.remove(tab.id).catch(()=>{});
     throw Error('Could not reopen safely. Original tab preserved.');
   } finally { locks.delete(id); }
 }
@@ -149,7 +156,8 @@ async function execute(m,tracker=nav) {
   try {
     if (!tracker.get(id,token)) throw Error('The destination changed.');
     if (result.blocked) throw Error(result.blocked);
-    const dest=p.retry?await replace(record,p.input,result.target,tracker!==nav):id;
+    const dest=p.retry?await replace(record,p.input,result.target,
+      {link:tracker!==nav,retry:record.pending}):id;
     if (assigned) {
       if (tracker!==nav && undo.has(id)) undo.set(dest,undo.get(id));
       notify(dest,message);
@@ -223,11 +231,14 @@ for (const ev of [identities.onCreated,identities.onUpdated,identities.onRemoved
     queue(()=>sync(!model.settings));
   });
 b.tabs.onCreated.addListener(engine.created);
+b.tabs.onUpdated.addListener(moves.updated,{properties:['url','status']});
 b.tabs.onRemoved.addListener(id=>{
+  moves.forget(id);
   engine.close(id);
   undo.delete(id);
   notices.delete(id);
 });
 b.webRequest.onBeforeRedirect.addListener(engine.redirect,filter);
+b.webRequest.onResponseStarted.addListener(moves.response,{...filter,types:['main_frame']});
 b.webRequest.onCompleted.addListener(d=>engine.end(d,true),filter);
 b.webRequest.onErrorOccurred.addListener(d=>engine.end(d,false),filter);

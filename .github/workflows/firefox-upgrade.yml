@@ -92,3 +92,14 @@ jobs:
           python tests/browser/upgrade.py --firefox "$FIREFOX" --addon previous.xpi --rule "$RULE" \
             --previous "${PREVIOUS#v}" --target "${TARGET#v}" --previous-sha "$BEFORE_SHA" --target-sha "$AFTER_SHA"
           echo "Firefox on $RUNNER_OS updated $PREVIOUS to $TARGET via GitHub Releases with the site assignment $RULE. The signature, Settings label, saved container assignment and XPI SHA-256 passed after restart." >> "$GITHUB_STEP_SUMMARY"
+      - name: Left and middle click the published XPI with the signed extension
+        if: inputs.rule == 'enabled' && inputs.target == 'v0.1.7'
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+          AFTER_SHA: ${{ steps.releases.outputs.target }}
+        run: |
+          curl --retry 4 -fsSL --proto '=https' --max-time 60 \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$TARGET/umac-${TARGET#v}.xpi" -o published.xpi
+          echo "$AFTER_SHA  published.xpi" | sha256sum --check
+          python tests/browser/release_clicks.py --firefox "$FIREFOX" --addon published.xpi --signed --asset "${TARGET#v}"

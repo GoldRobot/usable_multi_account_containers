@@ -372,7 +372,8 @@ def scenario(browser, lab, blank, args):
     else:
         tab_id, ctx = tab_for(browser, url, "A")
         require(lab.hits(path=start), "Initial document never arrived")
-        require(ctx != blank and len(browser.tabs()) == 2, "Initial tab not replaced cleanly")
+        until(lambda:len(browser.tabs()) == 2, "Empty starter tab replaced")
+        require(ctx != blank, "Initial tab not replaced cleanly")
         if case == "preconnect":
             observe(lab, args)
             image = json.dumps(lab.url("hint", "pixel-hint"))
@@ -399,12 +400,14 @@ def scenario(browser, lab, blank, args):
             next_url = lab.url("shared" if inherited else "b", "land")
             _, end = tab_for(browser, next_url, "A" if inherited else "B")
             require(lab.hits(path="land"), "Click did not reach a destination")
-            require(len(browser.tabs()) == 2 and (ctx == end) == inherited, "Wrong tab state")
+            require(len(browser.tabs()) == (2 if inherited else 3) and (ctx == end) == inherited, "Wrong tab state")
+            if not inherited:
+                require(any(t['context'] == ctx and t['url'] == url for t in browser.tabs()), "Original tab lost")
             if inherited:
                 assign_shared(browser, lab)
                 from_default(browser, lab, next_url)
                 tab_for(browser, next_url, "B")
-                require(len(browser.tabs()) == 3, "Wrong tab count")
+                require(len(browser.tabs()) == 4, "Wrong tab count")
     observe(lab, args)
 
 

@@ -4,6 +4,12 @@ The GitHub repository is public. Anyone can download the XPI. Mozilla signs the 
 
 Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
 
+## Updating to 0.1.7
+
+In Firefox, open **about:addons → gear → Check for Updates**. **Site rules → Keep original tab when switching containers** defaults to on. Uncheck it to close the original once the destination displays a page. An attachment or an unsuccessful XPI install keeps the original page in both modes.
+
+The Linux and Windows jobs exercise real left and middle clicks from an assigned GitHub Releases page. They check the GitHub redirect, the response in No Container, the remaining tabs, focus, unsaved input and Back. Firefox can decline an inline XPI after a cross-container redirect loses its click gesture. The test never grants install permission. Separate tests check the saved bytes of ordinary redirected downloads and Firefox's signed update from the GitHub feed.
+
 ## Moving from 0.1.1–0.1.5 to 0.1.6
 
 The installed version handles the update download. If it blocks the XPI, use another browser to download the [signed 0.1.6 XPI](https://github.com/GoldRobot/usable_multi_account_containers/releases/download/v0.1.6/umac-0.1.6.xpi) and install it over the existing copy in Firefox. Keep the existing rules and proxy settings.

@@ -79,6 +79,9 @@ def main():
                         ([] if mode=='post' else ['B' if mode=='middle' else 'A']),'Wrong request(s)')
                 require(len(browser.tabs())==(2 if mode in ('post','frame') else 3), 'Unexpected tab count')
                 require(any(t['context']==ctx for t in browser.tabs()), 'Source tab closed')
+                if mode=='middle':
+                    require(browser.evaluate(browser.ui,'browser.tabs.query({active:true}).then(t=>t[0].url)')==source,
+                            'Middle click stole focus')
                 lab.record('runner','verified')
         finally:
             print(json.dumps(lab.events,indent=1))

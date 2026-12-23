@@ -130,6 +130,7 @@ def upgrade_from_file(browser, lab, args):
         if index == 0:
             configure(browser, lab, args)
             saved = browser.message(op='state')['settings']
+            saved.setdefault('keepOriginalTab', True)
             require(saved['profiles'] and saved['inheritance'] and any(r['enabled'] for r in saved['assignments']),
                     'Missing live settings in the starting release')
             browser.call('browsingContext.close', context=browser.ui)

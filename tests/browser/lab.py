@@ -244,6 +244,11 @@ class Lab(contextlib.ExitStack):
                     return self.hold("stall")
                 if path == "redirect":
                     return self.reply("", status=302, headers=[("Location", lab.url("b", "land"))])
+                if path.startswith("release-"):
+                    return self.reply("", status=302, headers=[("Location", lab.url("other", path[8:]))])
+                if path.startswith("attachment-"):
+                    return self.reply("downloaded via " + name, "application/octet-stream", headers=[
+                        ("Content-Disposition", f'attachment; filename="{path}.bin"')])
                 if path.startswith("pixel-"):
                     return self.reply('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
                                       "image/svg+xml")

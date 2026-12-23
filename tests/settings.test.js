@@ -9,6 +9,15 @@ const P = 'firefox-container-2';
 const A = 'alpha';
 const B = 'beta';
 
+test('Old settings and backups default to keeping the tab, an explicit off survives export',()=>{
+  const legacy=empty();
+  delete legacy.keepOriginalTab;
+  assert.equal(validate(legacy).keepOriginalTab,true);
+  assert.equal(preview(empty(),legacy).backup.keepOriginalTab,true);
+  assert.equal(validate(backup({...legacy,keepOriginalTab:false}),true).keepOriginalTab,false);
+  for (const bad of [null,1,'false']) assert.throws(()=>validate({...legacy,keepOriginalTab:bad}));
+});
+
 function fixture() {
   const account = id => ({
     id, name: id, host: 'Proxy.Example.', port: 1080, auth: 'password',

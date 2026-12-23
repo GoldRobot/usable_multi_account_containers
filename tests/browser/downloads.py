@@ -7,7 +7,7 @@ from firefox import manifest_for, session
 from firefox_priority import verify_addon
 from lab import Lab, require, until
 from product import calibrate
-from scenarios import configure
+from scenarios import configure, tab_for
 from signed_install import browser_window, install, ID
 
 
@@ -29,6 +29,49 @@ def download(b, win, url, store, browser_owned):
         } catch (e) { return String(e); }
     })()""" % (json.dumps(url), context, json.dumps(browser_owned)))
     return result
+
+
+def click_downloads(b, lab, win):
+    b.evaluate(win, """(()=>{
+        Services.prefs.setIntPref("browser.download.folderList",2);
+        Services.prefs.setStringPref("browser.download.dir",PathUtils.profileDir);
+        Services.prefs.setBoolPref("browser.download.useDownloadDir",true);
+        return true;
+    })()""")
+    source=lab.url('a','home')
+    b.evaluate(b.ui,'browser.tabs.create({url:%s,cookieStoreId:%s}).then(t=>t.id)' %
+               (json.dumps(source),json.dumps(b.stores['A'])))
+    tab,ctx=tab_for(b,source,'A')
+    b.call('browsingContext.activate',context=ctx)
+    def ids():
+        return b.evaluate(b.ui,'browser.tabs.query({}).then(ts=>ts.map(t=>t.id))')
+    original=ids()
+    for keep in (True,False):
+        state=b.message(op='state')
+        state['settings']['keepOriginalTab']=keep
+        b.message(op='save',settings=state['settings'],revision=state['revision'])
+        for button in (0,1):
+            name=f'attachment-{int(keep)}-{button}'
+            dest=lab.url('a','release-'+name)
+            x,y=b.evaluate(ctx,"""(()=>{
+                const link=document.querySelector('#b');
+                link.href=%s;
+                const r=link.getBoundingClientRect();
+                return [Math.floor(r.x+r.width/2),Math.floor(r.y+r.height/2)];
+            })()""" % json.dumps(dest))
+            b.call('input.performActions',context=ctx,actions=[dict(type='pointer',id='mouse',
+                parameters=dict(pointerType='mouse'),actions=[dict(type='pointerMove',x=x,y=y),
+                dict(type='pointerDown',button=button),dict(type='pointerUp',button=button)])])
+            until(lambda:b.evaluate(win,"""(async()=>{
+                const file=PathUtils.join(PathUtils.profileDir,%s);
+                return await IOUtils.exists(file) && await IOUtils.readUTF8(file)==='downloaded via C';
+            })()""" % json.dumps(name+'.bin')), 'saved attachment in No Container',15)
+            until(lambda:ids()==original, 'unused tabs closed')
+            require(b.evaluate(b.ui,'browser.tabs.query({active:true}).then(ts=>ts[0].id)')==tab and
+                    b.evaluate(ctx,'location.href')==source, 'Lost active original tab')
+            require([r['endpoint'] for r in lab.hits(path='release-'+name)]==['A'] and
+                    [r['endpoint'] for r in lab.hits(path=name)]==['C'],'Wrong download route')
+            print('PASS: saved redirected attachment, button',button,'keep original',keep,flush=True)
 
 
 def trials(b, lab, win):
@@ -102,6 +145,7 @@ def main():
         else:
             browser.install(args.addon)
         configure(browser, lab, args)
+        click_downloads(browser, lab, win)
         trials(browser, lab, win)
 
 

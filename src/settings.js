@@ -42,10 +42,12 @@ export function profile(p, importing = false) {
   }
   return result;
 }
-export const empty = () => ({version:1, containers:[], profiles:[], assignments:[], inheritance:[]});
+export const empty = () => ({version:1, keepOriginalTab:true, containers:[], profiles:[], assignments:[], inheritance:[]});
 
 export function validate(data, importing = false) {
-  fields(data, 'version containers profiles assignments inheritance');
+  fields(data, 'version keepOriginalTab containers profiles assignments inheritance');
+  const {keepOriginalTab=true} = data; // Also migrate settings and backups from 0.1.6.
+  check(typeof keepOriginalTab === 'boolean');
   check(data.version === 1, 'Expected version 1 settings.');
   const ids = unique(data.containers);
   unique(data.profiles);
@@ -64,7 +66,7 @@ export function validate(data, importing = false) {
   const assignments = validateRules(data.assignments);
   for (const r of assignments) check(r.target === DEFAULT || ids.has(r.target),
     'An assignment lacks a container mapping.');
-  return {version:1, containers, profiles, assignments, inheritance:validateRules(data.inheritance,false)};
+  return {version:1, keepOriginalTab, containers, profiles, assignments, inheritance:validateRules(data.inheritance,false)};
 }
 
 export function reconcile(settings, identities) {
@@ -89,6 +91,7 @@ export function backup(settings) {
 export function preview(old, data) {
   const clean = validate(data,true);
   const changes = ['Replace all rules and profiles. Unmapped Firefox identities and site data remain.'];
+  changes.push('Keep original tab when switching containers · '+(clean.keepOriginalTab?'on':'off'));
   for (const key of ['assignments','inheritance','profiles']) {
     changes.push(key+' · '+old[key].length+' → '+clean[key].length);
     for (const row of clean[key]) {

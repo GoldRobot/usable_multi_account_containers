@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Navigation} from '../src/navigation.js';
+import {transfers} from '../src/transfers.js';
+
+function setup(keep=true) {
+  const nav=new Navigation();
+  const old={id:1,windowId:3,cookieStoreId:'A',active:true,url:'https://example.org/'};
+  const dest={id:2,windowId:3,cookieStoreId:'B',active:false,url:'about:blank',status:'complete'};
+  const open=new Map([[1,old],[2,dest]]);
+  const tabs={get:async id=>open.get(id),remove:async id=>open.delete(id),
+    update:async(id,data)=>Object.assign(open.get(id),data)};
+  let next=Promise.resolve();
+  const queue=fn=>next=next.then(fn);
+  const moves=transfers({tabs,nav,queue,notice:()=>null});
+  const input={url:'https://example.net/download',sourceId:'A'};
+  const record=nav.begin(old.id,'original',input,'B');
+  moves.start(dest,old,record,input,keep,false);
+  const req={requestId:'replacement',tabId:dest.id,type:'main_frame',url:input.url,input};
+  moves.visit(req);
+  function display() {
+    dest.url=input.url;
+    moves.updated(dest.id,{url:dest.url},dest);
+  }
+  return {nav,moves,req,old,dest,open,display,flush:()=>next};
+}
+
+test('Switch only after a response and a displayed page, regardless of event order',async()=>{
+  for (const keep of [true,false]) for (const responseFirst of [true,false]) {
+    const {open,moves,req,display,flush,dest,nav}=setup(keep);
+    const response=()=>moves.response(req);
+    const [first,second]=responseFirst?[response,display]:[display,response];
+    first();
+    await flush();
+    assert.ok(open.has(1) && !dest.active);
+    second();
+    await flush();
+    assert.equal(open.has(1),keep);
+    assert.ok(dest.active);
+    if (keep) assert.equal(nav.get(1),null);
+  }
+});
+
+test('Do not steal focus or close a source used for another navigation',async()=>{
+  const {nav,req,open,moves,display,flush,dest}=setup(false);
+  moves.response(req);
+  const newer=nav.begin(1,'later',{url:'https://example.com/',sourceId:'A'},'A');
+  display();
+  await flush();
+  assert.ok(open.has(1) && !dest.active);
+  assert.equal(nav.get(1),newer);
+});
+
+test('Delayed cleanup touches only a still-unused blank and never the download source',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  for (const mode of ['empty','selected','loading','reused']) {
+    const {open,moves,req,dest,flush}=setup(false);
+    moves.response(req);
+    moves.updated(2,{status:'complete'},dest);
+    if (mode==='selected') dest.active=true;
+    if (mode==='loading') dest.status='loading';
+    if (mode==='reused') moves.visit({...req,requestId:'other'});
+    t.mock.timers.tick(1000);
+    await flush();
+    assert.ok(open.has(1));
+    assert.equal(open.has(2),mode!=='empty');
+  }
+});

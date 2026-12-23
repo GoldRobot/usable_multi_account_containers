@@ -162,6 +162,17 @@ function rules() {
   return div("stack",
     heading("Site rules","Firefox assignments win, followed by inheritance, local assignments and No Container. Within each list, exact hosts win over matching domains.",
       button("Add rule",()=>editRule(),"primary",{id:"new-rule"})),
+    div("stack",
+      check("keepOriginalTab","Keep original tab when switching containers",settings.keepOriginalTab,{
+        id:"keep-original-tab", onchange:async e=>{
+          const box=e.target;
+          box.disabled=true;
+          await save({keepOriginalTab:box.checked});
+          box.checked=settings.keepOriginalTab;
+          box.disabled=false;
+        }
+      }),
+      note("Keep the page and its Back history open beside the destination. Turn off to close it once the new page opens. Downloads keep the original page either way.")),
     row(switchList("assignments","Assignments"),switchList("inheritance","Inheritance")),
     note(assigning ? "Choose a named container or an explicit No Container exception." :
       "Keep the named source container for matching destinations, including links, redirects and typed addresses. Without a named source, the local assignment or No Container applies."),

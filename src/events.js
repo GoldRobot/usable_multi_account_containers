@@ -72,6 +72,7 @@ export function controller(model, effects) {
       forced && forced.target!==chosen.target ? 'The chosen route is no longer permitted.' : chosen.blocked;
     const target = chosen.target;
     const record = nav.begin(id,requestId,input,target,method);
+    effects.visit?.(record);
     const deny = !!reason || actual!==target;
     const entry = {...binding,record,decision,deny,
       error:reason,profile:deny?null:network(s,target).profile};

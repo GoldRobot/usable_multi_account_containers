@@ -30,9 +30,9 @@ async function setup({broken=false}={}) {
     menus:{onShown:event(),onClicked:event(),create:resolved,update:resolved,refresh:resolved},
     proxy:broken?undefined:{onRequest:event()},
     webRequest:Object.fromEntries(['onBeforeRequest','onBeforeSendHeaders','onAuthRequired','onBeforeRedirect',
-      'onErrorOccurred','onCompleted'].map(name=>[name,event()])),
+      'onErrorOccurred','onCompleted','onResponseStarted'].map(name=>[name,event()])),
     tabs:{
-      onRemoved:event(),onCreated:event(),query:async()=>[...tabs.values()],get:async id=>tabs.get(id),
+      onRemoved:event(),onCreated:event(),onUpdated:event(),query:async()=>[...tabs.values()],get:async id=>tabs.get(id),
       create:async options=>{
         actions.push('create');
         const t={...options,id:++index};
@@ -102,7 +102,15 @@ test('A broader losing rule retries a stalled tab in the exact winner and never 
     const result=await message('execute',{token,command:broad});
     assert.match(result.message,/Assignment saved/);
     assert.deepEqual(read().assignments.map(r=>r.target),['P','W']);
-    assert.deepEqual(actions,complete?[]:['create','update','remove 1']);
+    assert.deepEqual(actions,complete?[]:['create','update']);
+    if (!complete) {
+      const d={...eventData,tabId:2,requestId:'retry'};
+      start(d);
+      api.webRequest.onResponseStarted.fire(d);
+      api.tabs.onUpdated.fire(2,{url:d.url},tabs.get(2));
+      await message('state');
+      assert.ok(!tabs.has(1));
+    }
     const tab=[...tabs.values()][0];
     assert.equal(tab.cookieStoreId,'P');
     assert.equal(tab.url,eventData.url);

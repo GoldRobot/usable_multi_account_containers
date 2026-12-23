@@ -62,7 +62,15 @@ Use the toolbar, a link menu or a tab menu while a page is connecting. Menu comm
 
 Only named identities appear as reopen targets. Edit a No Container assignment in settings. If a form cannot be transferred, open the target container first and resubmit there. Requests whose original method is unknown, including some tabs opened before installation, cannot be replayed safely.
 
-### Downloads and background requests in 0.1.6
+### Keeping the original tab in 0.1.7
+
+**Site rules → Keep original tab when switching containers** is on by default, including after updating from 0.1.6. A page that opens in a different container gets an adjacent tab. The original keeps its history and unsaved edits. Middle-clicks stay in the background when Firefox opens them there. An empty starting tab is replaced, and links that stay in the same container work as usual.
+
+Turn the checkbox off to close the original after a destination page opens. In either mode, downloads keep the original page. Unused temporary tabs are removed when they finish empty. An explicit retry of a stalled request still replaces the stalled tab after the new page opens, so the old connection closes. The setting is saved locally and included in backups.
+
+Redirects still follow site rules. If GitHub is assigned and `release-assets.githubusercontent.com` is unassigned, its files use No Container. For an inline XPI, reopening the redirect can lose the user gesture Firefox requires for installation. Use **about:addons → gear → Check for Updates** to update the extension directly.
+
+### Downloads and background requests since 0.1.6
 
 Firefox can report a download without an associated tab. The extension leaves its existing cookie store intact and selects only a network route.
 
