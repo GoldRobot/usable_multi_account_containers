@@ -266,7 +266,13 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "target=$TAG" >> "$GITHUB_OUTPUT"
           notes="Experimental. Download the signed XPI and install it from about:addons. See docs/acceptance.md before relying on proxy isolation."
-          if [[ "$TAG" == v0.1.7 ]]; then
+          if [[ "$TAG" == v0.1.8 ]]; then
+            notes="**Site rules → Keep empty destination tabs open** is on by default, including after an upgrade. If a download or blocked installation leaves the destination empty, that tab stays open in the background. Turn this option off to restore automatic cleanup. Your original-tab preference stays unchanged. No new permissions are required.
+
+          Firefox can still decline an XPI installation after a container switch without showing a prompt. To update, use **about:addons → gear → Check for Updates**.
+
+          $notes"
+          elif [[ "$TAG" == v0.1.7 ]]; then
             notes="Keep original tab when switching containers is on by default in Site rules. Turn it off to close the original after a new page opens. Downloads keep the source page and Back history in both modes. Empty redirect tabs are cleaned up. Firefox still controls XPI installation. Use Check for Updates in about:addons if a cross-container install link does not prompt. $notes"
           elif [[ "$TAG" == v0.1.6 ]]; then
             notes="Downloads without a tab keep their named container’s proxy. For No Container, Firefox assignments take priority over local proxy routes on each hop. Cookies stay in the original store. Unrelated rules no longer block background downloads. Browser-owned requests can skip HTTP Basic proxy authentication hooks. If 0.1.5 blocks this update, download the signed XPI using another browser and install it over the existing extension without uninstalling it. $notes"
