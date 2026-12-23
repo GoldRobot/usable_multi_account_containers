@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import uuid
 import zipfile
 
@@ -84,9 +85,27 @@ def manifest_for(addon):
 
 
 @contextlib.contextmanager
+def disposable_directory():
+    """Firefox subprocesses can hold cache files briefly after shutdown on Windows."""
+    directory = tempfile.TemporaryDirectory()
+    try:
+        yield Path(directory.name).resolve()
+    finally:
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                directory.cleanup()
+                break
+            except OSError as error:
+                if getattr(error, "winerror", None) not in (5, 32, 145) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.2)
+
+
+@contextlib.contextmanager
 def session(lab, args):
     with contextlib.ExitStack() as stack:
-        root = Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
+        root = stack.enter_context(disposable_directory())
         profile = root / "profile"
         profile.mkdir()
         lab.allow_connect = args.case in ("connect", "connect-accounts")
@@ -163,4 +182,7 @@ def session(lab, args):
             yield driver
         finally:
             with contextlib.suppress(Exception):
-                driver.call("session.end")
+                # Give Firefox and its content processes a chance to release the profile.
+                # The ExitStack still terminates a stuck process before directory cleanup.
+                driver.call("browser.close")
+                proc.wait(timeout=15)

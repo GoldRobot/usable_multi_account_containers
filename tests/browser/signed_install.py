@@ -4,10 +4,9 @@ import json
 import os
 from pathlib import Path
 import subprocess as sp
-import tempfile
 import uuid
 
-from firefox import Browser, manifest_for
+from firefox import Browser, disposable_directory, manifest_for
 from lab import require, until
 from websockets.sync.client import connect
 
@@ -110,5 +109,5 @@ if __name__ == '__main__':
     parser.add_argument('--firefox', required=True, type=Path)
     parser.add_argument('--addon', required=True, type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory() as td:
-        run(args.firefox.resolve(), args.addon.resolve(), Path(td).resolve())
+    with disposable_directory() as profile:
+        run(args.firefox.resolve(), args.addon.resolve(), profile)
