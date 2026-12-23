@@ -1,4 +1,4 @@
-name: Prepare v0.1.1-recovery
+name: Remove temporary recovery tag
 on:
   push:
     branches: ['automation/github-releases']
@@ -6,25 +6,17 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 jobs:
-  tag:
+  cleanup:
     if: github.repository == 'GoldRobot/usable_multi_account_containers' && github.ref == 'refs/heads/automation/github-releases'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
-      - name: Tag the approved master commit and start the Firefox workflow on that tag
+      - name: Remove only this run's temporary tag
         env:
           GH_TOKEN: ${{ github.token }}
-          EXPECTED: fae6e2dc945142eadf5e8be828da3e6fd85f0631
         shell: bash
         run: |
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)" = "$EXPECTED"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.1.1-recovery" --jq .object.sha)" = "659b2a6d54e3152058e97fb89b7d4df0f0cc1d8b"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.1.1-recovery" --jq .object.sha)" = "fae6e2dc945142eadf5e8be828da3e6fd85f0631"
           gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/v0.1.1-recovery"
-          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/v0.1.1-recovery -f sha="$EXPECTED" --jq .ref
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.1.1-recovery" --jq .object.sha)" = "$EXPECTED"
-          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/firefox-release.yml/dispatches" --input - <<'JSON'
-          {"ref":"v0.1.1-recovery","inputs":{"tag":"v0.1.1","publish_existing_tag":true,"retrieve_signed":true}}
-          JSON
