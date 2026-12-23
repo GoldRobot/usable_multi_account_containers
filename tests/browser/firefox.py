@@ -43,21 +43,20 @@ class Browser:
         return self.call("browsingContext.getTree", maxDepth=0)["contexts"]
 
     def initial_tab(self):
-        # The BiDi port can open before Firefox has attached the initial document.
-        # Wait only for startup, before any navigation, product install or measurement.
-        def ready():
-            for tab in self.tabs():
-                ctx = tab.get("context")
-                if not isinstance(ctx, str) or not ctx or tab.get("url") != "about:blank":
-                    continue
-                try:
-                    if self.evaluate(ctx, "document.readyState === 'complete' && document.baseURI === 'about:blank'"):
-                        return ctx
-                except DriverError:
-                    continue
-            return None
-
-        return until(ready, "initial blank tab and document", 30)
+        # Request an explicit tab. The startup context may be provisional or a
+        # first-run page, particularly on Windows. Do this before calibration.
+        current = self.tabs()
+        if len(current) != 1 or current[0].get("url") != "about:blank" or not current[0].get("context"):
+            import sys
+            print("Startup contexts:", [(t.get("url", "").split("?")[0][:100], bool(t.get("context")))
+                                        for t in current], file=sys.stderr)
+        ctx = self.new()
+        for tab in current:
+            if tab.get("context") and tab["context"] != ctx:
+                self.call("browsingContext.close", context=tab["context"])
+        until(lambda: [t["context"] for t in self.tabs()] == [ctx], "single lab tab")
+        until(lambda: self.evaluate(ctx, "document.readyState === 'complete'"), "ready lab document")
+        return ctx
 
     def new(self):
         return self.call("browsingContext.create", type="tab")["context"]

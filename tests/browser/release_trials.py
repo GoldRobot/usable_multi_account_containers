@@ -19,13 +19,18 @@ def main():
     # Mozilla NSS certutil is installed only on the Linux runner.
     tls = os.name != "nt"
     cases = CASES + (TLS if tls else [])
+    failed = []
     for i, case in enumerate(cases, 1):
         print(f"Trial {i}/{len(cases)}: {case}", flush=True)
         cmd = [sys.executable, "tests/browser/product.py", "--firefox", args.firefox,
                "--addon", package, "--case", *case.split()]
         if tls:
             cmd.append("--doh")
-        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
+        result = subprocess.run(cmd, stdout=subprocess.DEVNULL)
+        if result.returncode:
+            failed.append(case)
+    if failed:
+        sys.exit("Failed Firefox trials: " + ", ".join(failed))
 
 
 if __name__ == "__main__":
