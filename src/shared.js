@@ -62,7 +62,9 @@ export function project(settings,meta,removed) {
     if (oldNames[id] && oldNames[id]!==name) snapshot.renames.push({from:oldNames[id],to:name});
     snapshot.profiles.push(name);
   }
-  if (removed && reverse.has(removed)) deleted.add(reverse.get(removed));
+  for (const id of [...(meta.deferredRemovals??[]),removed])
+    if (id && reverse.has(id)) deleted.add(reverse.get(id));
+  delete meta.deferredRemovals;
   for (const c of settings.containers) {
     if (c.missing) continue;
     if (meta.unlinked?.includes(c.id) && !settings.assignments.some(r=>r.target===c.id)) continue;

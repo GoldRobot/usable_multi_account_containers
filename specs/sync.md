@@ -16,7 +16,7 @@ Show both configurations, proposed mappings, conflicts, missing profiles and the
 
 **Given** a reviewed upload, **when** another change arrives before confirmation, **then** require another preview.
 
-Checks · [SYNC-002 review invalidated](../tests/sync-pair.test.js) · [join](../tests/browser/sync_pair.py)
+Checks · [SYNC-002 reconnect](../tests/sync-pair.test.js) · [SYNC-002 review invalidated](../tests/sync-pair.test.js) · [join](../tests/browser/sync_pair.py)
 
 ## SYNC-003 Portable container identity
 
@@ -32,7 +32,7 @@ Only an explicit uncontested deletion of a linked UUID triggers automatic tab cl
 
 **Given** open Work and Personal tabs, **when** an explicit Work deletion arrives, **then** close Work immediately even with unsaved edits and preserve Personal. Missing sync keys never authorize this.
 
-Checks · [SYNC-004 close only linked](../tests/sync.test.js) · [SYNC-004 refused closure](../tests/sync.test.js) · [SYNC-004 a missing](../tests/sync.test.js) · [incoming](../tests/browser/settings_sync.py) · [trial](../tests/browser/sync_pair.py)
+Checks · [SYNC-004 close only linked](../tests/sync.test.js) · [SYNC-004 refused closure](../tests/sync.test.js) · [SYNC-004 retry needs](../tests/sync-pair.test.js) · [SYNC-004 a missing](../tests/sync.test.js) · [incoming](../tests/browser/settings_sync.py) · [trial](../tests/browser/sync_pair.py)
 
 ## SYNC-005 Local proxy configuration
 
@@ -56,4 +56,4 @@ Version shared data independently of the add-on. Pause both directions and make 
 
 **Given** unsupported peer data, **when** an open popup attempts an assignment, **then** reject the write without overwriting peer data or applying a deletion.
 
-Checks · [SYNC-007 incompatible startup](../tests/sync.test.js) · [incompatible](../tests/browser/settings_sync.py)
+Checks · [SYNC-007 incompatible startup](../tests/sync.test.js) · [SYNC-007 keep an explicit](../tests/sync-pair.test.js) · [incompatible](../tests/browser/settings_sync.py)

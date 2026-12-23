@@ -62,6 +62,47 @@ test('SYNC-004 sequential rename and deletion from one writer share a local ackn
   assert.deepEqual(result.sync.conflicts,[]);
 });
 
+test('SYNC-004 retry needs a current deletion record before closing any tabs',async()=>{
+  const h=await boot();
+  const {id}=await h.api.tabs.create({cookieStoreId:'W',active:false,url:'https://work.test/'});
+  const removal=records({...snapshot(),deleted:[work],containers:snapshot().containers.slice(1)});
+  h.d.faults.close=id;
+  assert.deepEqual((await h.deliver(removal)).sync.pendingDeletions,[work]);
+  delete h.d.faults.close;
+  await h.deliver({'sync.head.laptop':undefined});
+  await h.options('syncRetry');
+  assert.ok(h.tabs.has(id));
+  assert.deepEqual(h.d.removed,[]);
+  await h.deliver(removal);
+  await h.options('syncRetry');
+  assert.deepEqual(h.d.removed,['W']);
+});
+
+test('SYNC-007 keep an explicit native deletion local until compatible data returns',async()=>{
+  const h=await boot();
+  await h.deliver({'sync.head.laptop':{format:999,seq:4,parts:1,seen:{pc:1}}});
+  await h.api.contextualIdentities.remove('W');
+  await h.state();
+  assert.deepEqual(h.d.writes,[]);
+  const after=await boot(h.d);
+  const state=await after.deliver(records({...snapshot(),keepOriginalTab:false},{seq:5}));
+  assert.equal(state.sync.status,'ready');
+  assert.deepEqual(readPublished(h.d.sync,'pc').deleted,[work]);
+  assert.equal(state.settings.keepOriginalTab,false);
+});
+
+test('SYNC-002 reconnect after opting out keeps a single device writer and the proxy private',async()=>{
+  const h=await boot(disk({enabled:false,proxy:true}));
+  const first=await link(h,'upload');
+  await h.options('syncDisable');
+  const after=await boot(h.d);
+  const second=await link(after,'merge');
+  assert.equal(second.device,first.device);
+  assert.equal(Object.keys(h.d.sync).filter(k=>k.startsWith('sync.head.')).length,1);
+  const {backup}=await after.options('exportRecovery');
+  assert.doesNotMatch(JSON.stringify(backup),/lab-only-secret|lab-user|syncState/);
+});
+
 test('SYNC-005 unconfigured placeholders survive a local backup without gaining an endpoint',async()=>{
   const h=await boot(),next=snapshot();
   next.profiles=['Office'];

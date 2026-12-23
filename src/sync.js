@@ -29,7 +29,7 @@ function visible(meta,status) {
 
 export function sharing(api,model,queue,activate) {
   const {local,sync}=api.storage;
-  let meta=null,review=null,status='off',recovery=false;
+  let meta=null,review=null,status='off',recovery=false,detached=null;
   const inspect=async()=>readRevisions(await sync.get(null));
   const summary=()=>({...visible(meta,status),readOnly:locked(),mapping:meta?.mapping,recovery});
   const locked=()=>status==='incompatible' || !!meta?.job;
@@ -50,7 +50,7 @@ export function sharing(api,model,queue,activate) {
     if (!meta || meta.job || status==='incompatible') return;
     const next=clone(meta);
     const body=project(model.settings,next,removed);
-    if (equal(body,meta.view)) {
+    if (equal(body,meta.view) && !meta.deferredRemovals?.length) {
       meta.names=next.names;
       return;
     }
@@ -82,6 +82,12 @@ export function sharing(api,model,queue,activate) {
         report(current.status);
         return false;
       }
+      // An interrupted deletion may be retried after sign-out, cache removal
+      // or a newer user decision. Require the originating writer's evidence.
+      const {remove,author}=next.job;
+      if (remove.length && !current.revisions.some(r=>r.author===author &&
+          r.seq>=next.seen[author] && remove.every(key=>r.body.deleted.includes(key))))
+        return false;
       return true;
     };
     model.paused=true;
@@ -95,9 +101,9 @@ export function sharing(api,model,queue,activate) {
       report('ready');
     } finally {model.paused=!!meta?.job;}
   }
-  async function stage(next,result,remove=[],extra={}) {
+  async function stage(next,result,remove=[],extra={},author=null) {
     await checkAppearance(api,result.body);
-    next.job={body:result.body,renames:result.renames,remove};
+    next.job={body:result.body,renames:result.renames,remove,author};
     await local.set({syncState:next,...extra});
     meta=next;
     await finish();
@@ -131,7 +137,7 @@ export function sharing(api,model,queue,activate) {
     next.ack={...next.ack,[author]:ack};
     const floor=Math.min(...Object.values(next.ack));
     for (const revision of Object.keys(next.history)) if (+revision<floor) delete next.history[revision];
-    await stage(next,result,remove);
+    await stage(next,result,remove,{},author);
   }
 
   async function receive({startup=false,retry=false}={}) {
@@ -140,6 +146,7 @@ export function sharing(api,model,queue,activate) {
         const {syncState,syncRecovery}=await local.get(['syncState','syncRecovery']);
         recovery=!!syncRecovery;
         if (syncState?.enabled) meta=initialize(clone(syncState));
+        else detached=syncState;
       }
       if (!meta || !sync) return;
       const incoming=await inspect();
@@ -160,7 +167,16 @@ export function sharing(api,model,queue,activate) {
   }
 
   async function changed(removed) {
-    if (!meta || locked()) return;
+    if (!meta) return;
+    if (locked()) {
+      // Firefox can still remove identities during a format pause. Keep
+      // explicit events locally. A missing ID on startup is never sufficient.
+      if (removed && status==='incompatible' && Object.values(meta.mapping).includes(removed)) {
+        const deferredRemovals=[...new Set([...(meta.deferredRemovals??[]),removed])];
+        await store({...meta,deferredRemovals});
+      }
+      return;
+    }
     try {
       await capture(removed);
       await flush();
@@ -186,10 +202,13 @@ export function sharing(api,model,queue,activate) {
       throw Error('Both computers have outstanding changes. Resolve them on a connected computer and retry.');
     if (!tip && mode==='download') throw Error('No shared settings have arrived. Run Firefox Sync and try again.');
     const remote=tip?.body??blank();
-    const matches=findMatches(model.settings,remote,choices);
-    const device=crypto.randomUUID();
+    const matches=findMatches(model.settings,remote,{...detached?.mapping,...choices});
+    const device=detached?.device??crypto.randomUUID();
     const seen=Object.fromEntries(revisions.map(r=>[r.author,r.seq]));
+    if (detached?.seq) seen[device]=Math.max(detached.seq,seen[device]??0);
     const next=initialize({enabled:true,device,seen,mapping:{...matches.mapping},base:remote});
+    const own=revisions.find(r=>r.author===device);
+    next.history=own?{[own.seq]:clone(own.body)}:{};
     next.view=blank();
     const here=project(model.settings,next);
     const result=mode==='upload' || !tip ? {body:here,renames:[],conflicts:[]} :
@@ -216,7 +235,10 @@ export function sharing(api,model,queue,activate) {
     }
     if (m.op==='syncDisable') {
       review=null;
-      await local.set({syncState:{enabled:false}});
+      if (!meta) return;
+      // Reusing the writer avoids accumulating stale heads against the quota.
+      detached={enabled:false,device:meta.device,mapping:meta.mapping,seq:meta.seen[meta.device]??0};
+      await local.set({syncState:detached});
       meta=null;
       model.paused=false;
       report('off');
@@ -251,7 +273,7 @@ export function sharing(api,model,queue,activate) {
       next.conflicts=next.conflicts.filter(c=>c.id!==m.id);
       next.pending=true;
       const remove=result.body.deleted.filter(id=>!meta.view.deleted.includes(id));
-      await stage(next,result,remove);
+      await stage(next,result,remove,{},conflict.author);
       try {await flush();} catch {report('error');}
       return;
     }
