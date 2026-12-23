@@ -1,8 +1,8 @@
 # Close temporary tabs promptly when switching containers
 
-**Status** · Proposed for review · 24 December 2026 · Baseline [0.1.8](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.1.8).
+**Status** · Approved on 24 December 2026 · Regression testing against [0.1.8](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.1.8).
 
-**Requirements** · Proposed TAB-004 extends [TAB-001](../tabs.md#tab-001-safe-transfer) and [TAB-002](../tabs.md#tab-002-original-page-and-focus). [TAB-003](../tabs.md#tab-003-empty-destination) governs the final empty tab. [SET-002](../settings.md#set-002-preferences-and-upgrades) keeps both preferences independent.
+**Requirements** · TAB-004 extends [TAB-001](../tabs.md#tab-001-safe-transfer) and [TAB-002](../tabs.md#tab-002-original-page-and-focus). [TAB-003](../tabs.md#tab-003-empty-destination) governs the final empty tab. [SET-002](../settings.md#set-002-preferences-and-upgrades) keeps both preferences independent.
 
 ## Problem and scope
 
@@ -51,11 +51,25 @@ A blank result may follow a download, blocked XPI or failed navigation. It canno
 
 ## Plan and tasks
 
+### Regression tests
+
 - [x] Resolve which tab the preference controls and how to handle an active blank destination.
-- [ ] First write a failing [transfer test](../../tests/transfers.test.js) that withholds the response and display events. Assert B is gone while A and C remain. Cover background focus, stale events and failure paths.
-- [ ] Add a Firefox toolbar trial on Linux and Windows. Record tab IDs, containers, focus, event order and server cookies. Hold the response until the tab assertions finish. Use a timeout only to detect failure.
-- [ ] Implement the smallest change in [event handling](../../src/events.js), [tab creation](../../src/background.js) and [transfer cleanup](../../src/transfers.js). Bound temporary state to the pending operation and discard it on completion, cancellation or expiry.
-- [ ] Update the current tab spec and user guide together with the fix. Run the [verification checks](../README.md#verification) and the affected Firefox trials, including real download bytes and redirect routes.
+- [x] Exercise TAB-004 through the [background event harness](../../tests/background.test.js). Create B without an opener, cancel its first GET and start C. Withhold response and display events. Check tab ownership and focus before either event. Cover setup failures and changes to B during the transfer.
+- [x] Exercise TAB-003 separately with [controlled cleanup timers](../../tests/transfers.test.js). Keep an active blank C even with cleanup enabled. Check the background case and protect reused tabs.
+- [ ] Run the [Firefox toolbar trial](../../tests/browser/bookmark_handoff.py) on Linux and Windows. Hold the server response, verify the assigned cookie and record which tabs exist and which has focus. Release the response even on failure. Confirm whether B disappears only after release. A timeout alone cannot establish the regression.
+
+### Reproduction
+
+Run `npm test` and the separate [Firefox workflow](../../.github/workflows/firefox-handoff.yml). The workflow uses the signed, checksum-verified 0.1.8 XPI for the original source tree and tests unpacked extension code once that tree changes. Both platforms run even if a different check fails.
+
+To run the same browser cases locally with the [lab prerequisites](../README.md#verification), use `python3 tests/browser/bookmark_handoff.py --firefox /path/to/firefox --addon /path/to/umac-0.1.8.xpi`. Use `--addon src` for the eventual fix. Compare the HELD and RELEASED events. Four page cases cover same and different starting containers. Eight attachment cases check the saved bytes, tab IDs and focus with all four preference combinations.
+
+### Implementation after reproducing the failure
+
+1. In [event handling](../../src/events.js), associate a newly observed blank tab with its first navigation. Treat ambiguous cases conservatively. Expire this short-lived state on use, cancellation, reuse, closure or timeout.
+2. In [tab creation](../../src/background.js), validate the navigation token, container, window and current focus after Firefox accepts C. Transfer foreground focus before removing B. Preserve B on failure and respect later user actions.
+3. In [transfer cleanup](../../src/transfers.js), separate B's lifetime from C's final state. Make late callbacks harmless after B closes. Keep the existing response and display checks for populated sources and protect active destinations.
+4. Re-run the same tests unchanged against the candidate. Verify [redirected downloads](../../tests/browser/downloads.py), [XPI clicks](../../tests/browser/release_clicks.py), ordinary navigation and both preferences on both operating systems. Update the [tab spec](../tabs.md) and [user guide](../../README.md) with the fix.
 
 ## Results and recovery
 

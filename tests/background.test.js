@@ -9,9 +9,9 @@ function event() {
   return {addListener:fn=>handlers.push(fn),fire:(...args)=>handlers.map(fn=>fn(...args))[0]};
 }
 const resolved=async()=>{};
-async function setup({broken=false}={}) {
-  const assignments=[{id:'p',host:'login.example.org',target:'P',mode:'exact',enabled:true}];
-  const initial={...empty(),assignments,containers:['W','P'].map(id=>({
+async function setup({broken=false,nativeOnly=false,preferences={}}={}) {
+  const assignments=nativeOnly?[]:[{id:'p',host:'login.example.org',target:'P',mode:'exact',enabled:true}];
+  const initial={...empty(),...preferences,assignments,containers:['W','P'].map(id=>({
     id,name:id,color:'green',icon:'circle',limit:id==='W',profileId:null
   }))};
   const source={id:1,cookieStoreId:'P',url:'https://login.example.org/path#page',
@@ -22,7 +22,7 @@ async function setup({broken=false}={}) {
   let stored=initial;
   const api={
     contextualIdentities:{query:async()=>initial.containers.map(c=>({...c,cookieStoreId:c.id})),
-      querySiteAssociations:async()=>[]},
+      querySiteAssociations:async()=>nativeOnly?[{site:'login.example.org',cookieStoreId:'P'}]:[]},
     permissions:{contains:async()=>true,onRemoved:event(),onAdded:event()},
     storage:{local:{get:async()=>({settings:stored}),set:async({settings})=>{stored=settings;}}},
     runtime:{id:'test',getURL:path=>'moz-extension://local/'+path,onMessage:event()},
@@ -32,7 +32,8 @@ async function setup({broken=false}={}) {
     webRequest:Object.fromEntries(['onBeforeRequest','onBeforeSendHeaders','onAuthRequired','onBeforeRedirect',
       'onErrorOccurred','onCompleted','onResponseStarted'].map(name=>[name,event()])),
     tabs:{
-      onRemoved:event(),onCreated:event(),onUpdated:event(),query:async()=>[...tabs.values()],get:async id=>tabs.get(id),
+      onRemoved:event(),onCreated:event(),onUpdated:event(),onActivated:event(),onMoved:event(),
+      query:async()=>[...tabs.values()],get:async id=>tabs.get(id),
       create:async options=>{
         actions.push('create');
         const t={...options,id:++index};
@@ -41,7 +42,9 @@ async function setup({broken=false}={}) {
       },
       update:async (id,options)=>{
         actions.push('update');
+        if (options.active) for (const t of tabs.values()) t.active=t.id===id;
         Object.assign(tabs.get(id),options);
+        if (options.active) api.tabs.onActivated.fire({tabId:id,windowId:tabs.get(id).windowId});
         return tabs.get(id);
       },
       remove:async id=>{actions.push('remove '+id); tabs.delete(id); api.tabs.onRemoved.fire(id);}
@@ -64,6 +67,99 @@ async function setup({broken=false}={}) {
   return {api,eventData,message,start,tabs,actions,badge,read:()=>stored};
 }
 const broad={kind:'assign',host:'example.org',mode:'domain',target:'W'};
+
+// Drive the real background listeners so eligibility comes from the tab's
+// lifetime, not a flag passed directly to transfers.start by the test.
+async function bookmark({foreground=true,keep=true,change=''}={}) {
+  const h=await setup({nativeOnly:true,preferences:{keepEmptyDestinationTabs:keep}});
+  const {tabs,api,actions,eventData,start,message}=h;
+  const a=tabs.get(1);
+  Object.assign(a,{url:'about:newtab',cookieStoreId:'W',active:!foreground});
+  const b=await api.tabs.create({windowId:1,index:1,url:'about:blank',cookieStoreId:'firefox-default',
+    incognito:false,pinned:false,status:'loading',active:foreground});
+  // A toolbar click need not supply an opener. A pre-existing blank tab
+  // has no fresh onCreated event associated with this request.
+  if (change!=='existing') api.tabs.onCreated.fire({...b});
+  if (foreground) api.tabs.onActivated.fire({tabId:b.id,windowId:1,previousTabId:a.id});
+  actions.length=0;
+  const {create,update,remove}=api.tabs;
+  const milestones=[];
+  api.tabs.get=async id=>{
+    if (!tabs.has(id)) throw Error('Missing tab');
+    return {...tabs.get(id)};
+  };
+  api.tabs.create=async options=>{
+    if (change==='creation refused') throw Error(change);
+    const c=await create(options);
+    api.tabs.onCreated.fire({...c});
+    if (change==='pinned') {
+      b.pinned=true;
+      api.tabs.onUpdated.fire(b.id,{pinned:true},{...b});
+    } else if (change==='moved') {
+      b.index=0;
+      api.tabs.onMoved.fire(b.id,{windowId:1,fromIndex:1,toIndex:0});
+    } else if (change==='reused') {
+      b.url='https://other.example.org/';
+      api.tabs.onUpdated.fire(b.id,{url:b.url},{...b});
+    } else if (change==='reselected') {
+      await update(a.id,{active:true});
+      await update(b.id,{active:true});
+    }
+    return {...c};
+  };
+  api.tabs.update=async (id,options)=>{
+    if (options.url && change==='navigation refused') throw Error(change);
+    if (options.active && change==='activation refused') throw Error(change);
+    const tab=await update(id,options);
+    if (options.url) milestones.push('accepted');
+    if (options.active) milestones.push('selected');
+    return {...tab};
+  };
+  api.tabs.remove=async id=>{
+    if (id===b.id) milestones.push('removed');
+    await remove(id);
+  };
+  assert.equal(start({...eventData,tabId:b.id,cookieStoreId:b.cookieStoreId}).cancel,true);
+  // Messages share the background work queue. Drain it without a sleep.
+  await message('state');
+  const c=[...tabs.values()].find(tab=>tab.id!==a.id && tab.id!==b.id);
+  return {...h,a,b,c,milestones};
+}
+
+for (const foreground of [true,false]) for (const keep of [true,false]) {
+  test('TAB-004 closes B before response, foreground='+foreground+', keep empty='+keep,async()=>{
+    const {a,b,c,tabs,start,eventData,message,milestones}=await bookmark({foreground,keep});
+    assert.equal(c.cookieStoreId,'P');
+    assert.equal(c.url,eventData.url);
+    assert.ok(!start({...eventData,tabId:c.id,cookieStoreId:c.cookieStoreId,requestId:'replacement'}).cancel);
+    await message('state');
+    // Neither onResponseStarted nor a displayed URL event has fired.
+    assert.deepEqual({original:tabs.has(a.id),temporary:tabs.has(b.id),destination:tabs.has(c.id),
+      selected:[...tabs.values()].filter(t=>t.active).map(t=>t.id)},
+    {original:true,temporary:false,destination:true,selected:[foreground?c.id:a.id]},
+    'TAB-004 must finish the handoff while the server is withholding its response');
+    assert.deepEqual(milestones,foreground?['accepted','selected','removed']:['accepted','removed']);
+  });
+}
+
+for (const change of ['existing','pinned','moved','reused','reselected',
+  'creation refused','navigation refused','activation refused']) {
+  test('TAB-004 preserves B during setup when '+change,async()=>{
+    const {a,b,c,tabs,milestones,api,start,eventData,message}=await bookmark({change});
+    assert.ok(tabs.has(a.id) && tabs.has(b.id) && b.active);
+    assert.ok(!milestones.includes('removed'));
+    // A late document commit must not reclaim a tab the user took over.
+    if (['pinned','moved','reused','reselected'].includes(change) && c?.url===eventData.url) {
+      const request={...eventData,tabId:c.id,cookieStoreId:c.cookieStoreId,requestId:'replacement'};
+      start(request);
+      api.webRequest.onResponseStarted.fire(request);
+      api.tabs.onUpdated.fire(c.id,{url:c.url},c);
+      await message('state');
+      assert.ok(tabs.has(b.id) && b.active,'TAB-004 must leave a '+change+' tab alone after a late response');
+    }
+  });
+}
+
 test('A missing proxy API leaves blocking webRequest listeners registered and settings unavailable',async()=>{
   const {api,message,eventData}=await setup({broken:true});
   assert.ok(api.webRequest.onBeforeRequest.fire(eventData).cancel);

@@ -68,13 +68,27 @@ test('Empty destination preference is independent of page retention and response
   }
 });
 
+test('TAB-003 keeps an active blank destination even when both preferences are off',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {open,moves,req,dest,flush}=setup(false,false);
+  open.get(1).active=false;
+  dest.active=true;
+  moves.response(req);
+  moves.updated(dest.id,{status:'complete'},dest);
+  t.mock.timers.tick(1000);
+  await flush();
+  assert.ok(open.has(1) && open.has(dest.id) && dest.active && !open.get(1).active);
+  assert.equal(moves.forget(dest.id),false,'Release tracking when cleanup skips the active tab');
+});
+
 test('Delayed cleanup touches only a still-unused blank and never the download source',async t=>{
   t.mock.timers.enable({apis:['setTimeout']});
-  for (const mode of ['empty','selected','loading','reused']) {
+  for (const mode of ['empty','selected','loading','reused','moved']) {
     const {open,moves,req,dest,flush}=setup(false,false);
     moves.response(req);
     moves.updated(2,{status:'complete'},dest);
     if (mode==='selected') dest.active=true;
+    if (mode==='moved') dest.windowId=99;
     if (mode==='loading') dest.status='loading';
     if (mode==='reused') moves.visit({...req,requestId:'other'});
     t.mock.timers.tick(1000);

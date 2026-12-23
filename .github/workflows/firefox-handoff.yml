@@ -1,0 +1,59 @@
+name: Firefox TAB-004
+
+on:
+  push:
+    branches: ['spec/temporary-tab-handoff', master]
+    paths:
+      - 'src/**'
+      - 'tests/browser/bookmark_handoff.py'
+      - 'tests/browser/firefox.py'
+      - 'tests/browser/lab.py'
+      - '.github/workflows/firefox-handoff.yml'
+
+permissions:
+  contents: read
+
+# Independent of the Node checks so an expected regression there cannot
+# skip either browser trial.
+jobs:
+  handoff:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
+        id: firefox
+        with:
+          firefox-version: latest
+      - run: python -m pip install websockets==16.0
+      - name: Select signed 0.1.8 for its exact source tree, otherwise test the candidate
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          tree=$(git rev-parse HEAD:src)
+          echo "Extension source tree $tree"
+          # v0.1.8, commit 4ed856b3a40064a87e5d5806ce9e2e9d3997c984
+          if [[ "$tree" == 802b3d0c721cb5700cfbd591ebf214c53e236953 ]]; then
+            curl --retry 4 -fsSL --proto '=https' --max-time 60 \
+              https://github.com/GoldRobot/usable_multi_account_containers/releases/download/v0.1.8/umac-0.1.8.xpi -o baseline.xpi
+            echo "4cb12f78f8bd197a13a0afbde9956e3fea11a7318e0800080fa99df9fecbf8cf  baseline.xpi" | sha256sum --check
+            echo 'addon=baseline.xpi' >> "$GITHUB_OUTPUT"
+          else
+            echo 'addon=src' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Middle-click assigned bookmarks with the server response held
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+          ADDON: ${{ steps.package.outputs.addon }}
+        run: python -u tests/browser/bookmark_handoff.py --firefox "$FIREFOX" --addon "$ADDON"
