@@ -3,7 +3,7 @@ name: Firefox release
 on:
   push:
     branches: ['automation/github-releases']
-    tags: ['v*.*.*']
+    tags: ['v*.*.*', '!v*.*.*-recovery']
   workflow_dispatch:
     inputs:
       tag:
@@ -12,7 +12,11 @@ on:
         default: v0.1.1
         type: string
       publish_existing_tag:
-        description: Publish only when this run targets the exact existing tag above
+        description: Publish this version after all checks pass
+        type: boolean
+        default: false
+      retrieve_signed:
+        description: Retrieve the existing signed XPI from Mozilla instead of submitting
         type: boolean
         default: false
 
@@ -83,7 +87,9 @@ jobs:
       github.repository == 'GoldRobot/usable_multi_account_containers' &&
       github.ref_type == 'tag' &&
       (github.event_name == 'push' ||
-       (github.event_name == 'workflow_dispatch' && inputs.publish_existing_tag && inputs.tag == github.ref_name))
+       (github.event_name == 'workflow_dispatch' && inputs.publish_existing_tag &&
+        (inputs.tag == github.ref_name ||
+         (inputs.retrieve_signed && github.ref_name == format('{0}-recovery', inputs.tag)))))
     environment: amo-unlisted
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -104,7 +110,11 @@ jobs:
         shell: bash
         run: |
           test "$(git rev-parse HEAD)" = "$(git rev-parse refs/remotes/origin/master)"
-          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          source_commit=$(git rev-parse "refs/tags/$TAG^{commit}")
+          git merge-base --is-ancestor "$source_commit" HEAD
+          git diff --exit-code "$source_commit" HEAD -- src package.json tools/build.py tools/web-ext/package.json tools/web-ext/package-lock.json
+          echo "commit=$source_commit" >> "$GITHUB_OUTPUT"
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' |
             python3 tools/release.py check "$TAG"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -120,12 +130,17 @@ jobs:
         run: |
           test -n "$CHECKED" && test "$CHECKED" = "$REBUILT" || exit 1
           npm ci --prefix tools/web-ext --ignore-scripts --no-audit --no-fund
-      - name: Request unlisted signing from Mozilla
+      - name: Sign or retrieve the approved unlisted version from Mozilla
         env:
+          RETRIEVE: ${{ github.event_name == 'workflow_dispatch' && inputs.retrieve_signed }}
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
           test -n "$WEB_EXT_API_KEY" && test -n "$WEB_EXT_API_SECRET" || { echo 'Set both amo-unlisted environment secrets'; exit 1; }
+          if [[ "$RETRIEVE" == "true" ]]; then
+            node tools/web-ext/retrieve.mjs "$TAG"
+            exit 0
+          fi
           tools/web-ext/node_modules/.bin/web-ext sign --no-config-discovery --no-input \
             --channel unlisted --source-dir dist/candidate/src --artifacts-dir dist/signed \
             --timeout 300000 --approval-timeout 900000

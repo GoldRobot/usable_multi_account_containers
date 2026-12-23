@@ -124,7 +124,16 @@ def bundle(tag):
     filename = f"umac-{tag[1:]}.xpi"
     wanted = package(DIST/"candidate"/filename)
     actual = package(signed, signed=True)
-    require(actual == wanted, "Signed payload differs from the tested files")
+    if actual != wanted:
+        changed = sorted(k for k in actual.keys() & wanted.keys() if actual[k] != wanted[k])
+        print("Extra entries", sorted(actual.keys() - wanted.keys()))
+        print("Missing entries", sorted(wanted.keys() - actual.keys()))
+        print("Changed entries", changed)
+        if "manifest.json" in changed:
+            left, right = (json.loads(x["manifest.json"]) for x in (wanted, actual))
+            print("Changed manifest fields", sorted(k for k in left.keys() | right.keys()
+                                                     if left.get(k) != right.get(k)))
+        raise ValueError("Signed payload differs from the tested files")
     manifest = json.loads(actual["manifest.json"])
     gecko = manifest["browser_specific_settings"]["gecko"]
     require(gecko["id"] == ADDON_ID and manifest["version"] == tag[1:] and
