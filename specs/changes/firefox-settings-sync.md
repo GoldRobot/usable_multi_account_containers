@@ -1,6 +1,6 @@
 # Share extension settings between Linux and Windows
 
-**Status** · Proposed for review on 24 December 2026. Version 0.1.9 still stores settings locally.
+**Status** · Approved on 24 December 2026. [Implementation plan and regression tests](firefox-settings-sync-plan.md) prepared. Version 0.1.9 still stores settings locally.
 
 **Requirements** · Proposed SYNC-001 through SYNC-007 extend [SET-001 through SET-004](../settings.md), [ROUTE-002 and ROUTE-003](../routing.md#route-002-firefox-assignments) and [NET-001 and NET-002](../network.md#net-001-route-and-isolation).
 
@@ -93,8 +93,8 @@ Firefox can still change its own containers and assignments. Respect native prio
 
 ## Plan and tasks
 
-- [ ] Approve the change record, then plan the data format, recovery and tests. Check Firefox permissions and disclosure requirements. Keep the existing add-on ID.
-- [ ] Write failing tests first. Cover offline delivery, duplicate events, deletion, quotas, proxy isolation and all settings entry points. Use synthetic data and separate disposable profiles.
+- [x] Approve the change record, then plan the data format, recovery and tests. Check Firefox permissions and disclosure requirements. Keep the existing add-on ID.
+- [x] Write failing tests first. Cover offline delivery, duplicate events, deletion, quotas, proxy isolation and all settings entry points. Use synthetic data and separate disposable profiles.
 - [ ] Implement after approval. Update settings, routing, network, backup and user documentation together. A local backup must not enroll a new device in sync or export credentials.
 - [ ] Verify on Linux and Windows. Distinguish simulated delivery from an actual Firefox Sync round trip. Keep personal accounts and credentials out of CI.
 
