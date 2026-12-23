@@ -35,12 +35,22 @@ def background_update(b, win, target):
         const a = await M.getAddonByID(id);
         if (!M.updateEnabled || !M.shouldAutoUpdate(a)) return "Automatic updates disabled";
         const s = window.umacUpgrade = {feed:false, xpi:false};
-        const observer = channel => {
-            const url = channel.QueryInterface(Ci.nsIHttpChannel).URI.spec;
+        const observer = (channel, topic) => {
+            const c = channel.QueryInterface(Ci.nsIHttpChannel);
+            if (topic === "http-on-stop-request") {
+                if (c.originalURI.spec === packageURL && c.status === Cr.NS_ERROR_PROXY_CONNECTION_REFUSED) {
+                    const p = c.QueryInterface(Ci.nsIProxiedChannel).proxyInfo;
+                    if (p?.connectionIsolationKey === "umac-denied")
+                        s.blocked = "UMAC proxy guard refused the XPI download";
+                }
+                return;
+            }
+            const url = c.URI.spec;
             if (url === feed) s.feed = true;
             if (url === packageURL) s.xpi = true;
         };
         Services.obs.addObserver(observer, "http-on-modify-request");
+        Services.obs.addObserver(observer, "http-on-stop-request");
         const listener = {
             onInstallEnded(i, addon) {
                 if (addon.id === id) s.installed = addon.version;
@@ -65,7 +75,11 @@ def background_update(b, win, target):
         if status != previous:
             print('Firefox update observations:', status, flush=True)
             previous = status
-        require(not status.get('failure'), f'Firefox update failed: {status}')
+        if status.get('failure'):
+            # The channel's stop notification can follow the install listener.
+            time.sleep(0.5)
+            final = b.evaluate(win, 'window.umacUpgrade')
+            raise AssertionError(f'Firefox update failed: {final}')
         if status.get('installed'):
             require(status['installed'] == target and status['feed'] and status['xpi'],
                     f'Wrong upgrade or missing requests: {status}')
@@ -83,6 +97,7 @@ if __name__ == '__main__':
     parser.add_argument('--target', required=True)
     parser.add_argument('--previous-sha', required=True)
     parser.add_argument('--target-sha', required=True)
+    parser.add_argument('--rule', choices=['inactive', 'enabled'], required=True)
     args = parser.parse_args()
     versions = [args.previous, args.target]
     require(all(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', v) for v in versions), 'Invalid version')
@@ -90,6 +105,6 @@ if __name__ == '__main__':
     require(before < after, 'Expected a newer release')
     check_package(args.addon, args.previous, args.previous_sha)
     with disposable_directory() as profile:
-        run(args.firefox.resolve(), args.addon.resolve(), profile,
+        run(args.firefox.resolve(), args.addon.resolve(), profile, rule_enabled=args.rule == 'enabled',
             upgrade=lambda b, win: background_update(b, win, args.target))
         check_package(profile/'extensions'/f'{ID}.xpi', args.target, args.target_sha)

@@ -4,6 +4,12 @@ The GitHub repository is public. Anyone can download the XPI. Mozilla signs the 
 
 Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
 
+## Known update limitation in 0.1.1 and 0.1.2
+
+In [Firefox 162.0.2 on Ubuntu and Windows](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51324492619), Firefox upgraded 0.1.1 to 0.1.2 automatically with a saved, inactive assignment and no configured proxy. With an **enabled site assignment**, Firefox found the update but the extension's proxy guard blocked the XPI download (`NS_ERROR_PROXY_CONNECTION_REFUSED`). Restarting and repeating the check did not resolve it. A container with an assigned proxy profile activates the same guard for background requests. Version 0.1.2 retains this behavior.
+
+**Keep your rules and protections in place.** If the download stalls, save the [signed XPI](https://github.com/GoldRobot/usable_multi_account_containers/releases/latest) and install it over the existing extension using **about:addons → gear → Install Add-on From File**. Leave the old version installed until Firefox replaces it. [Both systems retained the enabled assignment after this file upgrade and restart](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51324743332). Check the version in the Settings sidebar.
+
 ## One-time setup
 
 1. Review the [workflow](../.github/workflows/firefox-release.yml), then merge the branch into `master`. A push to `automation/github-releases` only runs verification. Once the workflow is on the default branch, **Actions → Firefox release → Run workflow** tests a proposed version without signing or publishing by default. Leave **Publish this version after all checks pass** unchecked for a dry run.
@@ -44,9 +50,11 @@ Watch [Actions](https://github.com/GoldRobot/usable_multi_account_containers/act
 
 A failure before publication leaves the previous public feed in place. Both the public download check and the live update tests run **after** publication. Inspect the release first. A signed artifact may also be accessible through public Actions runs.
 
+The release workflow runs two independent upgrade checks on each operating system, one with an inactive assignment and one with an enabled assignment. Each check requires a successful automatic update. A failed check after publication leaves the release available. Review which configuration failed before retrying.
+
 ## Repeat an automatic update test
 
-Use [Actions → Firefox automatic update](https://github.com/GoldRobot/usable_multi_account_containers/actions/workflows/firefox-upgrade.yml) → **Run workflow** on `master`. Set the starting tag to an older signed release with the GitHub feed, such as `v0.1.1`, and the target to the current **Latest** release, such as `v0.1.2`. The test has read-only repository access. It cannot sign, publish or roll back a release.
+Use [Actions → Firefox automatic update](https://github.com/GoldRobot/usable_multi_account_containers/actions/workflows/firefox-upgrade.yml) → **Run workflow** on `master`. Set the starting tag to an older signed release with the GitHub feed, such as `v0.1.1`, and the target to the current **Latest** release, such as `v0.1.2`. Choose `inactive` or `enabled` for the synthetic site assignment. The test has read-only repository access. It cannot sign, publish or roll back a release.
 
 The test enables automatic extension updates in disposable profiles and asks Firefox to run its normal background check immediately. Firefox downloads the new package using the URL embedded in the old extension. The test does not simulate the periodic timer or check either personal profile, its policies or its network. Once a newer version is latest, a live test must target that version.
 

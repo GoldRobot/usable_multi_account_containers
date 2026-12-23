@@ -65,10 +65,11 @@ def check_install(b, win, version, rule, *, seed=False, check_label=False):
           'and the synthetic rule and container match.', flush=True)
 
 
-def run(ff, xpi, profile, *, upgrade=None):
+def run(ff, xpi, profile, *, upgrade=None, rule_enabled=True):
     version = manifest_for(xpi)['version']
     browser_uuid = str(uuid.uuid4())
-    rule = dict(id=str(uuid.uuid4()), host='umac-check.test', mode='exact', enabled=True)
+    rule = dict(id=str(uuid.uuid4()), host='umac-check.test', mode='exact', enabled=rule_enabled)
+    print('Synthetic site assignment:', 'enabled' if rule_enabled else 'saved but inactive', flush=True)
     prefs = {'extensions.webextensions.uuids': json.dumps({ID: browser_uuid}),
              'browser.shell.checkDefaultBrowser': False,
              'browser.startup.homepage_override.mstone': 'ignore',

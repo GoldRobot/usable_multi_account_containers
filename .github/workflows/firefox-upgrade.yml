@@ -1,4 +1,5 @@
 name: Firefox automatic update
+run-name: Firefox ${{ inputs.previous }} to ${{ inputs.target }} with rule ${{ inputs.rule }}
 
 on:
   workflow_call:
@@ -7,6 +8,9 @@ on:
         required: true
         type: string
       target:
+        required: true
+        type: string
+      rule:
         required: true
         type: string
   workflow_dispatch:
@@ -21,13 +25,19 @@ on:
         default: v0.1.2
         required: true
         type: string
+      rule:
+        description: Site assignment state in the disposable profile
+        type: choice
+        required: true
+        default: inactive
+        options: [inactive, enabled]
 
 permissions:
   contents: read
 
 jobs:
   update:
-    name: Firefox ${{ inputs.previous }} to ${{ inputs.target }} (${{ matrix.os }})
+    name: Firefox ${{ inputs.previous }} to ${{ inputs.target }} (${{ matrix.os }}, rule ${{ inputs.rule }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     strategy:
@@ -37,6 +47,7 @@ jobs:
     env:
       PREVIOUS: ${{ inputs.previous }}
       TARGET: ${{ inputs.target }}
+      RULE: ${{ inputs.rule }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,6 +89,6 @@ jobs:
           python -m pip install websockets==16.0
           curl --retry 4 -fsSL --proto '=https' --max-time 60 \
             "https://github.com/$GITHUB_REPOSITORY/releases/download/$PREVIOUS/umac-${PREVIOUS#v}.xpi" -o previous.xpi
-          python tests/browser/upgrade.py --firefox "$FIREFOX" --addon previous.xpi \
+          python tests/browser/upgrade.py --firefox "$FIREFOX" --addon previous.xpi --rule "$RULE" \
             --previous "${PREVIOUS#v}" --target "${TARGET#v}" --previous-sha "$BEFORE_SHA" --target-sha "$AFTER_SHA"
-          echo "Firefox on $RUNNER_OS updated $PREVIOUS to $TARGET via GitHub Releases. The signature, Settings label, saved container assignment and XPI SHA-256 passed after restart." >> "$GITHUB_STEP_SUMMARY"
+          echo "Firefox on $RUNNER_OS updated $PREVIOUS to $TARGET via GitHub Releases with the site assignment $RULE. The signature, Settings label, saved container assignment and XPI SHA-256 passed after restart." >> "$GITHUB_STEP_SUMMARY"

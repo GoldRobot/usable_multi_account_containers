@@ -247,9 +247,18 @@ jobs:
           echo 'The release is already published. Check both public URLs before retrying.'
           exit 1
 
-  upgrade:
+  upgrade_inactive_rule:
     needs: publish
     uses: ./.github/workflows/firefox-upgrade.yml
     with:
       previous: ${{ needs.publish.outputs.previous }}
       target: ${{ needs.publish.outputs.target }}
+      rule: inactive
+
+  upgrade_enabled_rule:
+    needs: publish
+    uses: ./.github/workflows/firefox-upgrade.yml
+    with:
+      previous: ${{ needs.publish.outputs.previous }}
+      target: ${{ needs.publish.outputs.target }}
+      rule: enabled
