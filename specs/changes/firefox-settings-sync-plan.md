@@ -51,6 +51,21 @@ The [Firefox trial](../../tests/browser/settings_sync.py) creates two disposable
 
 Run `npm test` or `node --test tests/sync.test.js`. For [Firefox lab](../../docs/lab.md) users, run `python3 tests/browser/settings_sync.py --firefox /path/to/firefox --addon /path/to/umac-0.1.9.xpi`. Use `--addon src` for the working tree. [Firefox settings sync](../../.github/workflows/firefox-sync.yml) runs separately from [Spec checks](../../.github/workflows/specs.yml) on Linux and Windows. It verifies the signed XPI checksum for the exact 0.1.9 source tree and tests unpacked code after a source change.
 
+## Baseline results · 24 December 2026
+
+The [regression commit](https://github.com/GoldRobot/usable_multi_account_containers/commit/5806d41ff8744742b68ec723b8c68bdf5873236d) leaves the [0.1.9](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.1.9) extension source unchanged. Both Firefox jobs verified the public XPI checksum, the Mozilla signature, the installed version and a real storage change event. These are expected failing runs for the approved feature.
+
+| Suite | Ubuntu 24.04 | Windows 2025 | Result per OS |
+| --- | --- | --- | --- |
+| Node 24 | [Log](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51449454173/job/158986934814) | [Log](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51449454173/job/158986935409) | 150 existing tests and 2 new controls passed. All 34 failures were new sync assertions. No tests skipped. |
+| Firefox 162.0.2 | [Log](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51449454216/job/158986934581) | [Log](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51449454216/job/158986934925) | All 10 Python checks passed in this job. Both disposable profiles and the control download worked. All five browser expectations failed. |
+
+The two passing controls show that settings stay local before enrollment and a missing record alone does not delete a container. Version 0.1.9 has no Sync switch. It accepted a settings edit with an incompatible peer format, ignored the mapped rename and assignment, and left both target tabs, the unrelated tab and both test cookies in place after an explicit deletion record.
+
+The named download reached the direct loopback server because 0.1.9 ignored the incoming Office requirement. This test begins with no local proxy configured. It does not demonstrate a bypass of an existing local proxy. No personal account, production endpoint or real site data was used.
+
+**Next step** · Implement the local format and pause guard first. Use the same cases to verify the fix, including the later assertions that are currently unreachable. Do not remove the two controls or weaken the existing routing tests.
+
 ## Evidence still required before shipping
 
 The regression suite deliberately fails on 0.1.9. Only a passing implementation can exercise all later assertions. Add end-to-end UI pairing, recovery after interruption, large multibyte revisions, actual changed-version upgrades, repaired proxy traffic, and a real two-desktop Firefox Sync round trip. Keep simulated delivery and live account results separate. Neither an identity rename nor a storage event alone demonstrates cross-device delivery.
