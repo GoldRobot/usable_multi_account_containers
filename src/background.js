@@ -27,7 +27,7 @@ function route({tabId,record,decision,revision}) {
   // awaited inside Firefox's blocking network callback.
   queue(async()=>{
     if (!engine.nav.get(tabId,record.token) || model.revision!==revision) return;
-    await replace(record,record.input,decision.routes[0].target);
+    await replace(record,record.input,decision.routes[0].target,{automatic:true});
   }).catch(()=>notify(tabId,'Routing stopped. Check container and network settings, then retry.'));
 }
 const engine=controller(model,{route,notify,visit:record=>moves.visit(record)});
@@ -89,7 +89,7 @@ async function normalTab(id) {
   return tab;
 }
 
-async function replace(record,input,target,{link=false,retry=false}={}) {
+async function replace(record,input,target,{link=false,retry=false,automatic=false}={}) {
   const {tabId:id,token}=record;
   const {keepOriginalTab,keepEmptyDestinationTabs}=model.settings;
   const valid=()=>link || nav.get(id,token);
@@ -101,11 +101,11 @@ async function replace(record,input,target,{link=false,retry=false}={}) {
     if (!valid()) throw Error();
     tab=await b.tabs.create({url:'about:blank',cookieStoreId:target,windowId:old.windowId,
       active:false,index:old.index+1,pinned:link?false:old.pinned});
-    if (!valid() || tab.incognito || tab.cookieStoreId!==target) throw Error();
+    if (!valid() || tab.incognito || tab.cookieStoreId!==target || tab.windowId!==old.windowId) throw Error();
     // Retrying a live, stalled channel must still retire that connection
     // when the new document opens. An automatic move was already canceled.
-    const parent=moves.start(tab,old,record,input,{
-      keepOriginalTab:keepOriginalTab && !retry,keepEmptyDestinationTabs,link
+    const {parent,early}=moves.start(tab,old,record,input,{
+      keepOriginalTab:keepOriginalTab && !retry,keepEmptyDestinationTabs,link,automatic
     });
     engine.arm(tab.id,input,target);
     await b.tabs.update(tab.id,{url:input.url});
@@ -115,11 +115,20 @@ async function replace(record,input,target,{link=false,retry=false}={}) {
       if (item) undo.set(tab.id,item);
       // Another redirect switched containers before this tab displayed
       // anything. The last tab now owns the original source.
-      if (parent && old.url==='about:blank' && !old.active) await b.tabs.remove(id);
+      if (early) {
+        // Navigation is already underway. An activation or removal failure
+        // must never roll back a live destination.
+        await moves.handoff(tab,old,record).catch(()=>notify(id,'Original tab preserved.'));
+      }
+      else if (parent && old.url==='about:blank' && !old.active) await b.tabs.remove(id);
     }
     return tab.id;
   } catch {
-    if (tab && moves.forget(tab.id) && !keepEmptyDestinationTabs) await b.tabs.remove(tab.id).catch(()=>{});
+    if (tab && moves.forget(tab.id) && !keepEmptyDestinationTabs) {
+      const failed=await b.tabs.get(tab.id).catch(()=>null);
+      if (failed && failed.url==='about:blank' && !failed.active && !failed.pinned &&
+          failed.windowId===tab.windowId) await b.tabs.remove(tab.id).catch(()=>{});
+    }
     throw Error('Could not reopen safely. Original tab preserved.');
   } finally { locks.delete(id); }
 }
@@ -233,8 +242,11 @@ for (const ev of [identities.onCreated,identities.onUpdated,identities.onRemoved
     model.paused=true;
     queue(()=>sync(!model.settings));
   });
-b.tabs.onCreated.addListener(engine.created);
-b.tabs.onUpdated.addListener(moves.updated,{properties:['url','status']});
+b.tabs.onCreated.addListener(tab=>{engine.created(tab);moves.created(tab);});
+b.tabs.onUpdated.addListener(moves.updated,{properties:['url','status','pinned']});
+b.tabs.onActivated.addListener(moves.activated);
+b.tabs.onMoved.addListener(moves.changed);
+b.tabs.onDetached?.addListener(moves.changed);
 b.tabs.onRemoved.addListener(id=>{
   moves.forget(id);
   engine.close(id);

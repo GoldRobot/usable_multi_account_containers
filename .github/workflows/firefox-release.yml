@@ -199,7 +199,9 @@ jobs:
         shell: bash
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
-        run: python tests/browser/downloads.py --firefox "$FIREFOX" --signed --addon "signed/umac-${TAG#v}.xpi"
+        run: |
+          python tests/browser/downloads.py --firefox "$FIREFOX" --signed --addon "signed/umac-${TAG#v}.xpi"
+          python -u tests/browser/bookmark_handoff.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
       - name: Fetch and verify the previous signed release for an in-place file upgrade
         shell: bash
         env:

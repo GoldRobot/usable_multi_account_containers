@@ -97,3 +97,32 @@ test('Delayed cleanup touches only a still-unused blank and never the download s
     assert.equal(open.has(2),mode!=='empty');
   }
 });
+
+test('TAB-004 requires a fresh blank and consumes only its first navigation',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  for (const mode of ['fresh','expired','newtab','prior GET','form','private','manual']) {
+    const {moves,nav}=setup();
+    const b={id:3,windowId:3,url:'about:blank',cookieStoreId:'A',incognito:mode==='private'};
+    const c={id:4,cookieStoreId:'B'};
+    const input={sourceId:'A',url:'https://example.net/'};
+    moves.created(b);
+    if (mode==='expired') t.mock.timers.tick(5000);
+    if (mode==='newtab') moves.updated(b.id,{url:'about:newtab'},b);
+    if (mode==='prior GET') moves.visit(nav.begin(b.id,'first',input,'A'));
+    const record=nav.begin(b.id,'next',input,'B',mode==='form'?'POST':'GET');
+    moves.visit(record);
+    const {early}=moves.start(c,b,record,input,{automatic:mode!=='manual'});
+    assert.equal(early,mode==='fresh',mode);
+  }
+});
+
+test('TAB-003 protects a blank destination after the user selects it and returns to the source',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {moves,dest,open,flush}=setup(false,false);
+  moves.updated(dest.id,{status:'complete'},dest);
+  moves.activated({tabId:dest.id});
+  moves.activated({tabId:1});
+  t.mock.timers.tick(1000);
+  await flush();
+  assert.ok(open.has(dest.id) && open.get(1).active);
+});

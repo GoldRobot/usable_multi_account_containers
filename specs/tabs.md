@@ -20,10 +20,20 @@ Checks · [Switch only after a response](../tests/transfers.test.js) · [Do not 
 
 ## TAB-003 Empty destination
 
-**Keep empty destination tabs open** defaults to on independently of the original-tab setting. Keep the final blank destination in the background even after a successful download or rejected installation. Remove an unused background middle-click placeholder so only one destination remains. With the option off, clean up a completed blank destination only after a delayed recheck of ownership, window, focus, load state and URL. Leave a reused or active tab alone.
+**Keep empty destination tabs open** defaults to on independently of the original-tab setting. The checkbox governs the final blank tab after a download, blocked installation or failed navigation. An active destination stays open and keeps focus in both modes. With the option off, remove only an untouched background destination that is still complete and blank after a delayed check. Respect user selection, moves and reuse.
 
 **Given** a named GitHub tab, both extension lists empty and the default settings, **when** a left or middle click redirects an XPI into No Container and no page appears, **then** the GitHub page stays active and one blank destination remains. Firefox may show no error.
 
-Checks · [Empty destination preference](../tests/transfers.test.js) · [Delayed cleanup](../tests/transfers.test.js) · [probe](../tests/browser/release_clicks.py) · [click_downloads](../tests/browser/downloads.py)
+Checks · [Empty destination preference](../tests/transfers.test.js) · [TAB-003 keeps an active blank](../tests/transfers.test.js) · [Delayed cleanup](../tests/transfers.test.js) · [probe](../tests/browser/release_clicks.py) · [click_downloads](../tests/browser/downloads.py)
 
 A response or a blank tab cannot confirm a saved file or a successful XPI installation. Keep Firefox's own permission checks intact. [Download correlation](../docs/NiceToHave.md) remains an idea. There is no requirement to collect tab history or add the downloads permission.
+
+## TAB-004 Early replacement of temporary tabs
+
+For a fresh blank tab that needs a different container on its first automatic GET, cancel the wrong-store request. Once Firefox accepts the navigation in the correct window and container, move foreground focus to the destination and close the temporary tab before the server replies. Preserve background focus. The two retention preferences do not control this placeholder.
+
+**Given** an empty Work tab, a Firefox assignment to Personal and no local rules, **when** a toolbar middle-click opens a temporary tab and the server withholds its response, **then** Work stays open, Personal starts loading and the temporary tab closes while the response is still held.
+
+Never infer eligibility from a blank URL alone. Preserve the tab if setup fails or the user moves, pins, reselects or reuses it. Use TAB-002 for existing tabs. See the [change record](changes/temporary-tab-handoff.md) for the full acceptance cases.
+
+Checks · [TAB-004 requires a fresh](../tests/transfers.test.js) · [trial](../tests/browser/bookmark_handoff.py)

@@ -72,7 +72,9 @@ Only named identities appear as reopen targets. Edit a No Container assignment i
 
 Turn the checkbox off to close the original after a destination page opens. In either mode, downloads keep the original page. An explicit retry of a stalled request still replaces the stalled tab after the new page opens, so the old connection closes.
 
-**Site rules → Keep empty destination tabs open** is a separate checkbox. It defaults to on for new installations and when loading older settings or backups. If no page appears after a switch, the final destination tab stays open in the background. This includes successful downloads and rejected installations. Firefox can leave the tab blank without showing an error. A middle-click keeps only one destination tab. Turn this option off to restore the 0.1.7 cleanup of unused blank tabs. Both preferences are saved locally and included in backups.
+When you middle-click a bookmark, Firefox may briefly open a blank tab in No Container. If the site belongs in a different container, the extension closes this temporary tab as soon as the assigned tab starts navigating, without waiting for a server response. Foreground clicks move focus to the assigned tab. Background clicks leave you on the original page. Neither checkbox controls this temporary tab.
+
+**Site rules → Keep empty destination tabs open** controls the final blank tab after a download, blocked installation or failed navigation. It defaults to on for new installations and when loading older settings or backups. Turn it off to close unused blank destinations in the background. An active destination stays open and keeps focus either way. Firefox may leave it blank without showing an error. Both preferences are saved locally and included in backups.
 
 Redirects still follow site rules. If GitHub is assigned and `release-assets.githubusercontent.com` is unassigned, its files use No Container. For an inline XPI, reopening the redirect can lose the user gesture Firefox requires for installation. Use **about:addons → gear → Check for Updates** to update the extension directly.
 

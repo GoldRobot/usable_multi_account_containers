@@ -1,6 +1,6 @@
 # Close temporary tabs promptly when switching containers
 
-**Status** · Approved on 24 December 2026 · Regression reproduced on [0.1.8](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.1.8) · Implementation pending.
+**Status** · Approved on 24 December 2026 · Regression reproduced on [0.1.8](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.1.8) · Implemented, awaiting cross-platform verification.
 
 **Requirements** · TAB-004 extends [TAB-001](../tabs.md#tab-001-safe-transfer) and [TAB-002](../tabs.md#tab-002-original-page-and-focus). [TAB-003](../tabs.md#tab-003-empty-destination) governs the final empty tab. [SET-002](../settings.md#set-002-preferences-and-upgrades) keeps both preferences independent.
 
@@ -66,7 +66,7 @@ To run the same browser cases locally with the [lab prerequisites](../README.md#
 
 ### Implementation after reproducing the failure
 
-1. In [event handling](../../src/events.js), associate a newly observed blank tab with its first navigation. Treat ambiguous cases conservatively. Expire this short-lived state on use, cancellation, reuse, closure or timeout.
+1. In [transfer tracking](../../src/transfers.js), associate a newly observed blank tab with its first navigation. Treat ambiguous cases conservatively. Expire this short-lived state on use, cancellation, reuse, closure or timeout.
 2. In [tab creation](../../src/background.js), validate the navigation token, container, window and current focus after Firefox accepts C. Transfer foreground focus before removing B. Preserve B on failure and respect later user actions.
 3. In [transfer cleanup](../../src/transfers.js), separate B's lifetime from C's final state. Make late callbacks harmless after B closes. Keep the existing response and display checks for populated sources and protect active destinations.
 4. Re-run the same tests unchanged against the candidate. Verify [redirected downloads](../../tests/browser/downloads.py), [XPI clicks](../../tests/browser/release_clicks.py), ordinary navigation and both preferences on both operating systems. Update the [tab spec](../tabs.md) and [user guide](../../README.md) with the fix.
@@ -86,4 +86,8 @@ The [test commit](https://github.com/GoldRobot/usable_multi_account_containers/c
 
 For the four pages, B closed only after the server replied. For the eight attachments, B remained open after the download. With empty retention off, C closed instead. With it on, both B and C remained. The server observed one GET with Personal's cookie per case and all eight files matched the expected bytes.
 
-**Next step** · Implement TAB-004, then repeat the same assertions on both platforms. Keep the existing guarded transfer available as the rollback if early closure loses tabs or changes focus unexpectedly. No settings rollback is required.
+### Implementation
+
+The extension observes new blank tabs for up to 1.5 seconds. Only the first automatic cross-container GET can qualify. This limit expires the observation and never triggers tab closure. Once Firefox accepts the destination URL, UMAC checks both tabs and transfers focus if necessary. Later response and cleanup callbacks cannot close the old placeholder. Existing tabs still use guarded transfer. No settings migration is required.
+
+**Recovery** · Revert the early transfer if it loses tabs or changes focus unexpectedly. No settings rollback is required.
