@@ -1,0 +1,112 @@
+name: Verify 0.1.6 live downloads with active routing
+on:
+  push:
+    branches: ['automation/github-releases']
+    paths: ['.github/workflows/check-download-016.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 335243ee7e90fff5fab77feacdfb593bd090ab32
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795
+        id: firefox
+        with:
+          firefox-version: latest
+      - name: Fetch and verify the signed 0.1.6 package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v0.1.6" --jq .sha)" = "335243ee7e90fff5fab77feacdfb593bd090ab32"
+          digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.1.6" --jq '.assets[] | select(.name == "umac-0.1.6.xpi") | .digest')
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "DIGEST=${digest#sha256:}" >> "$GITHUB_ENV"
+          curl -fsSL --retry 4 --max-time 60 --proto '=https' "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.1.6/umac-0.1.6.xpi" -o umac-0.1.6.xpi
+          echo "${digest#sha256:}  umac-0.1.6.xpi" | sha256sum --check
+      - name: Query the live update feed and download the XPI again with the Firefox Add-on Manager
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: |
+          python -m pip install websockets==16.0
+          PYTHONPATH=tests/browser python -u - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from firefox import disposable_directory
+          from lab import require, until
+          from signed_install import run, ID
+          from upgrade import FEED, RELEASES, check_package
+
+          version='0.1.6'
+          package=Path('umac-0.1.6.xpi').resolve()
+          digest=os.environ['DIGEST']
+          check_package(package, version, digest)
+
+          def verify_download(b, win):
+              b.ui=b.new()
+              b.go(b.ui,b.extension+'ui/options.html')
+              state=b.message(op='state')
+              settings=state['settings']
+              rule,=settings['assignments']
+              require(rule['enabled'], 'No active site rule')
+              owner=next(c for c in settings['containers'] if c['id']==rule['target'])
+              owner['profileId']='unused'
+              settings['profiles'].append(dict(id='unused', name='Unrelated test proxy', type='http',
+                  proxyDNS=True, host='127.0.0.1', port=1, auth='none'))
+              saved=b.message(op='save', settings=settings, revision=state['revision'])
+              require(saved['settings']==settings, 'Proxy profile was not applied')
+              print('Signed 0.1.6, active assignment and container proxy. Firefox',b.evaluate(win,'Services.appinfo.version'),flush=True)
+              b.evaluate(win,"""(async()=>{
+                  const {AddonManager:M}=ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+                  const a=await M.getAddonByID(%s);
+                  const result=window.updateProbe={};
+                  const observer=channel=>{
+                      if(channel.QueryInterface(Ci.nsIHttpChannel).URI.spec===%s)result.feed=true;
+                  };
+                  Services.obs.addObserver(observer,'http-on-modify-request');
+                  a.findUpdates({onUpdateFinished(addon,status){result.status=status;Services.obs.removeObserver(observer,'http-on-modify-request');}},M.UPDATE_WHEN_USER_REQUESTED);
+                  return true;
+              })()""" % (json.dumps(ID),json.dumps(FEED)))
+              until(lambda:'status' in b.evaluate(win,'window.updateProbe'),'public update check',60)
+              status=b.evaluate(win,'window.updateProbe')
+              require(status.get('feed') and status['status']==0, 'Feed check failed: '+str(status))
+              print('PASS: Firefox checked the real GitHub update feed with the rule enabled.',flush=True)
+              url=RELEASES+'/download/v'+version+'/umac-'+version+'.xpi'
+              b.evaluate(win,"""(async()=>{
+                  const {AddonManager:M}=ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+                  const item=await M.getInstallForURL(%s,{hash:%s});
+                  window.downloadProbe={};
+                  item.addListener({
+                      onDownloadFailed(i){window.downloadProbe={error:i.error};},
+                      onDownloadEnded(i){
+                          window.downloadProbe={id:i.addon?.id,version:i.addon?.version,signed:i.addon?.isCorrectlySigned};
+                          return false;
+                      },
+                      onInstallStarted(){window.downloadProbe={error:'unexpected install'};return false;}
+                  });
+                  item.install().catch(()=>{});
+                  return true;
+              })()""" % (json.dumps(url),json.dumps('sha256:'+digest)))
+              result=until(lambda:b.evaluate(win,'window.downloadProbe'),'same-version XPI download',100)
+              require(result==dict(id=ID,version=version,signed=True),'Unexpected download: '+str(result))
+              print('PASS: Add-on Manager downloaded the signed XPI from GitHub with its expected digest. Stopped before reinstallation.',flush=True)
+              return version
+
+          with disposable_directory() as profile:
+              run(Path(os.environ['FIREFOX']).resolve(),package,profile,upgrade=verify_download)
+          PY
