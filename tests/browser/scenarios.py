@@ -149,6 +149,24 @@ def tab_for(browser, url, owner, *, foreground=False):
     return tab_id, ctx
 
 
+def check_empty_destination(browser, before, keep):
+    """Check the final tab set after the download or rejected install."""
+    # Observe past the 400 ms cleanup delay. An immediate check could
+    # mistake a transient middle-click tab for the destination.
+    time.sleep(1)
+    def expected_tabs():
+        tabs = browser.evaluate(browser.ui, """browser.tabs.query({}).then(ts=>ts.map(t=>
+            [t.id,t.cookieStoreId,t.url==='about:blank',t.status,t.active]))""")
+        if not set(before).issubset({t[0] for t in tabs}):
+            return False
+        extra = [t for t in tabs if t[0] not in before]
+        if not keep:
+            return not extra
+        return (len(extra) == 1 and extra[0][1:] == ['firefox-default', True, 'complete', False]
+                and extra[0][0])
+    return until(expected_tabs, 'one inactive destination' if keep else 'no extra tabs', 10)
+
+
 def follow(browser, ctx, link):
     x, y = browser.evaluate(ctx, f"""(() => {{
       const box = document.getElementById({json.dumps(link)}).getBoundingClientRect();

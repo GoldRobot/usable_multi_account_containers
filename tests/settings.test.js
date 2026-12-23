@@ -9,6 +9,20 @@ const P = 'firefox-container-2';
 const A = 'alpha';
 const B = 'beta';
 
+test('0.1.7 preferences and backups keep empty destination tabs by default and preserve original-tab choice',async()=>{
+  const legacy={...empty(),keepOriginalTab:false};
+  delete legacy.keepEmptyDestinationTabs;
+  assert.deepEqual(validate(legacy),{...legacy,keepEmptyDestinationTabs:true});
+  assert.equal(preview(empty(),legacy).backup.keepEmptyDestinationTabs,true);
+  const saved=backup({...empty(),keepEmptyDestinationTabs:false});
+  const plan=preview(empty(),saved);
+  assert.ok(plan.changes.includes('Keep empty destination tabs open · off'));
+  let restored;
+  await restore(empty(),plan.backup,{}, {query:async()=>[]},async s=>{restored=s;});
+  assert.deepEqual(restored,{...empty(),keepEmptyDestinationTabs:false});
+  for (const value of [null,1,'false']) assert.throws(()=>validate({...legacy,keepEmptyDestinationTabs:value}));
+});
+
 test('Old settings and backups default to keeping the tab, an explicit off survives export',()=>{
   const legacy=empty();
   delete legacy.keepOriginalTab;

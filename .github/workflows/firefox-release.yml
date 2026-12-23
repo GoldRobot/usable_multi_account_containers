@@ -9,7 +9,7 @@ on:
       tag:
         description: Candidate version tag (tests only by default)
         required: true
-        default: v0.1.7
+        default: v0.1.8
         type: string
       publish_existing_tag:
         description: Publish this version after all checks pass
@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.1.7' }}
+  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.1.8' }}
 
 jobs:
   verify:
@@ -74,7 +74,7 @@ jobs:
         id: firefox
         with:
           firefox-version: latest
-      - name: Left and middle click the real 0.1.6 GitHub XPI from an assigned tab
+      - name: Check both tab preferences on real GitHub XPI left and middle clicks
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
         shell: bash

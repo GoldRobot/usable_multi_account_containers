@@ -92,6 +92,20 @@ function edit(id, title, controls, label, action, cls="primary") {
 dialog.oncancel = e => { if (busy) e.preventDefault(); };
 dialog.onclose = () => { if (!dialog.open) dialog.replaceChildren(); };
 
+function tabPreference(name,id,label,description) {
+  return div("stack small",
+    check(name,label,settings[name],{
+      id,"aria-describedby":id+"-description",onchange:async e=>{
+        const box=e.target;
+        box.disabled=true;
+        await save({[name]:box.checked});
+        box.checked=settings[name];
+        box.disabled=false;
+      }
+    }),
+    el("p",{class:"note",id:id+"-description"},description));
+}
+
 function rules() {
   const assigning = list === "assignments";
   const switchList = (id,label) => button(label+" · "+settings[id].length, () => {
@@ -162,17 +176,10 @@ function rules() {
   return div("stack",
     heading("Site rules","Firefox assignments win, followed by inheritance, local assignments and No Container. Within each list, exact hosts win over matching domains.",
       button("Add rule",()=>editRule(),"primary",{id:"new-rule"})),
-    div("stack",
-      check("keepOriginalTab","Keep original tab when switching containers",settings.keepOriginalTab,{
-        id:"keep-original-tab", onchange:async e=>{
-          const box=e.target;
-          box.disabled=true;
-          await save({keepOriginalTab:box.checked});
-          box.checked=settings.keepOriginalTab;
-          box.disabled=false;
-        }
-      }),
-      note("Keep the page and its Back history open beside the destination. Turn off to close it once the new page opens. Downloads keep the original page either way.")),
+    tabPreference("keepOriginalTab","keep-original-tab","Keep original tab when switching containers",
+      "Keep the page and its Back history. Turn off to close it once the new page opens. Downloads keep the original page either way."),
+    tabPreference("keepEmptyDestinationTabs","keep-empty-destination-tabs","Keep empty destination tabs open",
+      "After a container switch, leave the new tab open even if no page appears. This includes successful downloads and blocked installations."),
     row(switchList("assignments","Assignments"),switchList("inheritance","Inheritance")),
     note(assigning ? "Choose a named container or an explicit No Container exception." :
       "Keep the named source container for matching destinations, including links, redirects and typed addresses. Without a named source, the local assignment or No Container applies."),

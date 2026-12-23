@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Navigation} from '../src/navigation.js';
 import {transfers} from '../src/transfers.js';
 
-function setup(keep=true) {
+function setup(keepOriginalTab=true,keepEmptyDestinationTabs=true) {
   const nav=new Navigation();
   const old={id:1,windowId:3,cookieStoreId:'A',active:true,url:'https://example.org/'};
   const dest={id:2,windowId:3,cookieStoreId:'B',active:false,url:'about:blank',status:'complete'};
@@ -15,7 +15,7 @@ function setup(keep=true) {
   const moves=transfers({tabs,nav,queue,notice:()=>null});
   const input={url:'https://example.net/download',sourceId:'A'};
   const record=nav.begin(old.id,'original',input,'B');
-  moves.start(dest,old,record,input,keep,false);
+  moves.start(dest,old,record,input,{keepOriginalTab,keepEmptyDestinationTabs,link:false});
   const req={requestId:'replacement',tabId:dest.id,type:'main_frame',url:input.url,input};
   moves.visit(req);
   function display() {
@@ -51,10 +51,27 @@ test('Do not steal focus or close a source used for another navigation',async()=
   assert.equal(nav.get(1),newer);
 });
 
+test('Empty destination preference is independent of page retention and response events',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  for (const keepOriginal of [true,false]) for (const keepEmpty of [true,false]) {
+    for (const hasResponse of [true,false]) {
+      const {open,moves,req,dest,nav,flush}=setup(keepOriginal,keepEmpty);
+      if (hasResponse) moves.response(req);
+      moves.updated(2,{status:'complete'},dest);
+      t.mock.timers.tick(1000);
+      await flush();
+      assert.equal(open.has(2),keepEmpty);
+      assert.ok(open.get(1).active && !dest.active);
+      assert.equal(nav.get(1),null);
+      assert.equal(moves.forget(2),false,'The transfer must be released even if the tab stays open');
+    }
+  }
+});
+
 test('Delayed cleanup touches only a still-unused blank and never the download source',async t=>{
   t.mock.timers.enable({apis:['setTimeout']});
   for (const mode of ['empty','selected','loading','reused']) {
-    const {open,moves,req,dest,flush}=setup(false);
+    const {open,moves,req,dest,flush}=setup(false,false);
     moves.response(req);
     moves.updated(2,{status:'complete'},dest);
     if (mode==='selected') dest.active=true;

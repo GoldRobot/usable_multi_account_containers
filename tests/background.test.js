@@ -116,8 +116,10 @@ test('A broader losing rule retries a stalled tab in the exact winner and never 
     assert.equal(tab.url,eventData.url);
   }
 });
-test('A failed update removes only the newly created tab, a disabled once target has no effects',async()=>{
+for (const keep of [true,false]) test('A refused tab update respects keep empty = '+keep,async()=>{
   const {api,message,start,read,tabs,actions}=await setup();
+  const {revision,settings}=await message('state');
+  if (!keep) await message('save',{revision,settings:{...settings,keepEmptyDestinationTabs:false}});
   start();
   const {token}=await message('current');
   const reopen=target=>message('execute',{token,command:{kind:'once',target}});
@@ -125,8 +127,9 @@ test('A failed update removes only the newly created tab, a disabled once target
   assert.deepEqual(actions,[]);
   api.tabs.update=async()=>{throw Error('update refused');};
   assert.ok((await reopen('P')).error);
-  assert.deepEqual(actions,['create','remove 2']);
-  assert.ok(tabs.has(1) && tabs.size===1);
+  assert.deepEqual(actions,keep?['create']:['create','remove 2']);
+  assert.ok(tabs.has(1));
+  assert.equal(tabs.has(2),keep);
   assert.equal(read().assignments.length,1);
 });
 test('Link and tab menus revalidate, expose named targets only and leave the link source intact',async()=>{

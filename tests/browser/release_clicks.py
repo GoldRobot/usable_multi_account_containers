@@ -8,11 +8,12 @@ import uuid
 from firefox import browser_process, disposable_directory, manifest_for
 from firefox_priority import verify_addon
 from lab import require, until
+from scenarios import check_empty_destination
 from signed_install import browser_window, install, ID
 from upgrade import RELEASES
 
 
-def probe(args, button):
+def probe(args, button, keep_empty, assigned):
     package = args.addon.resolve()
     version = manifest_for(package)['version']
     asset = args.asset
@@ -30,7 +31,7 @@ def probe(args, button):
             win=browser_window(b)
             def chrome(expr):return b.evaluate(win,expr)
             def ui(expr):return b.evaluate(b.ui,expr)
-            print('CASE',mode,chrome('Services.appinfo.version'))
+            print('CASE',mode,'keep empty destination',keep_empty,'assigned',assigned,chrome('Services.appinfo.version'))
             if args.signed:
                 install(b,win,package)
             else:
@@ -41,9 +42,15 @@ def probe(args, button):
             state=b.message(op='state')
             s=state['settings']
             store=s['containers'][0]['id']
-            s['assignments'].append(dict(id='local',host='github.com',mode='domain',target=store,enabled=True))
             require(s['keepOriginalTab'] is True, 'Keep original tab must default to on')
-            b.message(op='save',settings=s,revision=state['revision'])
+            if not args.legacy:
+                require(s['keepEmptyDestinationTabs'] is True, 'Keep empty destination tabs must default to on')
+                if not keep_empty:
+                    s['keepEmptyDestinationTabs']=False
+            if assigned:
+                s['assignments'].append(dict(id='local',host='github.com',mode='domain',target=store,enabled=True))
+            if assigned or not keep_empty:
+                b.message(op='save',settings=s,revision=state['revision'])
             assoc=dict(site='github.com',cookieStoreId=store)
             ui(f'browser.contextualIdentities.setSiteAssociation({json.dumps(assoc)})')
             until(lambda:any(n['site']=='github.com' and n['cookieStoreId']==store for n in b.message(op='state')['associations']),'native rule')
@@ -66,6 +73,13 @@ def probe(args, button):
                    return [x,y,a.target,a.hasAttribute('download')];
                 })()"""%(json.dumps(link),asset))
             until(position,'visible XPI asset link',30)
+            if not assigned:
+                # Start in a named tab, then remove the setup association so
+                # the click runs with no local rules or Firefox assignments.
+                ui("browser.contextualIdentities.removeSiteAssociation({site:'github.com'})")
+                until(lambda:not b.message(op='state')['associations'],'Firefox assignment removed')
+                rules=b.message(op='state')['settings']
+                require(not rules['assignments'] and not rules['inheritance'],'Expected empty local rules')
             time.sleep(.6)
             x,y,target,download=until(position,'stable XPI link')
             print('Link target',target,'download attribute',download)
@@ -112,11 +126,12 @@ def probe(args, button):
                     r[0]=='release-assets.githubusercontent.com' and r[2]==200),None)
             try:
                 response=until(asset_response,'GitHub release asset HTTP 200',30)
-                until(lambda:tab_ids()==before,'original tab set without placeholders',12)
+                check_empty_destination(b,before,keep_empty)
             finally:
                 print('Network',chrome('window.recorded'),'new tab stores',ui('window.created'),flush=True)
-            require(any(r[:3]==['github.com',int(store.split('-')[-1]),302] for r in chrome('window.recorded')),
-                    'Expected the release redirect in the assigned container')
+            first_store=int(store.split('-')[-1]) if assigned else 0
+            require(any(r[:3]==['github.com',first_store,302] for r in chrome('window.recorded')),
+                    'Unexpected container for the GitHub redirect')
             require(response[1]==0 and response[3]=='application/x-xpinstall' and not response[5],
                     'XPI did not reach Firefox in No Container')
             require(ui('window.created')==([store] if button else [])+['firefox-default'],
@@ -128,8 +143,9 @@ def probe(args, button):
             b.call('browsingContext.traverseHistory',context=ctx,delta=-1)
             until(lambda:b.evaluate(ctx,"location.href") == RELEASES,'Back on original page')
             require(b.evaluate(ctx,"document.querySelector('#umac-unsaved')?.value")=='draft','Back lost document')
-            print(f'PASS: {mode} click on umac-{asset}.xpi, HTTP 200 in No Container, original tab, '
-                  'focus, draft and Back preserved, no extra tabs. Installation is not requested by this test.')
+            print(f'PASS: {mode} click on umac-{asset}.xpi, keep empty destination={keep_empty}, '
+                  f'original tab, focus, draft and Back preserved. Firefox channel status={response[4]}. '
+                  'This check covers tab behavior only.')
 
 
 if __name__=='__main__':
@@ -137,7 +153,11 @@ if __name__=='__main__':
     parser.add_argument('--firefox',required=True,type=Path)
     parser.add_argument('--addon',required=True,type=Path)
     parser.add_argument('--signed',action='store_true')
-    parser.add_argument('--asset',default='0.1.6')
+    parser.add_argument('--asset',default='0.1.7')
     args=parser.parse_args()
-    for button in (0,1):
-        probe(args,button)
+    # The published 0.1.7 upgrade check predates the new preference.
+    args.legacy=args.signed and manifest_for(args.addon)['version']=='0.1.7'
+    for keep_empty in ((False,) if args.legacy else (True,False)):
+        for assigned in (False,True):
+            for button in (0,1):
+                probe(args,button,keep_empty,assigned)

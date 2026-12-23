@@ -91,6 +91,7 @@ async function normalTab(id) {
 
 async function replace(record,input,target,{link=false,retry=false}={}) {
   const {tabId:id,token}=record;
+  const {keepOriginalTab,keepEmptyDestinationTabs}=model.settings;
   const valid=()=>link || nav.get(id,token);
   if (locks.has(id) || !valid()) throw Error('Navigation changed. Review the current destination.');
   locks.add(id);
@@ -103,7 +104,9 @@ async function replace(record,input,target,{link=false,retry=false}={}) {
     if (!valid() || tab.incognito || tab.cookieStoreId!==target) throw Error();
     // Retrying a live, stalled channel must still retire that connection
     // when the new document opens. An automatic move was already canceled.
-    const parent=moves.start(tab,old,record,input,model.settings.keepOriginalTab && !retry,link);
+    const parent=moves.start(tab,old,record,input,{
+      keepOriginalTab:keepOriginalTab && !retry,keepEmptyDestinationTabs,link
+    });
     engine.arm(tab.id,input,target);
     await b.tabs.update(tab.id,{url:input.url});
     if (!valid()) throw Error();
@@ -116,7 +119,7 @@ async function replace(record,input,target,{link=false,retry=false}={}) {
     }
     return tab.id;
   } catch {
-    if (tab && moves.forget(tab.id)) await b.tabs.remove(tab.id).catch(()=>{});
+    if (tab && moves.forget(tab.id) && !keepEmptyDestinationTabs) await b.tabs.remove(tab.id).catch(()=>{});
     throw Error('Could not reopen safely. Original tab preserved.');
   } finally { locks.delete(id); }
 }

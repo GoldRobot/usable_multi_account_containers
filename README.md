@@ -8,6 +8,7 @@ This Firefox desktop extension uses native containers and their colored tab indi
 - [Firefox and network lab](docs/lab.md)
 - [Windows test procedure](docs/windows.md)
 - [Sign tagged releases and update Firefox on Linux and Windows from GitHub](docs/github-releases.md)
+- [NiceToHave](docs/NiceToHave.md)
 
 ## Build and inspect
 
@@ -62,11 +63,13 @@ Use the toolbar, a link menu or a tab menu while a page is connecting. Menu comm
 
 Only named identities appear as reopen targets. Edit a No Container assignment in settings. If a form cannot be transferred, open the target container first and resubmit there. Requests whose original method is unknown, including some tabs opened before installation, cannot be replayed safely.
 
-### Keeping the original tab in 0.1.7
+### Tabs after switching containers
 
 **Site rules → Keep original tab when switching containers** is on by default, including after updating from 0.1.6. A page that opens in a different container gets an adjacent tab. The original keeps its history and unsaved edits. Middle-clicks stay in the background when Firefox opens them there. An empty starting tab is replaced, and links that stay in the same container work as usual.
 
-Turn the checkbox off to close the original after a destination page opens. In either mode, downloads keep the original page. Unused temporary tabs are removed when they finish empty. An explicit retry of a stalled request still replaces the stalled tab after the new page opens, so the old connection closes. The setting is saved locally and included in backups.
+Turn the checkbox off to close the original after a destination page opens. In either mode, downloads keep the original page. An explicit retry of a stalled request still replaces the stalled tab after the new page opens, so the old connection closes.
+
+**Site rules → Keep empty destination tabs open** is a separate checkbox. It defaults to on for new installations and when loading older settings or backups. If no page appears after a switch, the final destination tab stays open in the background. This includes successful downloads and rejected installations. Firefox can leave the tab blank without showing an error. A middle-click keeps only one destination tab. Turn this option off to restore the 0.1.7 cleanup of unused blank tabs. Both preferences are saved locally and included in backups.
 
 Redirects still follow site rules. If GitHub is assigned and `release-assets.githubusercontent.com` is unassigned, its files use No Container. For an inline XPI, reopening the redirect can lose the user gesture Firefox requires for installation. Use **about:addons → gear → Check for Updates** to update the extension directly.
 

@@ -4,6 +4,10 @@ The GitHub repository is public. Anyone can download the XPI. Mozilla signs the 
 
 Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
 
+## Tab preferences after 0.1.7
+
+The next version adds **Site rules → Keep empty destination tabs open**. It starts enabled and preserves your previous choice for the original tab. Turn it off to resume automatic cleanup of empty destinations. Firefox may still decline an XPI installation without displaying an error.
+
 ## Updating to 0.1.7
 
 In Firefox, open **about:addons → gear → Check for Updates**. **Site rules → Keep original tab when switching containers** defaults to on. Uncheck it to close the original once the destination displays a page. An attachment or an unsuccessful XPI install keeps the original page in both modes.

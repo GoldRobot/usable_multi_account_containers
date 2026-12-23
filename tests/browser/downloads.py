@@ -7,7 +7,7 @@ from firefox import manifest_for, session
 from firefox_priority import verify_addon
 from lab import Lab, require, until
 from product import calibrate
-from scenarios import configure, tab_for
+from scenarios import check_empty_destination, configure, tab_for
 from signed_install import browser_window, install, ID
 
 
@@ -46,12 +46,13 @@ def click_downloads(b, lab, win):
     def ids():
         return b.evaluate(b.ui,'browser.tabs.query({}).then(ts=>ts.map(t=>t.id))')
     original=ids()
-    for keep in (True,False):
+    for keep,keep_empty in ((True,True),(False,True),(True,False),(False,False)):
         state=b.message(op='state')
         state['settings']['keepOriginalTab']=keep
+        state['settings']['keepEmptyDestinationTabs']=keep_empty
         b.message(op='save',settings=state['settings'],revision=state['revision'])
         for button in (0,1):
-            name=f'attachment-{int(keep)}-{button}'
+            name=f'attachment-{int(keep)}-{int(keep_empty)}-{button}'
             dest=lab.url('a','release-'+name)
             x,y=b.evaluate(ctx,"""(()=>{
                 const link=document.querySelector('#b');
@@ -66,12 +67,15 @@ def click_downloads(b, lab, win):
                 const file=PathUtils.join(PathUtils.profileDir,%s);
                 return await IOUtils.exists(file) && await IOUtils.readUTF8(file)==='downloaded via C';
             })()""" % json.dumps(name+'.bin')), 'saved attachment in No Container',15)
-            until(lambda:ids()==original, 'unused tabs closed')
+            extra=check_empty_destination(b,original,keep_empty)
             require(b.evaluate(b.ui,'browser.tabs.query({active:true}).then(ts=>ts[0].id)')==tab and
                     b.evaluate(ctx,'location.href')==source, 'Lost active original tab')
             require([r['endpoint'] for r in lab.hits(path='release-'+name)]==['A'] and
                     [r['endpoint'] for r in lab.hits(path=name)]==['C'],'Wrong download route')
-            print('PASS: saved redirected attachment, button',button,'keep original',keep,flush=True)
+            if keep_empty:
+                b.evaluate(b.ui,f'browser.tabs.remove({extra})')
+            print('PASS: saved redirected attachment, button',button,'keep original',keep,
+                  'keep empty destination',keep_empty,flush=True)
 
 
 def trials(b, lab, win):

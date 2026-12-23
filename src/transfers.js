@@ -7,11 +7,12 @@ const same = (a,b) => a?.split('#')[0] === b?.split('#')[0];
 export function transfers({tabs,nav,queue,notice,notify}) {
   const pending=new Map();
 
-  function start(tab,old,record,input,keep,link) {
+  function start(tab,old,record,input,{keepOriginalTab,keepEmptyDestinationTabs,link}) {
     const parent=link ? null : pending.get(old.id);
     const origin=parent?.origin ?? {id:old.id,token:record.token,url:old.url,
       window:old.windowId,active:old.active,link,
-      keep:link || (keep && !empty(old.url) && old.cookieStoreId!==tab.cookieStoreId),
+      keep:link || (keepOriginalTab && !empty(old.url) && old.cookieStoreId!==tab.cookieStoreId),
+      keepEmptyDestinationTabs,
       placeholder:old.url==='about:blank' && old.openerTabId!=null};
     pending.set(tab.id,{origin,url:input.url});
     if (parent) pending.delete(old.id); // Transfer ownership across a redirect chain.
@@ -60,7 +61,9 @@ export function transfers({tabs,nav,queue,notice,notify}) {
       if (!committed) {
         const warning=notice(id);
         if (warning && current()) notify(old.id,warning);
-        await tabs.remove(id);
+        // A blank result can be a download or a failed navigation. Finish
+        // the transfer either way, including removal of a middle-click stub.
+        if (!old.keepEmptyDestinationTabs) await tabs.remove(id);
       } else if (current() && (old.link || (old.active && source.active))) {
         await tabs.update(id,{active:true});
       }
