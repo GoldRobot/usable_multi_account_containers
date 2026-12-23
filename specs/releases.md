@@ -1,0 +1,29 @@
+# Signed distribution and updates
+
+The user runs Firefox on Linux and Windows. The repository and binary downloads are public. Use the [release procedure](../docs/github-releases.md) for operational steps. A spec change or merge alone must never sign or publish a release.
+
+## REL-001 Candidate
+
+For a new release, use a unique increasing `vX.Y.Z` on the current `master` commit. Preserve `usable-multi-account-containers@goldrobot`. Inject the version and GitHub update URL into the staged manifest. Package only the approved extension files. Leave the development manifest and package version alone.
+
+**Given** a newer tag, **when** building the release candidate twice from the same commit, **then** the contents must agree and the development sources must be unchanged.
+
+Checks · [test_numeric_version_order](../tests/release/test_release.py) · [test_reject_ambiguous_tags](../tests/release/test_release.py) · [test_release_build_preserves_development_files](../tests/release/test_release.py)
+
+## REL-002 Signing and publication
+
+Verify the candidate on Linux and Windows. Isolate Mozilla unlisted signing credentials in the protected signing job. Check the signed payload against the reviewed candidate, allowing equivalent manifest serialization and the signature files. Require Firefox signed install, file upgrade and Firefox priority checks before publication. Publish the signed XPI and `updates.json` together. Verify the public downloads.
+
+**Given** a signed package whose extension code changed after verification, **when** preparing the update feed, **then** reject it before publication.
+
+Checks · [test_unsigned_or_changed_payload_cannot_create_a_feed](../tests/release/test_release.py) · [test_manifest_reserialization_keeps_equivalent_json_only](../tests/release/test_release.py) · [check_install](../tests/browser/signed_install.py) · [run](../tests/browser/firefox_priority.py)
+
+## REL-003 Automatic updates
+
+The public feed must identify the signed version, version-specific HTTPS asset and SHA-256. Firefox must update from the preceding signed release on both operating systems without a sync service. Exercise enabled and inactive assignments separately in disposable profiles and verify persistence after restart.
+
+**Given** a previous installation with a saved rule, **when** Firefox checks the public feed, **then** the installed, active add-on matches the published bytes and version and the rule retains its target and state after restart.
+
+Checks · [test_feed_uses_versioned_link_and_download_digest](../tests/release/test_release.py) · [background_update](../tests/browser/upgrade.py) · [check_package](../tests/browser/upgrade.py)
+
+The [release workflow](../.github/workflows/firefox-release.yml) uses the [upgrade workflow](../.github/workflows/firefox-upgrade.yml) after publication. A failing live check leaves the release available. Report that state and investigate before taking further release action. Clicking a web link to an XPI exercises [tab behavior](tabs.md), a separate test from installing an update.

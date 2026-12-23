@@ -1,6 +1,6 @@
 # Firefox lab and observations
 
-The measured platform was Debian 13 x86-64, Mozilla Firefox Release 162.0.2 headless, Python 3.12.16 and websockets 16.0. Each run used a new local Firefox process, disposable profile, reserved test hostnames and independently assigned loopback ports. No test used a signed build or personal profile. **Windows acceptance remains open.**
+The original lab used Debian 13 x86-64, Mozilla Firefox Release 162.0.2 headless, Python 3.12.16 and websockets 16.0. Each run used a new local Firefox process, disposable profile, reserved test hostnames and independently assigned loopback ports. This lab used unsigned builds. For later signed trials on both platforms see the [release checks](github-releases.md) and [remaining Windows checklist](windows.md).
 
 ## Reproducing the separate baseline
 

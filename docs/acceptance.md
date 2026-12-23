@@ -1,6 +1,6 @@
 # Verification report · 23 December 2026
 
-**Release blocked.** The unsigned development package passed the bounded Linux checks below. There is no signed XPI and no Firefox Release on Windows result. The first-connection requirement remains unverified outside the measured channels. Do not rely on this extension for network isolation in a personal profile.
+**Historical result for the unsigned 0.1.0 package.** Release was blocked at the time of this Linux run. The later [0.1.8 release checks](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51383605883) include signed Firefox installs and updates on Linux and Windows. The first-connection requirement remains unverified outside the measured channels. Do not rely on this extension for network isolation in a personal profile.
 
 | Item | Recorded value |
 |---|---|

@@ -1,6 +1,6 @@
 # Firefox Release on Windows · acceptance checklist
 
-**Pending.** No Windows environment or Mozilla-signed XPI was available for this run. These instructions describe remaining tests. They do not predict pass counts. Keep the unsigned build in a disposable lab.
+**Manual checklist.** The [0.1.8 automated checks](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51383605883) covered a Windows subset including signed installation and updates. The broader network checks below remain open. Keep the unsigned build in a disposable lab.
 
 ## Set up the lab
 

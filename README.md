@@ -1,10 +1,13 @@
 # Usable Multi-Account Containers
 
-**0.1.0 is an unsigned development build for isolated testing.** Firefox Release on Windows has not passed acceptance. Do not rely on this build to protect personal browsing, sensitive destinations or real proxy credentials. In particular, a WebExtension cannot intercept traffic that starts before Firefox activates its listeners. Private windows are excluded and unprotected.
+For normal installation and automatic updates, use the [signed GitHub release](https://github.com/GoldRobot/usable_multi_account_containers/releases/latest) and [setup instructions](docs/github-releases.md). The [0.1.8 verification run](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51383605883) covered signed installation and updates from 0.1.7 on Linux and Windows. Local development builds remain unsigned at 0.1.0.
+
+**Network isolation has open acceptance checks.** Use disposable profiles and test credentials. A WebExtension cannot intercept traffic that starts before Firefox activates its listeners. Private windows are excluded and unprotected.
 
 This Firefox desktop extension uses native containers and their colored tab indicators. It provides assignment and inheritance rules, a local rule tester, two reopening commands and reusable per-container proxy profiles. No accounts, telemetry service, Sync, native helper, keyboard shortcuts or sidebar are required. The source was written independently. The [Mozilla extension](https://github.com/mozilla/multi-account-containers) and [Containers with Transitions](https://github.com/blackhole89/multi-account-containers/tree/improvement) are behavioral references.
 
-- [Test results, limitations and release gates](docs/acceptance.md)
+- [Behavior specs, examples and development workflow](specs/README.md) · [AI contributor instructions](AGENTS.md)
+- [Original network acceptance report and limitations](docs/acceptance.md)
 - [Firefox and network lab](docs/lab.md)
 - [Windows test procedure](docs/windows.md)
 - [Sign tagged releases and update Firefox on Linux and Windows from GitHub](docs/github-releases.md)
@@ -112,7 +115,7 @@ In **Backup & restore**, export local JSON and keep it private. It contains rule
 
 ## Signing and installation
 
-For automatic updates, follow the [GitHub Releases setup](docs/github-releases.md). A new version tag on the current master commit starts verification, unlisted Mozilla signing, signed installation tests and publication. The release job adds the GitHub update URL before signing. After publication, GitHub Actions tests updates from the previous release in disposable Firefox profiles on Linux and Windows. **An enabled local site assignment or a configured container proxy can block automatic downloads.** See the [test results and signed file upgrade instructions](docs/github-releases.md#known-update-limitation-in-011-and-012). Public releases are downloadable by anyone. The manual development build below has no update feed.
+For automatic updates, follow the [GitHub Releases setup](docs/github-releases.md). A new version tag on the current master commit starts verification, unlisted Mozilla signing, signed installation tests and publication. The release job adds the GitHub update URL before signing. After publication, GitHub Actions tests updates from the previous release in disposable Firefox profiles on Linux and Windows. From 0.1.6, unrelated assignments and proxy profiles no longer block downloads. An unavailable required proxy on a matching route can still prevent an update. See [earlier versions and signed file upgrades](docs/github-releases.md#previous-versions). Public releases are downloadable by anyone. The manual development build below has no update feed.
 
 No signing credentials are included. After release review, build from the audited commit with the same stable ID `usable-multi-account-containers@goldrobot`, increasing the version for each new submission. Submit the reviewed package in the Mozilla Add-ons Developer Hub for **self-distribution** or use a secure signing environment configured with `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`. Keep them outside version control and shell history.
 
