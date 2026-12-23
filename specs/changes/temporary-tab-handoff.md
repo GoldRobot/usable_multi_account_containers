@@ -1,6 +1,6 @@
 # Close temporary tabs promptly when switching containers
 
-**Status** · Approved on 24 December 2026 · Regression testing against [0.1.8](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.1.8).
+**Status** · Approved on 24 December 2026 · Regression reproduced on [0.1.8](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.1.8) · Implementation pending.
 
 **Requirements** · TAB-004 extends [TAB-001](../tabs.md#tab-001-safe-transfer) and [TAB-002](../tabs.md#tab-002-original-page-and-focus). [TAB-003](../tabs.md#tab-003-empty-destination) governs the final empty tab. [SET-002](../settings.md#set-002-preferences-and-upgrades) keeps both preferences independent.
 
@@ -56,7 +56,7 @@ A blank result may follow a download, blocked XPI or failed navigation. It canno
 - [x] Resolve which tab the preference controls and how to handle an active blank destination.
 - [x] Exercise TAB-004 through the [background event harness](../../tests/background.test.js). Create B without an opener, cancel its first GET and start C. Withhold response and display events. Check tab ownership and focus before either event. Cover setup failures and changes to B during the transfer.
 - [x] Exercise TAB-003 separately with [controlled cleanup timers](../../tests/transfers.test.js). Keep an active blank C even with cleanup enabled. Check the background case and protect reused tabs.
-- [ ] Run the [Firefox toolbar trial](../../tests/browser/bookmark_handoff.py) on Linux and Windows. Hold the server response, verify the assigned cookie and record which tabs exist and which has focus. Release the response even on failure. Confirm whether B disappears only after release. A timeout alone cannot establish the regression.
+- [x] Run the [Firefox toolbar trial](../../tests/browser/bookmark_handoff.py) on Linux and Windows. Hold the server response, verify the assigned cookie and record which tabs exist and which has focus. Release the response even on failure. Confirm whether B disappears only after release. A timeout alone cannot establish the regression.
 
 ### Reproduction
 
@@ -75,4 +75,15 @@ To run the same browser cases locally with the [lab prerequisites](../README.md#
 
 **Baseline only** · Firefox 162.0.2 on Linux created B with each signed add-on. In two trials per add-on with a 550 ms server delay, B remained selected for 686–847 ms with UMAC 0.1.8 and 62–72 ms with Mozilla Multi-Account Containers 8.4.1. Judge success by event order, since timing varies.
 
-Implementation and browser verification are pending. If early closure loses tabs or changes focus unexpectedly, restore the previous transfer behavior. No settings rollback is required.
+### Regression evidence · 24 December 2026
+
+The [test commit](https://github.com/GoldRobot/usable_multi_account_containers/commit/56bd016551cfb3a505ae6c96d92d35a3dd705ea5) preserves the 0.1.8 extension source. Each Firefox job verified the XPI checksum and installed the signed release in a disposable profile. Both ran Firefox 162.0.2.
+
+| Suite | Ubuntu 24.04 | Windows 2025 | Observed on each platform |
+| --- | --- | --- | --- |
+| Node | [Log](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51435660978/job/158939654977) | [Log](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51435660978/job/158939655247) | 141 passed, 7 failed. Four early closure failures and three simulated late responses after the user pinned, moved or reselected B. |
+| Signed Firefox | [Log](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51435661096/job/158939655115) | [Log](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51435661096/job/158939655672) | B was still open in all 12 held responses. In all six foreground cases B retained focus. |
+
+For the four pages, B closed only after the server replied. For the eight attachments, B remained open after the download. With empty retention off, C closed instead. With it on, both B and C remained. The server observed one GET with Personal's cookie per case and all eight files matched the expected bytes.
+
+**Next step** · Implement TAB-004, then repeat the same assertions on both platforms. Keep the existing guarded transfer available as the rollback if early closure loses tabs or changes focus unexpectedly. No settings rollback is required.
