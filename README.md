@@ -7,6 +7,7 @@ This Firefox desktop extension uses native containers and their colored tab indi
 - [Test results, limitations and release gates](docs/acceptance.md)
 - [Firefox and network lab](docs/lab.md)
 - [Windows test procedure](docs/windows.md)
+- [Sign tagged releases and update Firefox on Linux and Windows from GitHub](docs/github-releases.md)
 
 ## Build and inspect
 
@@ -86,13 +87,15 @@ In **Backup & restore**, export local JSON and keep it private. It contains rule
 
 ## Signing and installation
 
+For automatic updates, follow the [GitHub Releases setup](docs/github-releases.md). A new version tag on the current master commit starts verification, unlisted Mozilla signing, signed installation tests and publication. The release job adds the GitHub update URL before signing. Public releases are downloadable by anyone. The manual development build below has no update feed.
+
 No signing credentials are included. After release review, build from the audited commit with the same stable ID `usable-multi-account-containers@goldrobot`, increasing the version for each new submission. Submit the reviewed package in the Mozilla Add-ons Developer Hub for **self-distribution** or use a secure signing environment configured with `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`. Keep them outside version control and shell history.
 
 ```sh
 npx --yes web-ext@10.10.0 sign --source-dir src --channel unlisted --artifacts-dir dist/signed
 ```
 
-This command uploads the add-on to Mozilla. It has not been run. Verify the signed package, its version, signature and new SHA-256 separately. In a dedicated persistent Firefox Release profile, use the gear in `about:addons` and **Install Add-on From File** for the signed XPI. Complete the [Windows checks](docs/windows.md) before general use. No automatic update server is configured.
+This command uploads the add-on to Mozilla. It has not been run. Verify the signed package, its version, signature and new SHA-256 separately. In a dedicated persistent Firefox Release profile, use the gear in `about:addons` and **Install Add-on From File** for the signed XPI. Complete the [Windows checks](docs/windows.md) before general use. This manual package does not discover GitHub releases on its own.
 
 See Mozilla's [self-distribution instructions](https://extensionworkshop.com/documentation/publish/self-distribution/), [temporary installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/), [data declarations](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/) and [storage documentation](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage).
 
