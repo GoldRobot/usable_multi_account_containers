@@ -11,7 +11,7 @@ from lab import Lab, require
 
 
 def calibrate(driver, lab, args):
-    ctx = driver.initial_tab()
+    ctx = driver.tabs()[0]["context"]
     driver.go(ctx, lab.url("control", "dns-check"))
     require(lab.hits(endpoint="direct", path="dns-check"), "Browser direct control")
     if args.doh:
