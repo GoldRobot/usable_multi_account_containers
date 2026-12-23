@@ -33,11 +33,31 @@ class Browser:
             if response.get("id") != self.number:
                 continue
             if response["type"] == "error":
-                raise DriverError(method + " " + response["error"])
+                detail = ""
+                if method == "browsingContext.navigate" and response["error"] == "invalid argument":
+                    detail = ": " + response.get("message", "")[:240]
+                raise DriverError(method + " " + response["error"] + detail)
             return response["result"]
 
     def tabs(self):
         return self.call("browsingContext.getTree", maxDepth=0)["contexts"]
+
+    def initial_tab(self):
+        # The BiDi port can open before Firefox has attached the initial document.
+        # Wait only for startup, before any navigation, product install or measurement.
+        def ready():
+            for tab in self.tabs():
+                ctx = tab.get("context")
+                if not isinstance(ctx, str) or not ctx or tab.get("url") != "about:blank":
+                    continue
+                try:
+                    if self.evaluate(ctx, "document.readyState === 'complete' && document.baseURI === 'about:blank'"):
+                        return ctx
+                except DriverError:
+                    continue
+            return None
+
+        return until(ready, "initial blank tab and document", 30)
 
     def new(self):
         return self.call("browsingContext.create", type="tab")["context"]
