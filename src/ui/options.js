@@ -1,5 +1,5 @@
 import {network} from "../network.js";
-import {$, el, div, row, strong, note, button, field, input, check, select, call, status, result} from "./common.js";
+import {$, el, div, row, strong, note, button, field, input, check, select, ruleMode, call, status, result} from "./common.js";
 import {DEFAULT, modes, modeName, named, targets, nameOf, profileOf, users,
         credentialNeeded, searchRules, patchRules, profileFromFields} from "./model.js";
 
@@ -164,7 +164,7 @@ function rules() {
       button("Add rule",()=>editRule(),"primary",{id:"new-rule"})),
     row(switchList("assignments","Assignments"),switchList("inheritance","Inheritance")),
     note(assigning ? "Choose a named container or an explicit No Container exception." :
-      "For unassigned destinations, keep the source container on page links and redirects. Address bar entries ignore this list."),
+      "Typed addresses keep the current named container before checking local assignments. Links and redirects check local assignments first. Firefox assignments always win."),
     toolbar,bulk,table);
 }
 
@@ -175,10 +175,11 @@ function editRule(old) {
     choices.push([old.target,nameOf(settings,old.target)]);
   }
   const enabled = check("enabled","Enabled",old?.enabled ?? true);
+  const host = input("host",old?.host,{placeholder:"example.com"});
   edit("rule-editor",(old ? "Edit " : "Add ") + (assigning ? "assignment" : "inheritance rule"),[
-    field("Hostname",input("host",old?.host,{placeholder:"example.com"})),
+    field("Hostname",host),
     note("Enter a host only. Use exact matching for IP addresses and single-label hosts."),
-    field("Match",select("mode",modes,old?.mode)),
+    field("Match",ruleMode(host,old?.mode)),
     ...(assigning ? [field("Open in",select("target",[["","Choose a container"],...choices],old?.target,{required:true}))] : []),
     enabled
   ],"Save rule", fields => {
@@ -252,7 +253,7 @@ function container(c) {
   if (c.profileId && !settings.profiles.some(p=>p.id === c.profileId)) options.push([c.profileId,"Missing profile · blocked"]);
   edit("container-editor","Routing for " + c.name,[
     check("limit","Limit to designated sites",c.limit),
-    note("When limited, an unassigned address typed here opens in No Container. Explicit choices must match the ordinary route. Page links and redirects still follow site rules."),
+    note("When limited, Reopen once is available only when site rules already select this container. Address bar routing follows the same rules for limited and unlimited containers."),
     field("Network",select("profileId",options,c.profileId ?? "")),
     note("The selected profile handles this container’s page resources, regardless of site rules."),
     div("warning",proxyWarning)

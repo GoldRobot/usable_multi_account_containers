@@ -18,9 +18,9 @@ export const credentialNeeded = p => p.auth !== "none" && (!p.username || (p.aut
 export function routeDetails(s, r) {
   const text = [r.reason];
   if (r.native) text.push("Firefox · " + r.native.site + " → " + nameOf(s, r.target));
-  if (r.rule) text.push((r.native ? "Saved local rule · " : "") +
+  if (r.rule) text.push((r.native || r.inherited ? "Saved local rule · " : "") +
     modeName(r.rule.mode) + " · " + r.rule.host + " → " + nameOf(s, r.rule.target));
-  if (r.inheritance) text.push((r.native || r.rule ? "Inheritance skipped · " : "Inheritance · ") +
+  if (r.inheritance) text.push((r.inherited ? "Inheritance · " : "Inheritance skipped · ") +
     modeName(r.inheritance.mode) + " · " + r.inheritance.host);
   if (!r.native && !r.rule && !r.inheritance) text.push("No matching rule");
   return text;

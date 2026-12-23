@@ -29,6 +29,12 @@ def main():
         result = subprocess.run(cmd, stdout=subprocess.DEVNULL)
         if result.returncode:
             failed.append(case)
+    common = ["--firefox", args.firefox, "--addon", package]
+    for script, flags in [("tests/browser/address.py", ["--rules"] if tls else ["--rules", "--local-dns"]),
+                          ("tests/ui_smoke.py", [])]:
+        print(f"Testing {script} {' '.join(flags)}", flush=True)
+        if subprocess.run([sys.executable, script, *common, *flags], stdout=subprocess.DEVNULL).returncode:
+            failed.append(script)
     if failed:
         sys.exit("Failed Firefox trials: " + ", ".join(failed))
 

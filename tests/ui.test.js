@@ -57,3 +57,11 @@ test("Rule tester identifies the Firefox winner and the saved local assignment",
   assert.match(text,/Saved local rule · Exact host · a.example.org → Work/);
   assert.doesNotMatch(text,/No matching rule/);
 });
+
+test("Rule tester shows the inherited target and the local assignment it supersedes",()=>{
+  const text=routeDetails(s,{reason:"The address bar inherits the current container.",target:"A",
+    rule:{...s.assignments[1],target:"B"},inherited:true,inheritance:s.assignments[1]}).join(" ");
+  assert.match(text,/Saved local rule · Domain and subdomains · b.example.org → Study/);
+  assert.match(text,/Inheritance · Domain and subdomains · b.example.org/);
+  assert.doesNotMatch(text,/skipped/);
+});

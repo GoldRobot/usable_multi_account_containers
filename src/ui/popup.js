@@ -1,5 +1,5 @@
-import {$, el, div, row, strong, note, button, field, input, select, call, status, result} from "./common.js";
-import {modes, named, nameOf} from "./model.js";
+import {$, el, div, row, strong, note, button, field, input, select, ruleMode, call, status, result} from "./common.js";
+import {named, nameOf} from "./model.js";
 import {hostOf} from "../routing.js";
 
 const content = $("#content");
@@ -24,7 +24,7 @@ function reopen(current, host) {
   const onceTarget = select("target",once,undefined,{"aria-label":"Reopen once in"});
   const one = button("Reopen once",()=>execute("execute",{token,command:{kind:"once",target:onceTarget.value}}),"primary",{id:"once"});
   const assignHost = input("host",host,{"aria-label":"Assignment hostname"});
-  const mode = select("mode",modes,"exact",{"aria-label":"Match type"});
+  const mode = ruleMode(assignHost);
   const target = select("target",[["","Choose a container"],...containerChoices],"",{"aria-label":"Assignment target"});
   const preview = el("div",{"aria-live":"polite",class:"preview"});
   let planned;

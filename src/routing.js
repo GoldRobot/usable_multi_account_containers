@@ -52,6 +52,12 @@ function canExpand(host) {
   return host.includes('.') && !isAddress(host);
 }
 
+export function defaultRuleMode(value) {
+  // Keep the new-rule default while the field is empty or incomplete.
+  try { return canExpand(normalizeHost(value.trim())) ? 'domain' : 'exact'; }
+  catch { return 'domain'; }
+}
+
 export function validateRules(list, assignments = true) {
   if (!Array.isArray(list)) throw new Error('Expected a list of rules.');
   const ids = new Set();
@@ -151,35 +157,38 @@ export function decide(settings, input, associations = []) {
     const existing = possible.get(target);
     if (existing) {
       if (!existing.reason.includes(reason)) existing.reason += ' ' + reason;
-      return;
+      return existing;
     }
     const route = {target, reason, rule, inheritance, ...network(settings, target)};
     if (native) route.native = native;
     if (error) route.blocked = error;
     possible.set(target, route);
+    return route;
   }
+  const assigned = () => add(rule.target, 'Following the local assignment.');
 
   if (native) {
     const target = native.cookieStoreId;
     add(target, rule && rule.target !== target
       ? 'Firefox assignment overrides the local assignment.' : 'Firefox assignment takes priority.',
       named.some(c => c.id === target) ? null : 'Firefox container unavailable. Check the site assignment.');
-  } else if (rule) {
-    add(rule.target, 'Following the local assignment.');
   } else if (action === 'external') {
-    add(DEFAULT, 'Independent open has no assignment.');
+    if (rule) assigned();
+    else add(DEFAULT, 'Independent open has no assignment.');
   } else {
-    // An absent opener is not evidence that the launch was independent.
-    const sources = sourceId == null ? [DEFAULT, ...named.map(c => c.id)] : [sourceId];
+    // Only a page with an unknown opener can have an unseen source. A typed
+    // address without a named tab has no container to inherit.
+    const sources = sourceId == null && action !== 'typed' && !rule
+      ? [DEFAULT, ...named.map(c => c.id)] : [sourceId ?? DEFAULT];
     for (const id of sources) {
       const current = named.find(c => c.id === id);
-      if (id !== DEFAULT && !current) {
-        add(id, 'The source cannot be verified.', 'Source container missing. Repair its mapping.');
-        continue;
-      }
+      const missing = id !== DEFAULT && !current;
+      const unavailable = () => add(id, 'The source cannot be verified.', 'Source container missing. Repair its mapping.');
       if (action === 'page' || action === 'unknown') {
-        if (current && inheritance) {
-          add(id, 'Page navigation inherits the named source container.');
+        if (rule) assigned();
+        else if (missing) unavailable();
+        else if (current && inheritance) {
+          add(id, 'Page navigation inherits the named source container.').inherited = true;
         } else if (current && same) {
           add(id, 'Both hosts are unassigned and on the same site.');
         } else {
@@ -188,8 +197,11 @@ export function decide(settings, input, associations = []) {
         }
       }
       if (action === 'typed' || action === 'unknown') {
-        if (current && !current.limit) add(id, 'The address bar keeps the unlimited container.');
-        else add(DEFAULT, 'No address-bar assignment permits a named container.');
+        if (missing && (inheritance || !rule)) unavailable();
+        else if (current && inheritance) {
+          add(id, 'The address bar inherits the current container.').inherited = true;
+        } else if (rule) assigned();
+        else add(DEFAULT, 'No address-bar rule applies. Open in No Container.');
       }
     }
   }

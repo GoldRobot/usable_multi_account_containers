@@ -34,6 +34,7 @@ def settings_ui(browser, lab, source):
                 const node=f.elements.namedItem(k);
                 if (typeof v==='boolean') node.checked=v;
                 else node.value=v;
+                node.dispatchEvent(new Event('input', {{bubbles:true}}));
                 node.dispatchEvent(new Event('change', {{bubbles:true}}));
             }}
             f.requestSubmit();
@@ -49,8 +50,19 @@ def settings_ui(browser, lab, source):
     profile = browser.message(op="state")["settings"]["profiles"][0]
     form("containers", None, "container-editor", dict(profileId=profile["id"], limit=True),
          f'[data-container="{source["id"]}"] [data-edit]')
-    form("rules", None, "rule-editor", dict(host=lab.hosts["offline"], mode="exact",
+    form("rules", None, "rule-editor", dict(host=lab.hosts["offline"],
          target=source["id"], enabled=True), "#new-rule")
+    saved, = browser.message(op="state")["settings"]["assignments"]
+    require(saved["mode"] == "domain", "New assignment did not include subdomains")
+    ui("""[...document.querySelectorAll('button[aria-pressed]')]
+          .find(b=>b.textContent.startsWith('Inheritance')).click()""")
+    ui("document.querySelector('#new-rule').click()")
+    mode = "document.querySelector('#rule-editor select[name=mode]').value"
+    require(ui(mode) == "domain", "New inheritance rule should include subdomains")
+    form("rules", None, "rule-editor", dict(mode="exact", host=lab.hosts["shared"]))
+    ui("""[...document.querySelectorAll('tbody button')].find(b=>b.textContent==='Edit').click()""")
+    require(ui(mode) == "exact", "Manual or saved match mode was lost")
+    ui("document.querySelector('#editor').close()")
     form("tester", "!!document.querySelector('#results .route')", "tester",
          dict(action="external", url=lab.url("offline", "test")))
     result = ui("document.querySelector('#results').textContent")
@@ -72,7 +84,7 @@ def configure(browser, lab, args):
     lab.require_auth = args.case in ("accounts", "denied", "invalid", "connect-accounts")
     for label, item in zip("AB", [a, b]):
         item["limit"] = ((args.case == "stall-deny" and label == "B") or
-                         (getattr(args, "ambiguous", False) and label == "A"))
+                         (getattr(args, "inherit", False) and label == "A"))
         if args.normal:
             continue
         pid = trial_id()

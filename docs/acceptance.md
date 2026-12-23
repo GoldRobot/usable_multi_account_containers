@@ -29,7 +29,7 @@ The final test set contains **52 successful fresh-profile product trials**. Eigh
 
 Each tested proxy path used an isolated loopback endpoint. The harness calibrated the direct listener and, when selected, default proxy C and the synthetic DoH resolver. Destination hostnames were generated for each run. After calibration, protected cases in the supplementary log showed zero accepted direct destination sockets and zero protected-name lookups at the instrumented client resolver. Intentional controls are separated. Two No Container source documents resolved a control host. The private test intentionally used Firefox networking and observed direct sockets and a direct GET. No private tab was visible to the extension.
 
-The real address-bar test used BiDi keyboard events against Firefox browser chrome, checked focus and the field value, then pressed Return. A second trial used a headless clipboard and paste. The replacement preserved the initial query and fragment. Before navigation there was no transition type. The final replacement committed as a link for both submissions. In the conflicting inheritance case, two choices appeared. Cancel produced no destination contact at the sensors and no destination commit. Commit information cannot safely identify the initial action for a first request. The script that calls `browsingContext.navigate` elsewhere is a different test.
+The real address-bar test used BiDi keyboard events against Firefox browser chrome, checked focus and the field value, then pressed Return. A second trial used a headless clipboard and paste. The replacement preserved the initial query and fragment. Before navigation there was no transition type. The final replacement committed as a link for both submissions. In that earlier build the inheritance case offered two choices. Cancel produced no destination contact at the sensors and no destination commit. The current `--inherit` trial expects the named tab to retain its container. Commit information cannot safely identify the initial action for a first request. The script that calls `browsingContext.navigate` elsewhere is a different test.
 
 A held request was verified open at the server immediately before both commands, with the old document still visible. The server observed closure and exactly one B retry. Only Assign changed a rule. The disallowed choice left the request open. Automated simulations additionally cover creation failure, undo and a broader losing assignment in completed and pending states. The frame used A despite its B assignment. A form crossing to B produced a notice, preserved the source tab and sent no form request to the destination.
 
@@ -72,7 +72,7 @@ Follow [lab setup](lab.md#product-harness) before running the additional cases. 
 FF=/absolute/path/to/firefox
 XPI=dist/umac-0.1.0.xpi
 python3 tests/ui_smoke.py --firefox "$FF" --addon "$XPI"
-for flags in '' '--paste' '--ambiguous'; do
+for flags in '' '--paste' '--inherit' '--rules'; do
   python3 tests/browser/address.py --firefox "$FF" $flags
 done
 python3 tests/browser/private.py --firefox "$FF"

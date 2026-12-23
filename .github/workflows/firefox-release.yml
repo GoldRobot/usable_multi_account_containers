@@ -2,7 +2,7 @@ name: Firefox release
 
 on:
   push:
-    branches: ['automation/github-releases']
+    branches: ['automation/github-releases', 'verify/**']
     tags: ['v*.*.*', '!v*.*.*-recovery']
   workflow_dispatch:
     inputs:

@@ -91,7 +91,7 @@ test('Uncertain openerless default tab and unknown action hold before contact wi
   c.before(d);
   assert.equal(effects.routes.length,1);
 });
-test('Redirect rechecks the previous effective hop before commit. Unknown same-tab action prompts only on disagreement',()=>{
+test('Redirect inherits the previous hop. A later unmatched address leaves the named container',()=>{
   const {c,event,effects}=setup();
   preflight(c,event);
   c.before(event);
@@ -105,7 +105,77 @@ test('Redirect rechecks the previous effective hop before commit. Unknown same-t
   const other={...event,url:'https://other.test/',requestId:'2'};
   assert.deepEqual(preflight(c,other),quarantine());
   assert.ok(c.before(other).cancel);
-  assert.deepEqual(effects.routes[0].decision.routes.map(r=>r.target),[DEFAULT,'A']);
+  assert.equal(effects.routes[0].decision.confirm,false);
+  assert.deepEqual(effects.routes[0].decision.routes.map(r=>r.target),[DEFAULT]);
+});
+
+test('Firefox home and preloaded new tabs supply a real store for the first GET only',()=>{
+  for (const store of [DEFAULT,'A']) {
+    for (const url of ['about:newtab','about:home']) {
+      const {c,event,effects}=setup();
+      if (url==='about:home') c.commit(1,store,url);
+      else c.created({id:1,cookieStoreId:store,url});
+      const d={...event,cookieStoreId:store,url:'https://keep.test/'};
+      preflight(c,d);
+      assert.deepEqual(c.before(d),{});
+      assert.equal(c.nav.get(1).target,store);
+      assert.equal(c.nav.get(1).input.action,'typed');
+      assert.equal(effects.routes.length,0);
+      c.end(d,false);
+      const next={...d,requestId:'2',url:'https://other.test/'};
+      assert.deepEqual(c.proxy(next),quarantine());
+      assert.ok(c.before(next).cancel);
+      assert.equal(effects.routes[0].decision.confirm,true);
+    }
+  }
+});
+
+test('Blank tabs, stale stores, closed tabs and private tabs cannot establish an address-bar source',()=>{
+  for (const kind of ['blank','store','closed','private','opener']) {
+    const {c,event,effects}=setup();
+    c.created({id:1,cookieStoreId:kind==='store'?'A':DEFAULT,incognito:kind==='private',
+      openerTabId:kind==='opener'?7:undefined,url:kind==='blank'?'about:blank':'about:newtab'});
+    if (kind==='closed') c.close(1);
+    const d={...event,cookieStoreId:DEFAULT,url:'https://keep.test/'};
+    assert.deepEqual(c.proxy(d),quarantine());
+    assert.ok(c.before(d).cancel);
+    assert.equal(effects.routes[0].decision.confirm,true,kind);
+  }
+});
+
+test('Only an address-like GET in a known named tab inherits ahead of a local assignment',()=>{
+  for (const kind of ['typed','origin','document','opener','native','blocked','post']) {
+    const {model,c,event,settings,effects}=setup();
+    settings.inheritance.push({id:'j',host:'b.test',mode:'domain',enabled:true});
+    const d={...event,url:'https://www.b.test/'};
+    if (kind==='origin') d.originUrl=event.url;
+    if (kind==='document') d.documentUrl=event.url;
+    if (kind==='native') model.associations=[{site:'www.b.test',cookieStoreId:'B'}];
+    if (kind==='blocked') settings.profiles.shift();
+    if (kind==='post') d.method='POST';
+    c.commit(1,'A',event.url);
+    if (kind==='opener') {
+      d.tabId=2;
+      c.created({id:2,openerTabId:1,cookieStoreId:'A',url:'about:newtab'});
+    }
+    const proxy=preflight(c,d);
+    if (kind==='typed') {
+      assert.equal(proxy[0].connectionIsolationKey,'epoch-A');
+      assert.deepEqual(c.before(d),{});
+      assert.equal(c.nav.get(1).input.action,'typed');
+    } else {
+      assert.deepEqual(proxy,quarantine());
+      assert.ok(c.before(d).cancel);
+      if (kind==='blocked' || kind==='post') {
+        assert.equal(effects.routes.length,0);
+        assert.equal(effects.messages.length,1);
+      } else {
+        const {decision}=effects.routes[0];
+        assert.equal(decision.confirm,false);
+        assert.equal(decision.routes[0].target,'B',kind);
+      }
+    }
+  }
 });
 test('Missing profiles, missing native targets and lost access stop a route without fallback',()=>{
   for (const kind of ['native','lost','missing','permissions']) {

@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import dns from 'node:dns';
-import {DEFAULT, normalizeHost, hostOf, winner, decide, validateRules} from '../src/routing.js';
+import {DEFAULT, defaultRuleMode, normalizeHost, hostOf, winner, decide, validateRules} from '../src/routing.js';
+
+test('New rules default to subdomains except for exact-only hosts',()=>{
+  for (const host of ['', 'example.org', ' www.Example.org. ', 'bücher.example', 'foo..bar'])
+    assert.equal(defaultRuleMode(host),'domain',host);
+  for (const host of ['localhost','intranet.','127.0.0.1','[::1]','2001:db8::1'])
+    assert.equal(defaultRuleMode(host),'exact',host);
+});
 
 const W = 'firefox-container-1';
 const P = 'firefox-container-2';
@@ -134,9 +141,16 @@ for (const limit of [true, false]) {
     ['assigned source loses sibling retention', request('docs.example.com', 'page', 'app.example.com'),
       DEFAULT, null, /No Container/],
     ['typed unassigned inheritance-listed sibling', request('keep.example.com', 'typed'),
-      limit ? DEFAULT : W, limit ? null : 'A', /address bar|address-bar/i],
+      W, 'A', /address bar inherits/i],
+    ['typed unassigned sibling', request('b.example.com', 'typed'), DEFAULT, null, /No Container/],
+    ['typed unrelated site', request('away.test', 'typed'), DEFAULT, null, /No Container/],
+    ['typed assignment only', request('personal.test', 'typed'), P, 'B', /assignment/],
     ['ordinary Work link to Personal', request('personal.test'), P, 'B', /assignment/],
-    ['typed Personal assignment ignores inheritance', request('keep.personal.test', 'typed'), P, 'B', /assignment/],
+    ['typed inheritance beats local assignment', request('keep.personal.test', 'typed'), W, 'A', /inherits/],
+    ['typed without a named source uses the assignment', request('keep.personal.test', 'typed', null, DEFAULT),
+      P, 'B', /assignment/],
+    ['typed with no source or assignment', request('keep.example.com', 'typed', null, null),
+      DEFAULT, null, /No Container/],
     ['explicit Work selection on Personal', request('personal.test', 'page', 'a.example.com', W, W),
       limit ? P : W, limit ? 'B' : 'A', limit ? /unavailable/ : /explicit/],
     ['Personal assignment beats inheritance', request('deep.keep.personal.test'), P, 'B', /assignment/],
@@ -188,15 +202,17 @@ test('Same site uses registrable domains, private suffixes, wildcard exceptions 
 });
 
 test('Unknown action offers precisely different valid outcomes, with no silent weaker route', () => {
-  const unknown = request('away.test', 'unknown');
-  const result = decide(policy(false), unknown);
-  assert.equal(result.confirm, true);
-  assert.deepEqual(result.routes.map(r => [r.target, r.profileId]), [[DEFAULT, null], [W, 'A']]);
-  assert.deepEqual(result.allowed, [W]);
-  one(policy(), unknown, DEFAULT, null, /No Container/);
-  one(policy(false), request('personal.test', 'unknown'), P, 'B', /assignment/);
-  one(policy(), request('keep.personal.test', 'unknown'), P, 'B', /assignment/);
-  const ambiguous = decide(policy(), request('keep.example.com', 'unknown'));
+  for (const limit of [true,false]) {
+    const s = policy(limit);
+    one(s, request('away.test', 'unknown'), DEFAULT, null, /No Container/);
+    one(s, request('personal.test', 'unknown'), P, 'B', /assignment/);
+    one(s, request('keep.example.com', 'unknown'), W, 'A', /inherits/);
+    const conflict = decide(s, request('keep.personal.test', 'unknown'));
+    assert.equal(conflict.confirm, true);
+    assert.deepEqual(conflict.routes.map(r => [r.target, r.profileId]), [[P, 'B'], [W, 'A']]);
+    assert.deepEqual(conflict.allowed, limit ? [] : [W]);
+  }
+  const ambiguous = decide(policy(), request('b.example.com', 'unknown'));
   assert.deepEqual(ambiguous.routes.map(r => r.target), [W, DEFAULT]);
   assert.deepEqual(ambiguous.allowed, []);
   assert.equal(ambiguous.confirm, true);

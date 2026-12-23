@@ -5,6 +5,7 @@ import {network, assess, proxyFor, quarantine} from './network.js';
 export function web(url) {
   try { hostOf(url); return url; } catch { return null; }
 }
+const startPage = url => url==='about:newtab' || url==='about:home';
 const same = (a,b) => a?.split('#')[0] === b?.split('#')[0];
 
 export function controller(model, effects) {
@@ -44,17 +45,26 @@ export function controller(model, effects) {
     const forced = nav.consume(id,url,method);
     const armedAt = armed.get(id);
     armed.delete(id);
+    const hadOpener = openers.has(id);
     const opener = openers.get(id);
     openers.delete(id);
-    const prior = committed.get(id);
+    // A preloaded Firefox start page can appear only in tabs.onCreated.
+    // Its store is evidence for one navigation, never for a generic blank tab.
+    const previous = committed.get(id);
+    if (previous?.start) committed.delete(id);
     let input;
     if (forced) input = forced.input;
     else if (last?.pending && last.requestId===requestId) {
       input = last.redirected && same(last.input.url,url) ? last.input :
         {url,sourceId:last.target,sourceUrl:last.input.url,action:'page'};
+    } else if (previous?.id===actual && !hadOpener && method==='GET' &&
+               !d.originUrl && !d.documentUrl) {
+      // Firefox reports 'typed' only after the network decision. Use the
+      // address-bar policy for source-free GETs in a known tab.
+      input = {url,sourceId:actual,sourceUrl:null,action:'typed'};
     } else {
       const origin = web(d.originUrl) || web(d.documentUrl);
-      const source = opener || prior;
+      const source = opener || (previous?.start ? null : previous);
       input = {url, sourceId:source?.id ?? (origin || actual!==DEFAULT ? actual : null), sourceUrl:origin || source?.url || null,
         action:origin || opener || method!=='GET' ? 'page' : 'unknown'};
     }
@@ -165,12 +175,17 @@ export function controller(model, effects) {
   }
   function created(tab) {
     if (tab.incognito) return;
-    const opener=committed.get(tab.openerTabId);
-    if (opener) openers.set(tab.id,opener);
+    if (tab.openerTabId!=null) {
+      const opener=committed.get(tab.openerTabId);
+      openers.set(tab.id,opener?.url ? opener : null);
+    } else if (startPage(tab.url)) {
+      commit(tab.id,tab.cookieStoreId,tab.url);
+    }
   }
   function commit(id,store,url) {
     if (store==='firefox-private') return;
     if (web(url)) committed.set(id,{id:store,url});
+    else if (startPage(url)) committed.set(id,{id:store,start:true});
     else committed.delete(id);
   }
   function close(id) {

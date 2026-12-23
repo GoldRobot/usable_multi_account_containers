@@ -7,7 +7,90 @@ import time
 from firefox import session
 from lab import Lab, require, until
 from product import calibrate
-from scenarios import configure, tab_for
+from scenarios import assign_shared, configure, follow, tab_for
+from signed_install import browser_window
+
+
+def send_keys(browser, win, steps):
+    browser.call('input.performActions', context=win, actions=[
+        dict(type='key', id='typing', actions=[dict(type=t, value=k) for t, k in steps])])
+
+
+def submit(browser, win, dest, paste=False):
+    # Focus only. WebDriver sends actual key actions and Return to browser chrome.
+    browser.evaluate(win, "(gURLBar.select(),true)")
+    until(lambda: browser.evaluate(win, "document.activeElement===gURLBar.inputField"), 'address bar focus')
+    browser.lab.record('runner', 'paste' if paste else 'typing')
+    if paste:
+        # In this disposable, headless browser copy only the synthetic URL.
+        browser.evaluate(win, """(() => {
+          const temp=document.createElementNS('http://www.w3.org/1999/xhtml','input');
+          document.documentElement.append(temp);
+          temp.value=DEST;
+          temp.select();
+          if (!document.execCommand('copy')) throw Error('Copy unavailable');
+          temp.remove();
+          gURLBar.select();
+          return true;
+        })()""".replace('DEST', json.dumps(dest)))
+        send_keys(browser, win, [('keyDown','\ue009'),('keyDown','v'),('keyUp','v'),('keyUp','\ue009')])
+    else:
+        send_keys(browser, win, [(t, c) for c in dest for t in ('keyDown', 'keyUp')])
+    require(browser.evaluate(win, 'gURLBar.value') == dest, 'Firefox address input mismatch')
+    browser.lab.record('runner', 'submit')
+    send_keys(browser, win, [('keyDown','\ue007'),('keyUp','\ue007')])
+
+
+def rules(browser, lab, win, ctx, observe):
+    browser.stores['default'] = 'firefox-default'
+    start = len(lab.hits())
+    expected = []
+
+    def check(host, path, owner, source=None, click=False):
+        if source:
+            browser.call('browsingContext.activate', context=source)
+        dest = lab.url(host, path)
+        if click:
+            browser.evaluate(source, 'document.getElementById("b").href=' + json.dumps(dest))
+            follow(browser, source, 'b')
+        else:
+            submit(browser, win, dest)
+        _, end = tab_for(browser, dest, owner)
+        endpoint = 'C' if owner == 'default' else owner
+        expected.append((path, endpoint))
+        require(browser.evaluate(end, 'document.title') == endpoint, 'Unexpected response for ' + path)
+        require(not any(t['url'].startswith(browser.extension+'choice.html#') for t in browser.tabs()),
+                'Unexpected chooser for ' + path)
+        return end
+
+    def new_tab():
+        until(lambda: browser.evaluate(browser.ui, """browser.tabs.query({active:true,currentWindow:true})
+              .then(t=>t[0]?.url==='about:newtab')"""), 'Firefox start page')
+
+    send_keys(browser, win, [('keyDown','\ue009'),('keyDown','t'),('keyUp','t'),('keyUp','\ue009')])
+    new_tab()
+    default = check('other', 'fresh', 'default')
+    default = check('other', 'existing', 'default', default)
+    ctx = check('shared', 'inherit', 'A', ctx)
+    assign_shared(browser, lab)
+    ctx = check('shared', 'home', 'A', ctx)
+    check('shared', 'link', 'B', ctx, click=True)
+    ctx = check('shared', 'no-source-container', 'B', default)
+    ctx = check('a', 'assignment', 'A', ctx)
+    check('other', 'neither', 'default', ctx)
+    browser.message(op='open', id=browser.stores['A'])
+    new_tab()
+    ctx = check('shared', 'fresh-named', 'A')
+    native = dict(site=lab.hosts['shared'], cookieStoreId=browser.stores['B'])
+    browser.evaluate(browser.ui, f"browser.contextualIdentities.setSiteAssociation({json.dumps(native)})")
+    until(lambda: browser.message(op='state')['associations'], 'Firefox site assignment')
+    check('shared', 'firefox', 'B', ctx)
+    time.sleep(observe)
+    rows = lab.hits()[start:]
+    require(not any(r['kind'] == 'lookup' or r['endpoint'] == 'direct' for r in rows),
+            'Destination DNS or direct traffic')
+    actual = [(r['path'], r['endpoint']) for r in rows if r['kind'] == 'request']
+    require(actual == expected, f'Wrong first route, duplicate or missing request: {actual}')
 
 
 def main():
@@ -15,14 +98,18 @@ def main():
     parser.add_argument('--firefox', required=True, type=Path)
     parser.add_argument('--addon', type=Path, default=Path('dist/umac-0.1.0.xpi'))
     parser.add_argument('--certutil', default='certutil')
-    parser.add_argument('--ambiguous', action='store_true')
-    parser.add_argument('--paste', action='store_true',help='Use the disposable headless browser clipboard')
+    parser.add_argument('--local-dns', action='store_true', help='Use loopback host mapping instead of the DoH lab')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--inherit', '--ambiguous', action='store_true',
+                      help='Type an inheritance-only site in a limited container')
+    mode.add_argument('--rules', action='store_true', help='Exercise new and existing tabs and competing rules')
+    mode.add_argument('--paste', action='store_true', help='Use the disposable headless browser clipboard')
     parser.add_argument('--observe', type=float, default=3)
     args = parser.parse_args()
     args.addon = args.addon.resolve()
-    args.case, args.protocol, args.default_c = 'navigate', 'http', False
+    args.case, args.protocol, args.default_c = 'navigate', 'http', args.rules
     args.headed = args.no_speculation = args.normal = False
-    args.doh = True
+    args.doh = not args.local_dns
     require(args.observe > 0, 'Choose a positive observation duration')
     with Lab() as lab:
         try:
@@ -30,13 +117,14 @@ def main():
                 blank = calibrate(browser, lab, args)
                 browser.install(args.addon)
                 configure(browser, lab, args)
-                url=lab.url('a','home')+'?keep=1#visible'
-                browser.go(blank,url,'none')
-                _,ctx=tab_for(browser,url,'A')
-                browser.call('browsingContext.activate',context=ctx)
-                chrome=browser.call('browsingContext.getTree',**{'moz:scope':'chrome','maxDepth':0})
-                win=next(w['context'] for w in chrome['contexts'] if w['url'].endswith('browser.xhtml'))
-                dest=lab.url('shared' if args.ambiguous else 'b','typed')
+                url = lab.url('a', 'home') + '?keep=1#visible'
+                browser.go(blank, url, 'none')
+                _, ctx = tab_for(browser, url, 'A')
+                browser.call('browsingContext.activate', context=ctx)
+                win = browser_window(browser)
+                if args.rules:
+                    return rules(browser, lab, win, ctx, args.observe)
+                dest = lab.url('shared' if args.inherit else 'b', 'typed')
                 browser.evaluate(browser.ui, """(() => {
                   window.stages=[];
                   for (const phase of ['onBeforeNavigate','onCommitted']) {
@@ -47,63 +135,23 @@ def main():
                     });
                   }
                   return true;
-                })()""".replace('DEST',json.dumps(dest)))
-                # Focus only. WebDriver sends actual key actions and Return to
-                # browser chrome. No assignment to the address value or tab URL.
-                browser.evaluate(win,"(gURLBar.select(),true)")
-                until(lambda: browser.evaluate(win,"document.activeElement===gURLBar.inputField"), 'address bar focus')
-
-                def keys(text):
-                    steps=[dict(type=t,value=c) for c in text for t in ('keyDown','keyUp')]
-                    browser.call('input.performActions',context=win,actions=[
-                        dict(type='key',id='typing',actions=steps)])
-
-                start=len(lab.hits())
-                lab.record('runner','paste' if args.paste else 'typing',ambiguous=args.ambiguous)
-                if args.paste:
-                    # In this disposable, headless browser copy only the synthetic URL.
-                    browser.evaluate(win,"""(() => {
-                      const temp=document.createElementNS('http://www.w3.org/1999/xhtml','input');
-                      document.documentElement.append(temp);
-                      temp.value=DEST;
-                      temp.select();
-                      if (!document.execCommand('copy')) throw Error('Copy unavailable');
-                      temp.remove();
-                      gURLBar.select();
-                      return true;
-                    })()""".replace('DEST',json.dumps(dest)))
-                    browser.call('input.performActions',context=win,actions=[dict(type='key',id='typing',actions=[
-                        dict(type=t,value=k) for t,k in [('keyDown','\ue009'),('keyDown','v'),
-                            ('keyUp','v'),('keyUp','\ue009')]])])
-                else:
-                    keys(dest)
-                require(browser.evaluate(win,'gURLBar.value')==dest, 'Firefox address input mismatch')
-                lab.record('runner','submit')
-                keys('\ue007')
-                if args.ambiguous:
-                    prompt=until(lambda:next((t['context'] for t in browser.tabs()
-                                 if t['url'].startswith(browser.extension+'choice.html#')),None),'ambiguity prompt')
-                    until(lambda:browser.evaluate(prompt,"document.querySelectorAll('#choices button').length===2"),
-                          'exactly two routes')
-                    browser.evaluate(prompt,"document.querySelector('#cancel').click()")
-                    until(lambda: all(t['context']!=prompt for t in browser.tabs()), 'cancel prompt')
-                else:
-                    tab_for(browser,dest,'B')
+                })()""".replace('DEST', json.dumps(dest)))
+                start = len(lab.hits())
+                submit(browser, win, dest, args.paste)
+                owner = 'A' if args.inherit else 'B'
+                tab_for(browser, dest, owner)
                 time.sleep(args.observe)
-                stages=browser.evaluate(browser.ui,"window.stages")
-                lab.record('runner','navigation-events',observations=stages)
-                rows=lab.hits()[start:]
-                require(any(r['phase']=='onBeforeNavigate' for r in stages),'Missing early address event')
-                require(not any(e['kind']=='lookup' or e['endpoint'] in ('direct','A','C')
-                                for e in rows),'Destination DNS, direct or wrong-proxy traffic')
-                requests=lab.hits(path='typed')
-                if args.ambiguous:
-                    require(not requests and not any(e['endpoint']=='B' for e in rows),'Contact on cancel')
-                else:
-                    require([e['endpoint'] for e in requests]==['B'],'Expected one attempt via B')
+                stages = browser.evaluate(browser.ui, "window.stages")
+                lab.record('runner', 'navigation-events', observations=stages)
+                rows = lab.hits()[start:]
+                require(any(r['phase']=='onBeforeNavigate' for r in stages), 'Missing early address event')
+                wrong = {'direct', 'A', 'B', 'C'} - {owner}
+                require(not any(e['kind']=='lookup' or e['endpoint'] in wrong
+                                for e in rows), 'Destination DNS, direct or wrong-proxy traffic')
+                require([e['endpoint'] for e in lab.hits(path='typed')] == [owner], 'Wrong first request')
         finally:
-            print(json.dumps(lab.events,indent=1))
+            print(json.dumps(lab.events, indent=1))
 
 
-if __name__=='__main__':
+if __name__ == '__main__':
     main()

@@ -62,7 +62,7 @@ def smoke(b, lab):
         click("#new-rule")
         fill("host", host)
         fill("target", target)
-        fill("mode", "domain")
+        wait("$('dialog [name=mode]').value==='domain'")
         submit(duplicate)
         if duplicate:
             wait("$('#edit-error').textContent.includes('Duplicate')")
@@ -100,7 +100,8 @@ def smoke(b, lab):
     start = len(lab.events)
     fill("url", lab.url("a", "offline"), "#tester")
     fill("sourceId", test_id, "#tester")
-    fill("sourceUrl", lab.url("b", "from"), "#tester")
+    # A same-site page link retains its container. Typing without a rule leaves it.
+    fill("sourceUrl", lab.url("a", "from"), "#tester")
     click("#tester [type=submit]")
     wait("$('#results .warning') && document.querySelectorAll('#results .route').length===2")
     wait("$('#results').textContent.includes('Proxy UI test')")
@@ -147,6 +148,7 @@ def smoke(b, lab):
     wait("!$('[value=firefox-default]')")
     wait(f"""!$('.actions [name=target] [value="{test_id}"]')""")
     click("summary")
+    wait("$('details [name=mode]').value==='domain'")
     fill("target", other_id, "details")
     wait("$('.preview .route') && !$('#assign').disabled")
     # Change destination while preview is visible. The old selection must be discarded.
@@ -155,10 +157,11 @@ def smoke(b, lab):
     wait(f"$('.url').textContent==={json.dumps(destination)}")
     wait("$('#assign').disabled && !$('details').open")
     click("summary")
+    wait("$('details [name=mode]').value==='domain'")
     fill("target", other_id, "details")
     wait("$('.preview .route') && !$('#assign').disabled")
     click("#assign")
-    until(lambda: any(r["host"] == lab.hosts["b"] and r["target"] == other_id
+    until(lambda: any(r["host"] == lab.hosts["b"] and r["target"] == other_id and r["mode"] == "domain"
                       for r in b.message(op="export")["backup"]["assignments"]), "assignment saved")
     until(lambda: all(t["context"] != target_ctx for t in b.tabs()), "old tab removed")
     require(len(b.tabs()) == 2, "Unexpected tab count")

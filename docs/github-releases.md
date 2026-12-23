@@ -12,7 +12,7 @@ In [Firefox 162.0.2 on Ubuntu and Windows](https://github.com/GoldRobot/usable_m
 
 ## One-time setup
 
-1. Review the [workflow](../.github/workflows/firefox-release.yml), then merge the branch into `master`. A push to `automation/github-releases` only runs verification. Once the workflow is on the default branch, **Actions → Firefox release → Run workflow** tests a proposed version without signing or publishing by default. Leave **Publish this version after all checks pass** unchecked for a dry run.
+1. Review the [workflow](../.github/workflows/firefox-release.yml), then merge the branch into `master`. Pushes to `automation/github-releases` or a branch under `verify/` run verification only. Once the workflow is on the default branch, **Actions → Firefox release → Run workflow** tests a proposed version without signing or publishing by default. Leave **Publish this version after all checks pass** unchecked for a dry run.
 2. On the [Mozilla developer site](https://addons.mozilla.org/developers/), sign in and complete the developer agreement. Generate a JWT issuer and secret on [API credentials](https://addons.mozilla.org/en-US/developers/addon/api/key/). For an existing submission, use its owner's account.
 3. Go to [Settings → Environments](https://github.com/GoldRobot/usable_multi_account_containers/settings/environments). Create `amo-unlisted`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a **Tag** rule matching `v*.*.*`. Leave required reviewers off for automatic signing.
 4. Add the following two **environment secrets**. Keep the values out of the repository, workflow YAML, command history and chats.
@@ -42,7 +42,7 @@ Watch [Actions](https://github.com/GoldRobot/usable_multi_account_containers/act
 
 | Step | What must pass |
 |---|---|
-| Verify | Run the unit, sensor and packaging tests and Firefox trials on Linux and Windows. Linux also runs self-hosted lint, the test DoH resolver and TLS trials. Windows runs the non-TLS subset with local host mapping. |
+| Verify | Run the unit, sensor and packaging tests and Firefox trials on Linux and Windows. Test the rule editor and popup defaults. Type into real Firefox tabs and check the selected containers and first requests. Linux also runs self-hosted lint, the test DoH resolver and TLS trials. Windows runs the non-TLS subset with local host mapping. |
 | Sign | Check the release version and commit. Rebuild on a fresh runner and compare the file fingerprint. Pass the credentials only to Mozilla's unlisted signing command. Require the same file list, identical JSON manifest data without duplicate keys and byte-for-byte equality for every other source file. Generate the update feed with the signed XPI's SHA-256 and version-specific HTTPS URL. |
 | Install | On Linux and Windows, have Firefox check and install the XPI in a disposable profile. Confirm the active signed version and verify that a synthetic assignment survives a browser restart. |
 | Firefox priority | On both platforms, use Mozilla's signed Multi-Account Containers 8.4.1 to assign a test site to B over a local assignment for A. Disable Mozilla's extension. Require B's tab and proxy, restart the same profile, confirm Mozilla's extension remains disabled, then remove the Firefox assignment and require A's tab and proxy. |
