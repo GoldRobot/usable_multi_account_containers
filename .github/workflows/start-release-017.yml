@@ -1,0 +1,31 @@
+name: Start verified 0.1.7 release
+on:
+  push:
+    branches: ['automation/github-releases']
+    paths: ['.github/workflows/start-release-017.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Tag verified master and start the release checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Require 0.1.6, the reviewed master commit and a new 0.1.7 tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=6fcadac01e1271dc41138b5e5f10b573b93ebb9f
+          test "$GITHUB_REPOSITORY" = "GoldRobot/usable_multi_account_containers"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)" = "$commit"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "v0.1.6"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51367154128" --jq '.head_sha + ":" + .conclusion')" = "$commit:success"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/v0.1.7 -f sha="$commit"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v0.1.7" --jq .sha)" = "$commit"
+          gh workflow run firefox-release.yml --repo "$GITHUB_REPOSITORY" --ref v0.1.7 -f tag=v0.1.7 -f publish_existing_tag=true
