@@ -87,7 +87,7 @@ In **Backup & restore**, export local JSON and keep it private. It contains rule
 
 ## Signing and installation
 
-For automatic updates, follow the [GitHub Releases setup](docs/github-releases.md). A new version tag on the current master commit starts verification, unlisted Mozilla signing, signed installation tests and publication. The release job adds the GitHub update URL before signing. Public releases are downloadable by anyone. The manual development build below has no update feed.
+For automatic updates, follow the [GitHub Releases setup](docs/github-releases.md). A new version tag on the current master commit starts verification, unlisted Mozilla signing, signed installation tests and publication. The release job adds the GitHub update URL before signing. After publication, Firefox on Linux and Windows updates from the previous release in disposable GitHub Actions profiles. The test checks the signed version and saved assignment again after restart. Public releases are downloadable by anyone. The manual development build below has no update feed.
 
 No signing credentials are included. After release review, build from the audited commit with the same stable ID `usable-multi-account-containers@goldrobot`, increasing the version for each new submission. Submit the reviewed package in the Mozilla Add-ons Developer Hub for **self-distribution** or use a secure signing environment configured with `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`. Keep them outside version control and shell history.
 

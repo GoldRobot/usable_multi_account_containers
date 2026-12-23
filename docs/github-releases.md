@@ -21,13 +21,13 @@ Start with persistent **test profiles**. A Mozilla signature verifies the packag
 
 ## Publish a reviewed version
 
-After merging, use a clean checkout and choose a new three-part version. The version must be higher than all earlier stable releases and unused for this add-on on Mozilla. For example, if 0.1.1 is free, run the following.
+After merging, use a clean checkout and choose a new three-part version. The version must be higher than all earlier stable releases and unused for this add-on on Mozilla. For example, if 0.1.2 is the current release and 0.1.3 is free, run the following.
 
 ```bash
 git switch master
 git pull --ff-only origin master
-git tag v0.1.1
-git push origin refs/tags/v0.1.1
+git tag v0.1.3
+git push origin refs/tags/v0.1.3
 ```
 
 The tag supplies the release version. No source version edit is needed. The build inserts the version and `browser_specific_settings.gecko.update_url` into a staging copy before verification and signing. The stable ID is `usable-multi-account-containers@goldrobot`. Normal development builds are unchanged.
@@ -40,8 +40,15 @@ Watch [Actions](https://github.com/GoldRobot/usable_multi_account_containers/act
 | Sign | Check the release version and commit. Rebuild on a fresh runner and compare the file fingerprint. Pass the credentials only to Mozilla's unlisted signing command. Require the same file list, identical JSON manifest data without duplicate keys and byte-for-byte equality for every other source file. Generate the update feed with the signed XPI's SHA-256 and version-specific HTTPS URL. |
 | Install | On Linux and Windows, have Firefox check and install the XPI in a disposable profile. Confirm the active signed version and verify that a synthetic assignment survives a browser restart. |
 | Publish | Check both asset digests and the remote tag. Upload the signed XPI and `updates.json` before marking the GitHub Release latest. Fetch both public URLs without credentials and compare the downloads. |
+| Upgrade | On Ubuntu and Windows, install the previous public XPI in a fresh profile and save a test rule. Trigger Firefox's periodic update check, observe the public feed and XPI requests, and verify the new signed version, Settings label, unchanged rule and target container. Restart the same profile and check again. Compare the installed file with the published SHA-256. |
 
-A failure before publication leaves the previous public feed in place. A failure during the last public download check occurs **after** publication. Inspect the release first. A signed artifact may also be accessible through public Actions runs.
+A failure before publication leaves the previous public feed in place. Both the public download check and the live update tests run **after** publication. Inspect the release first. A signed artifact may also be accessible through public Actions runs.
+
+## Repeat an automatic update test
+
+Use [Actions → Firefox automatic update](https://github.com/GoldRobot/usable_multi_account_containers/actions/workflows/firefox-upgrade.yml) → **Run workflow** on `master`. Set the starting tag to an older signed release with the GitHub feed, such as `v0.1.1`, and the target to the current **Latest** release, such as `v0.1.2`. The test has read-only repository access. It cannot sign, publish or roll back a release.
+
+The test enables automatic extension updates in disposable profiles and asks Firefox to run its normal background check immediately. Firefox downloads the new package using the URL embedded in the old extension. The test does not simulate the periodic timer or check either personal profile, its policies or its network. Once a newer version is latest, a live test must target that version.
 
 ## Install on each computer once
 
@@ -49,7 +56,7 @@ A failure before publication leaves the previous public feed in place. A failure
 2. From [Latest release](https://github.com/GoldRobot/usable_multi_account_containers/releases/latest), save the signed `umac-0.1.1.xpi` or newer XPI. The source archives do not install as signed extensions.
 3. Open `about:addons` → gear → **Install Add-on From File**. Choose the XPI, review permissions and confirm. Install over any older signed version with the same ID. An earlier build without this feed needs this one-time manual update. Replace any temporary install by restarting first.
 4. In the add-on details enable **Automatic Updates**. Configure rules and proxy credentials locally on each device. Only the extension updates through GitHub.
-5. For the next release, repeat the Git commands with a higher tag, such as `v0.1.2`. Firefox checks periodically. To test sooner, select **Check for Updates** from the gear menu. Verify the new version and your test rules on both machines, also with the proxy protections enabled. New permissions can require confirmation. Before relying on isolation, follow the [Windows and startup checklist](windows.md).
+5. For the next release, repeat the Git commands with a higher tag, such as `v0.1.3`. Firefox checks periodically. To test sooner, select **Check for Updates** from the gear menu. From 0.1.2 onward, the Settings sidebar shows the installed version. Verify it and your test rules on both machines, also with the proxy protections enabled. New permissions can require confirmation. Before relying on isolation, follow the [Windows and startup checklist](windows.md).
 
 ## Recovery
 

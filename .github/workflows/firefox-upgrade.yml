@@ -1,0 +1,83 @@
+name: Firefox automatic update
+
+on:
+  workflow_call:
+    inputs:
+      previous:
+        required: true
+        type: string
+      target:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      previous:
+        description: Signed starting tag
+        default: v0.1.1
+        required: true
+        type: string
+      target:
+        description: Expected latest release tag
+        default: v0.1.2
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Firefox ${{ inputs.previous }} to ${{ inputs.target }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    env:
+      PREVIOUS: ${{ inputs.previous }}
+      TARGET: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
+        id: firefox
+        with:
+          firefox-version: latest
+      - name: Read both published XPI digests and require the expected latest release
+        id: releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$PREVIOUS" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$TARGET" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TARGET"
+          for tag in "$PREVIOUS" "$TARGET"; do
+            file="umac-${tag#v}.xpi"
+            digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" \
+              --jq ".assets[] | select(.name == \"$file\") | .digest")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            if [[ "$tag" == v0.1.1 ]]; then
+              test "$digest" = sha256:c4579a279e5d55411f0d2eea419cbe404fb16235380f9540d6d73c14c92229bf
+            fi
+            if [[ "$tag" == "$PREVIOUS" ]]; then key=previous; else key=target; fi
+            echo "$key=${digest#sha256:}" >> "$GITHUB_OUTPUT"
+          done
+      - name: Install only the starting XPI and have Firefox update itself from the public feed
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+          BEFORE_SHA: ${{ steps.releases.outputs.previous }}
+          AFTER_SHA: ${{ steps.releases.outputs.target }}
+        run: |
+          python -m pip install websockets==16.0
+          curl --retry 4 -fsSL --proto '=https' --max-time 60 \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$PREVIOUS/umac-${PREVIOUS#v}.xpi" -o previous.xpi
+          python tests/browser/upgrade.py --firefox "$FIREFOX" --addon previous.xpi \
+            --previous "${PREVIOUS#v}" --target "${TARGET#v}" --previous-sha "$BEFORE_SHA" --target-sha "$AFTER_SHA"
+          echo "Firefox on $RUNNER_OS updated $PREVIOUS to $TARGET via GitHub Releases. The signature, Settings label, saved container assignment and XPI SHA-256 passed after restart." >> "$GITHUB_STEP_SUMMARY"

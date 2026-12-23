@@ -72,6 +72,7 @@ nav { display:grid; gap:.45rem; margin-block:2rem }
 nav a { display:block; text-decoration:none; padding:.65rem .9rem; color:var(--soft); border-radius:7px; font-size:.95em; font-weight:600 }
 nav a:hover { background:var(--paper) }
 nav a[aria-current] { color:var(--accent); background:var(--tint) }
+.local strong { display:block; margin-bottom:.5rem }
 .local { border-top:1px solid var(--line); padding:1rem .75rem }
 .heading { display:grid; gap:.7rem; margin-bottom:.75rem }
 .note { color:var(--soft); font-size:.91em; font-weight:400 }

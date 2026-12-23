@@ -3,6 +3,8 @@ import {$, el, div, row, strong, note, button, field, input, check, select, call
 import {DEFAULT, modes, modeName, named, targets, nameOf, profileOf, users,
         credentialNeeded, searchRules, patchRules, profileFromFields} from "./model.js";
 
+$("#extension-version").textContent = "Version " + browser.runtime.getManifest().version;
+
 let state, settings, busy = false;
 let list = "assignments";
 const pages = {rules, containers, profiles, tester, backup};
