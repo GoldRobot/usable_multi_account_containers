@@ -26,7 +26,6 @@ async function setup({broken=false}={}) {
     permissions:{contains:async()=>true,onRemoved:event(),onAdded:event()},
     storage:{local:{get:async()=>({settings:stored}),set:async({settings})=>{stored=settings;}}},
     runtime:{id:'test',getURL:path=>'moz-extension://local/'+path,onMessage:event()},
-    webNavigation:{onCommitted:event()},
     browserAction:{setTitle:resolved,setBadgeText:async({tabId,text})=>badge.set(tabId,text)},
     menus:{onShown:event(),onClicked:event(),create:resolved,update:resolved,refresh:resolved},
     proxy:broken?undefined:{onRequest:event()},

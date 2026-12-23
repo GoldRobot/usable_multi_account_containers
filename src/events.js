@@ -5,12 +5,11 @@ import {network, assess, proxyFor, quarantine} from './network.js';
 export function web(url) {
   try { hostOf(url); return url; } catch { return null; }
 }
-const startPage = url => url==='about:newtab' || url==='about:home';
 const same = (a,b) => a?.split('#')[0] === b?.split('#')[0];
 
 export function controller(model, effects) {
   const nav = new Navigation();
-  const requests = new Map(), committed = new Map(), openers = new Map(), armed = new Map();
+  const requests = new Map(), stores = new Map(), openers = new Map(), armed = new Map();
   const test = (input, s=model.settings, decision=decide(s,input,model.associations ?? [])) =>
     assess(s,decision,model.associations);
   function arm(id,input,target) {
@@ -21,7 +20,7 @@ export function controller(model, effects) {
     if (model.paused || !model.settings) return {deny:true};
     const s = model.settings, actual = d.cookieStoreId;
     if (d.type==='speculative' || d.tabId < 0 || !actual) {
-      // Speculation and unattributed background work cannot initiate a prompt.
+      // Background work and speculation have no routable top-level tab.
       return {deny: d.type==='speculative' || !actual || actual!==DEFAULT ||
         s.assignments.some(r=>r.enabled) || s.containers.some(c=>c.profileId) ||
         (model.associations?.length && !!firefoxAssignment(model.associations,hostOf(d.url)))};
@@ -45,39 +44,26 @@ export function controller(model, effects) {
     const forced = nav.consume(id,url,method);
     const armedAt = armed.get(id);
     armed.delete(id);
-    const hadOpener = openers.has(id);
     const opener = openers.get(id);
     openers.delete(id);
-    // A preloaded Firefox start page can appear only in tabs.onCreated.
-    // Its store is evidence for one navigation, never for a generic blank tab.
-    const previous = committed.get(id);
-    if (previous?.start) committed.delete(id);
+    // An opener applies only to the initial request. Each redirect uses
+    // the previous hop's effective container, including before a tab loads.
     let input;
     if (forced) input = forced.input;
     else if (last?.pending && last.requestId===requestId) {
       input = last.redirected && same(last.input.url,url) ? last.input :
-        {url,sourceId:last.target,sourceUrl:last.input.url,action:'page'};
-    } else if (previous?.id===actual && !hadOpener && method==='GET' &&
-               !d.originUrl && !d.documentUrl) {
-      // Firefox reports 'typed' only after the network decision. Use the
-      // address-bar policy for source-free GETs in a known tab.
-      input = {url,sourceId:actual,sourceUrl:null,action:'typed'};
+        {url,sourceId:last.target};
     } else {
-      const origin = web(d.originUrl) || web(d.documentUrl);
-      const source = opener || (previous?.start ? null : previous);
-      input = {url, sourceId:source?.id ?? (origin || actual!==DEFAULT ? actual : null), sourceUrl:origin || source?.url || null,
-        action:origin || opener || method!=='GET' ? 'page' : 'unknown'};
+      input = {url,sourceId:opener ?? actual};
     }
     const decision = test(input);
-    const chosen = forced ? decision.routes.find(r=>r.target===forced.target) :
-      decision.confirm ? null : decision.routes[0];
+    const [chosen] = decision.routes;
     const reason = armedAt!==undefined && (!forced || armedAt!==model.revision) ?
       'The requested route changed. Review the destination again.' :
-      forced && !chosen ? 'The chosen route is no longer permitted.' :
-      decision.routes.every(r=>r.blocked) ? decision.routes[0].blocked : chosen?.blocked;
-    const target = chosen?.target ?? actual;
+      forced && forced.target!==chosen.target ? 'The chosen route is no longer permitted.' : chosen.blocked;
+    const target = chosen.target;
     const record = nav.begin(id,requestId,input,target,method);
-    const deny = !!reason || !chosen || actual!==target;
+    const deny = !!reason || actual!==target;
     const entry = {...binding,record,decision,deny,
       error:reason,profile:deny?null:network(s,target).profile};
     requests.set(requestId,entry);
@@ -159,7 +145,7 @@ export function controller(model, effects) {
     const old = requests.get(d.requestId);
     if (!old || !same(old.url,d.url)) return;
     requests.delete(d.requestId);
-    if (!old.record || old.handled) return; // Choice/replacement owns this token until resolved.
+    if (!old.record || old.handled) return; // The replacement owns this token until resolved.
     const current = nav.finish(d.tabId,d.requestId,ok,old.record.token);
     if (current && !ok && !old.error && old.profile && d.error!=='NS_BINDING_ABORTED')
       effects.notify(d.tabId,'Request failed. Check proxy reachability, authentication and DNS. No alternate route was requested.');
@@ -167,33 +153,31 @@ export function controller(model, effects) {
   function redirect(d) {
     if (d.incognito || d.type!=='main_frame') return;
     const old=requests.get(d.requestId);
-    if (!old || old.deny || !old.record || !nav.get(d.tabId,old.record.token)) return;
+    // Firefox can ask for the next hop's proxy before reporting this
+    // redirect. A late event must not discard the new hop's verified proxy.
+    if (!old || !same(old.url,d.url) || old.tabId!==d.tabId ||
+        old.deny || !old.record || !nav.get(d.tabId,old.record.token)) return;
     requests.delete(d.requestId);
     if (!web(d.redirectUrl)) return nav.clear(d.tabId);
     const record = nav.redirect(d.tabId,d.requestId,d.redirectUrl);
     if (record) record.redirected=true;
   }
+  function remember(tab) {
+    if (!tab.incognito && tab.cookieStoreId && tab.cookieStoreId!=='firefox-private')
+      stores.set(tab.id,tab.cookieStoreId);
+  }
   function created(tab) {
     if (tab.incognito) return;
-    if (tab.openerTabId!=null) {
-      const opener=committed.get(tab.openerTabId);
-      openers.set(tab.id,opener?.url ? opener : null);
-    } else if (startPage(tab.url)) {
-      commit(tab.id,tab.cookieStoreId,tab.url);
-    }
-  }
-  function commit(id,store,url) {
-    if (store==='firefox-private') return;
-    if (web(url)) committed.set(id,{id:store,url});
-    else if (startPage(url)) committed.set(id,{id:store,start:true});
-    else committed.delete(id);
+    remember(tab);
+    const opener = stores.get(tab.openerTabId);
+    if (opener) openers.set(tab.id,opener);
   }
   function close(id) {
     nav.clear(id);
     armed.delete(id);
-    committed.delete(id);
+    stores.delete(id);
     openers.delete(id);
     for (const [k,v] of requests) if (v.tabId===id) requests.delete(k);
   }
-  return {nav,test,arm,proxy,before,headers,auth,end,redirect,created,commit,close};
+  return {nav,test,arm,proxy,before,headers,auth,end,redirect,created,remember,close};
 }

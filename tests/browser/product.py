@@ -61,8 +61,10 @@ def main():
     parser.add_argument("--observe", type=float, default=3.0)
     args = parser.parse_args()
     args.addon = args.addon.resolve()
+    if args.case == "unknown":
+        args.default_c = True
     require(args.observe > 0, "positive observation window required")
-    if args.normal and args.case in ("stop-b", "timeout-b", "missing", "accounts", "settings", "denied", "native", "invalid"):
+    if args.normal and args.case in ("stop-b", "timeout-b", "missing", "accounts", "settings", "denied", "native", "invalid", "unknown"):
         parser.error("This scenario requires a proxy")
     if args.case in ("connect", "connect-accounts") and (args.normal or args.protocol not in ("http", "https")):
         parser.error("CONNECT requires HTTP or HTTPS proxy")

@@ -64,7 +64,7 @@ test('Broader rule saves while exact Personal remains the winner, retrying only 
   assert.deepEqual(s, policy());
 });
 
-test('Assignment keeps inheritance saved but prefers exact No Container and preserves the original source', () => {
+test('Inheritance preserves the original source over an exact No Container assignment', () => {
   const tabs = new Navigation();
   const original = {...input, sourceId: P, manual: W};
   const {token} = tabs.begin(1, 'a', original, W);
@@ -75,7 +75,7 @@ test('Assignment keeps inheritance saved but prefers exact No Container and pres
   assert.equal(explicit.input.manual, undefined);
   s.inheritance.push({id: 'c', host: 'example.com', mode: 'domain', enabled: true});
   const inherited = tabs.plan(s, 1, token, broad);
-  assert.equal(inherited.decision.routes[0].target, DEFAULT);
+  assert.equal(inherited.decision.routes[0].target, P);
   assert.equal(inherited.decision.routes[0].inheritance.id, 'c');
   assert.equal(inherited.decision.routes[0].rule.target, DEFAULT);
   assert.equal(inherited.retry, true);
@@ -131,14 +131,11 @@ test('Rapid redirects invalidate old menus and route each intermediate host and 
     const tabs = new Navigation();
     const first = tabs.begin(1, 'a', {...input, action: start, manual: W}, W);
     const hop = tabs.redirect(1, 'a', 'https://unrelated.test/continue');
-    assert.equal(hop.input.sourceUrl, first.input.url);
     assert.equal(hop.input.sourceId, W);
-    assert.equal(hop.input.action, 'page');
     assert.equal(hop.input.manual, undefined);
     hop.target = decide(s, hop.input).routes[0].target;
     assert.equal(hop.target, DEFAULT);
     const last = tabs.redirect(1, 'a', 'https://callback.test/success');
-    assert.equal(last.input.sourceUrl, hop.input.url);
     assert.equal(last.input.sourceId, DEFAULT);
     const result = decide(s, last.input).routes[0];
     assert.deepEqual([result.target, result.profileId], [W, 'A']);

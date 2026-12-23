@@ -9,10 +9,9 @@ manifest = json.loads((src/'manifest.json').read_text())
 assert manifest['version'] == json.loads(Path('package.json').read_text())['version']
 assert manifest['browser_specific_settings']['gecko']['id'] == 'usable-multi-account-containers@goldrobot'
 assert manifest['incognito'] == 'not_allowed'
-paths = set('''manifest.json background.html guard.js background.js settings.js site.js suffixes.js
+paths = set('''manifest.json background.html guard.js background.js settings.js menus.js events.js
 routing.js network.js navigation.js ui/options.html ui/options.js ui/model.js ui/common.js
 ui/popup.html ui/popup.js ui/style.css ui/mark.svg'''.split())
-paths.update(p for p in ['choice.html','choice.js','menus.js','prediction.js','events.js'] if (src/p).is_file())
 assert paths == {p.relative_to(src).as_posix() for p in src.rglob('*') if p.is_file()}
 Path('dist').mkdir(exist_ok=True)
 output = Path('dist') / ('umac-' + manifest['version'] + '.xpi')

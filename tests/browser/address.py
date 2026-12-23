@@ -1,14 +1,16 @@
 """Type into Firefox's real address bar in a disposable, headless BiDi lab."""
 import argparse
 import json
+import sys
 from pathlib import Path
 import time
 
-from firefox import session
+from firefox import manifest_for, session
 from lab import Lab, require, until
 from product import calibrate
 from scenarios import assign_shared, configure, follow, tab_for
-from signed_install import browser_window
+from signed_install import browser_window, install, ID
+from firefox_priority import verify_addon
 
 
 def send_keys(browser, win, steps):
@@ -74,7 +76,7 @@ def rules(browser, lab, win, ctx, observe):
     ctx = check('shared', 'inherit', 'A', ctx)
     assign_shared(browser, lab)
     ctx = check('shared', 'home', 'A', ctx)
-    check('shared', 'link', 'B', ctx, click=True)
+    ctx = check('shared', 'link', 'A', ctx, click=True)
     ctx = check('shared', 'no-source-container', 'B', default)
     ctx = check('a', 'assignment', 'A', ctx)
     check('other', 'neither', 'default', ctx)
@@ -85,12 +87,55 @@ def rules(browser, lab, win, ctx, observe):
     browser.evaluate(browser.ui, f"browser.contextualIdentities.setSiteAssociation({json.dumps(native)})")
     until(lambda: browser.message(op='state')['associations'], 'Firefox site assignment')
     check('shared', 'firefox', 'B', ctx)
+
+    # A redirects to B. The redirect must inherit A despite B's local assignment.
+    state = browser.message(op='state')
+    settings = state['settings']
+    settings['inheritance'].append(dict(id='redirect', host=lab.hosts['b'], mode='exact', enabled=True))
+    browser.message(op='save', settings=settings, revision=state['revision'])
+    submit(browser, win, lab.url('a', 'redirect'))
+    tab_for(browser, lab.url('b', 'land'), 'A')
+    expected.extend([('redirect', 'A'), ('land', 'A')])
+
+    # Get a genuine named source with no rule on either sibling via Reopen once.
+    home = lab.url('other', 'home')
+    submit(browser, win, home)
+    tab_id, _ = tab_for(browser, home, 'default')
+    expected.append(('home', 'C'))
+    current = browser.message(op='current', tabId=tab_id)
+    browser.message(op='execute', tabId=tab_id, token=current['token'],
+                    command=dict(kind='once', target=browser.stores['A']))
+    _, ctx = tab_for(browser, home, 'A')
+    expected.append(('home', 'A'))
+    check('sibling', 'same-site-no-rule', 'default', ctx, click=True)
     time.sleep(observe)
     rows = lab.hits()[start:]
     require(not any(r['kind'] == 'lookup' or r['endpoint'] == 'direct' for r in rows),
             'Destination DNS or direct traffic')
     actual = [(r['path'], r['endpoint']) for r in rows if r['kind'] == 'request']
     require(actual == expected, f'Wrong first route, duplicate or missing request: {actual}')
+    print('PASS: first requests and container IDs matched for', actual, file=sys.stderr)
+
+
+def upgrade_from_file(browser, lab, args):
+    # Both files are downloaded and checked by CI. The automatic updater is
+    # tested separately against the published feed, without this fallback.
+    win = browser_window(browser)
+    for index, package in enumerate((args.upgrade_from.resolve(), args.addon)):
+        install(browser, win, package)
+        version = manifest_for(package)['version']
+        verify_addon(browser, win, ID, version, True)
+        browser.ui = browser.new()
+        browser.go(browser.ui, browser.extension + 'ui/options.html')
+        if index == 0:
+            configure(browser, lab, args)
+            saved = browser.message(op='state')['settings']
+            require(saved['profiles'] and saved['inheritance'] and any(r['enabled'] for r in saved['assignments']),
+                    'Missing live settings in the starting release')
+            browser.call('browsingContext.close', context=browser.ui)
+        else:
+            require(browser.message(op='state')['settings'] == saved, 'File upgrade changed settings')
+            print('PASS: signed file upgrade preserved active rules, inheritance and proxy mappings', file=sys.stderr)
 
 
 def main():
@@ -98,6 +143,7 @@ def main():
     parser.add_argument('--firefox', required=True, type=Path)
     parser.add_argument('--addon', type=Path, default=Path('dist/umac-0.1.0.xpi'))
     parser.add_argument('--certutil', default='certutil')
+    parser.add_argument('--upgrade-from', type=Path, help='Install a prior signed XPI and configure it before the signed file upgrade')
     parser.add_argument('--local-dns', action='store_true', help='Use loopback host mapping instead of the DoH lab')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--inherit', '--ambiguous', action='store_true',
@@ -112,11 +158,15 @@ def main():
     args.doh = not args.local_dns
     require(args.observe > 0, 'Choose a positive observation duration')
     with Lab() as lab:
+        lab.hosts['sibling'] = 'child.' + lab.hosts['other']
         try:
             with session(lab, args) as browser:
                 blank = calibrate(browser, lab, args)
-                browser.install(args.addon)
-                configure(browser, lab, args)
+                if args.upgrade_from:
+                    upgrade_from_file(browser, lab, args)
+                else:
+                    browser.install(args.addon)
+                    configure(browser, lab, args)
                 url = lab.url('a', 'home') + '?keep=1#visible'
                 browser.go(blank, url, 'none')
                 _, ctx = tab_for(browser, url, 'A')
@@ -125,26 +175,12 @@ def main():
                 if args.rules:
                     return rules(browser, lab, win, ctx, args.observe)
                 dest = lab.url('shared' if args.inherit else 'b', 'typed')
-                browser.evaluate(browser.ui, """(() => {
-                  window.stages=[];
-                  for (const phase of ['onBeforeNavigate','onCommitted']) {
-                    browser.webNavigation[phase].addListener(d=>{
-                      if (d.url===DEST) window.stages.push({
-                        phase,transition:d.transitionType || null,qualifiers:d.transitionQualifiers || []
-                      });
-                    });
-                  }
-                  return true;
-                })()""".replace('DEST', json.dumps(dest)))
                 start = len(lab.hits())
                 submit(browser, win, dest, args.paste)
                 owner = 'A' if args.inherit else 'B'
                 tab_for(browser, dest, owner)
                 time.sleep(args.observe)
-                stages = browser.evaluate(browser.ui, "window.stages")
-                lab.record('runner', 'navigation-events', observations=stages)
                 rows = lab.hits()[start:]
-                require(any(r['phase']=='onBeforeNavigate' for r in stages), 'Missing early address event')
                 wrong = {'direct', 'A', 'B', 'C'} - {owner}
                 require(not any(e['kind']=='lookup' or e['endpoint'] in wrong
                                 for e in rows), 'Destination DNS, direct or wrong-proxy traffic')

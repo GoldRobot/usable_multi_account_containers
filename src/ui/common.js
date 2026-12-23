@@ -56,9 +56,8 @@ export function status(text="", warning=false, node=$("#status")) {
 }
 
 export function result(s, decision, full=true) {
-  const {routes, allowed, confirm} = decision;
+  const {routes, allowed} = decision;
   return div("stack",
-    confirm ? div("warning","These actions lead to different routes. Confirmation is required.") : null,
     routes.map(r => div("route",
       strong(nameOf(s,r.target)),
       div("detail","Network · " + profileOf(s, r.profileId)),

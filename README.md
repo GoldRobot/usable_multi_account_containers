@@ -39,24 +39,24 @@ Lint fetches the pinned web-ext tool through npx if absent. The builder checks t
 3. Open **Settings** and expand **Review Firefox site associations** if available. Firefox keeps these assignments even when Firefox Multi-Account Containers is disabled. The extension reads them without changing them. Check the winning container’s proxy before using a site. You do not need to turn on browser-managed switching or migrate the entries.
 4. In **Containers**, select an existing identity or create one. **Appearance** updates the native name, icon and color. **Routing** controls the limit and network route. There is no operation to delete an existing Firefox identity or clear its site data.
 5. Under **Site rules** add assignments or global inheritance entries. Enter a bare host. New rules and **Assign and reopen** default to **Domain and subdomains**. IP addresses and single labels use **Exact host**. Editing an existing rule preserves its match mode. Search, filter and select rows to edit, enable, disable or delete them in bulk. Review the confirmation before deleting a rule.
-6. Use **Rule tester** before navigating. It runs the same decision code in memory and shows the winning rule, candidate routes, network consequences and permitted one-time choices. It makes no destination requests.
+6. Use **Rule tester** before navigating. It runs the same decision code in memory and shows the winning rule, selected route, network consequences and permitted one-time choices. It makes no destination requests.
 
 ## How routing works
 
-From 0.1.3, a Firefox site assignment wins over every local rule. The priority between local assignments and inheritance depends on how the site opens. Firefox and local assignments stay separate. Removing a Firefox entry restores the saved local behavior immediately. If the assigned container or its required proxy is unavailable, the route stays blocked. Use **Rule tester** to see which rule wins.
+From 0.1.5, the same priority applies to typed addresses, links, new tabs, popups and redirects. The first applicable row determines the automatic route.
 
-Within each list, exact rules win, followed by the matching domain with the most labels. Disabled entries are ignored. Case, one final DNS dot and Unicode equivalents normalize to a common hostname. An explicit **No Container** rule counts as assigned. For example, an exact login exception beats a domain rule for its parent, while a child of that login host still follows the domain rule.
+| Priority | Condition | Destination |
+|---|---|---|
+| 1 | Firefox has a site assignment | The Firefox-assigned container, even if Firefox Multi-Account Containers is disabled |
+| 2 | An enabled inheritance rule matches and the source is a known named container | Keep that container, even over an explicit local No Container assignment |
+| 3 | An enabled local assignment matches | The assigned container or explicit No Container |
+| 4 | None of the above | No Container, using Firefox’s network settings, which may be direct |
 
-| Initial action | Decision |
-|---|---|
-| Link, page-created tab or redirect | Follow the assignment first. An unassigned destination on the inheritance list keeps its named source container. If both hosts are unassigned and share a registrable site, keep the actual source. Other unassigned links go to No Container. |
-| Address bar | After Firefox assignments, a matching inheritance rule keeps the current named container. Otherwise follow the local assignment. If neither applies, open in No Container. This applies to both limited and unlimited containers. |
-| Known independent launch | Use the assignment or No Container. |
-| Unclear source or action | Enumerate plausible routes. When they disagree, hold the request and ask once. No choice is preselected. Cancel leaves the rules unchanged. |
+The source is the actual tab container, a known opener for a newly created tab, or the previous effective hop for a redirect. An unknown source or No Container skips inheritance. There is no automatic chooser. Sharing a hostname or parent domain alone never retains the source container. Add a **Domain and subdomains** inheritance rule to retain it on matching sites. A missing assigned identity or unavailable required proxy blocks its route.
 
-Each redirect starts from the previous effective hop. The assignment on the source never determines its actual container. Firefox reports typing after the first request needs a route. The extension applies the address-bar policy to a top-level GET with no initiating page or opener in a known web tab or on Firefox’s built-in new tab or home page. Other actions with the same early signals, such as a bookmark, can follow this policy too. An unidentified blank tab can still prompt when routes disagree.
+For example, if Work opens a site that has both inheritance and a local Personal assignment, the site stays in Work. Opening it from No Container uses Personal. A Firefox site assignment overrides both rules. Removing it restores the saved local behavior.
 
-For example, if you type a site in Work and it has both inheritance and a local Personal assignment, you stay in Work. Clicking a link to it or typing in No Container opens it in Personal. A Firefox site assignment overrides both rules.
+Within each local list, exact hosts win, followed by the matching domain with the most labels. Disabled entries are ignored. Case, one final DNS dot and Unicode equivalents normalize to a common hostname. An explicit No Container rule counts as assigned.
 
 Use the toolbar, a link menu or a tab menu while a page is connecting. Menu commands open a separate preview page. **Reopen once** offers permitted named containers and changes no rules. For a Firefox-assigned site it only offers the Firefox target. A limited container must already be the ordinary result. **Assign and reopen** previews the effective route, saves the chosen rule and re-evaluates the navigation. A broader rule can save while a stronger rule keeps the page elsewhere. An unchanged loaded winner stays open. A stalled winner is retried. A saved assignment can be undone through the toolbar until another settings change. A new assignment cannot reverse earlier network contact.
 
@@ -106,5 +106,3 @@ See Mozilla's [self-distribution instructions](https://extensionworkshop.com/doc
 ## Source and data
 
 `src/routing.js` and `src/navigation.js` implement decisions and navigation state. `src/events.js`, `src/network.js` and the early listeners in `src/guard.js` handle browser channels. `src/background.js` serializes edits and performs tab changes. `src/settings.js` enforces local and backup formats. UI code is under `src/ui/`.
-
-`src/suffixes.js` contains ICANN and private rules derived from the [Public Suffix List](https://publicsuffix.org/list/public_suffix_list.dat), version 2026-12-22, upstream commit `fe28800c4579a7f3e65de62170b99e847a0c4f8e`. It retains the [MPL 2.0](https://mozilla.org/MPL/2.0/) notice. To refresh, obtain the list from that URL, run `node tools/psl.mjs path/to/public_suffix_list.dat`, review the diff, rerun tests and rebuild. The shipped code does not fetch list updates.

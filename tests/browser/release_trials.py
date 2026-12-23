@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-CASES = ["native", "inherit", "navigate", "settings", "cookies", "cancel", "stop-b --default-c",
+CASES = ["native", "inherit", "navigate", "redirect", "settings", "cookies", "unknown", "stop-b --default-c",
          "invalid --default-c --protocol http", "invalid --default-c --protocol socks5",
          "accounts --protocol http", "accounts --protocol socks4", "accounts --protocol socks5"]
 TLS = ["accounts --protocol https", "connect-accounts --protocol https"]
@@ -30,11 +30,15 @@ def main():
         if result.returncode:
             failed.append(case)
     common = ["--firefox", args.firefox, "--addon", package]
-    for script, flags in [("tests/browser/address.py", ["--rules"] if tls else ["--rules", "--local-dns"]),
-                          ("tests/ui_smoke.py", [])]:
-        print(f"Testing {script} {' '.join(flags)}", flush=True)
+    dns = [] if tls else ["--local-dns"]
+    checks = [("tests/browser/address.py", ["--rules", *dns]), ("tests/ui_smoke.py", [])]
+    checks.extend(("tests/browser/actions.py", ["--case", mode, *dns])
+                  for mode in ("popup", "noopener", "middle", "post", "frame"))
+    for script, flags in checks:
+        label = " ".join([script, *flags])
+        print(f"Testing {label}", flush=True)
         if subprocess.run([sys.executable, script, *common, *flags], stdout=subprocess.DEVNULL).returncode:
-            failed.append(script)
+            failed.append(label)
     if failed:
         sys.exit("Failed Firefox trials: " + ", ".join(failed))
 

@@ -15,7 +15,7 @@ export function menus(b, api) {
       const url=web(info.linkUrl || current?.url);
       const available=!!url && !current?.blocked;
       const allowed=current?.allowed ?? (available?api.engine.test({
-        sourceId:tab.cookieStoreId,sourceUrl:web(tab.url),action:'page',url
+        sourceId:tab.cookieStoreId,url
       }).allowed:[]);
       await b.menus.update('once',{enabled:available && !!allowed.length});
       await b.menus.update('assign',{enabled:available});
@@ -28,7 +28,7 @@ export function menus(b, api) {
     try {
       const item={tabId:tab.id,kind:info.menuItemId};
       if (info.linkUrl) {
-        const input={sourceId:tab.cookieStoreId,sourceUrl:web(tab.url),action:'page',url:info.linkUrl};
+        const input={sourceId:tab.cookieStoreId,url:info.linkUrl};
         item.nav=new Navigation();
         item.source=tab.url;
         item.record=item.nav.begin(tab.id,key,input,tab.cookieStoreId);

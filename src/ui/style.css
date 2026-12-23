@@ -137,5 +137,4 @@ dialog::backdrop { background:#081a2563 }
   nav a { padding:.5rem .65rem }
 }
 
-.menu-view,body:has(#choices) { margin: 8vh auto; width: min(94%, 38rem); display:grid; gap:1.2rem; }
-body:has(#choices) main { display:grid; gap:1.2rem; }
+.menu-view { margin: 8vh auto; width: min(94%, 38rem); display:grid; gap:1.2rem; }

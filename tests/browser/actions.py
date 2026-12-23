@@ -7,7 +7,7 @@ import time
 from firefox import session
 from lab import Lab, require, until
 from product import calibrate
-from scenarios import configure, tab_for, notice
+from scenarios import assign_shared, configure, tab_for, notice
 
 
 def main():
@@ -16,17 +16,20 @@ def main():
     parser.add_argument('--addon', type=Path, default=Path('dist/umac-0.1.0.xpi'))
     parser.add_argument('--certutil', default='certutil')
     parser.add_argument('--case',choices=['middle','popup','noopener','post','frame'],required=True)
+    parser.add_argument('--local-dns', action='store_true')
     args=parser.parse_args()
     args.addon=args.addon.resolve()
     args.protocol,args.default_c='http',False
     args.headed=args.no_speculation=args.normal=False
-    args.doh=True
+    args.doh=not args.local_dns
     with Lab() as lab:
         try:
             with session(lab,args) as browser:
                 blank=calibrate(browser,lab,args)
                 browser.install(args.addon)
                 configure(browser,lab,args)
+                if args.case in ('popup','noopener'):
+                    assign_shared(browser, lab)  # Inherit A before the conflicting local B rule.
                 source=lab.url('a','home')
                 browser.go(blank,source,'none')
                 _,ctx=tab_for(browser,source,'A')

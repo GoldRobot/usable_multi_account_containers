@@ -13,7 +13,7 @@
       }
     }
   },
-  "permissions": ["<all_urls>", "tabs", "contextualIdentities", "cookies", "storage", "menus", "proxy", "webRequest", "webRequestBlocking", "webNavigation"],
+  "permissions": ["<all_urls>", "tabs", "contextualIdentities", "cookies", "storage", "menus", "proxy", "webRequest", "webRequestBlocking"],
   "icons": {"48":"ui/mark.svg","96":"ui/mark.svg"},
   "browser_action": {
     "default_title":"Usable Multi-Account Containers",

@@ -40,7 +40,7 @@ function Invoke-ContainerTrial {
     "$Label,$LASTEXITCODE" | Add-Content (Join-Path $Out.FullName 'exits.csv')
 }
 $Driver = 'tests/browser/product.py'
-foreach ($case in 'control','hint-control','navigate','inherit','redirect','cookies','native','settings','cancel','stall-once','stall-assign','stall-deny','missing','denied','preconnect') {
+foreach ($case in 'control','hint-control','navigate','inherit','redirect','cookies','native','settings','unknown','stall-once','stall-assign','stall-deny','missing','denied','preconnect') {
     Invoke-ContainerTrial $case $Driver @('--case',$case,'--doh')
 }
 foreach ($protocol in 'http','https','socks4','socks5') {
@@ -81,7 +81,7 @@ Keep the following cases separate. Capture the effective tab ID, cookie store, b
 |---|---|
 | Existing profile | Seed a separate test profile before installation with Work and Personal, cookies, site data and a Firefox site-specific assignment. Disable other container managers. Confirm identities, data and the native entry survive installation and upgrade. Test competing targets and inheritance. Verify the Firefox target and its proxy win. In the disposable profile remove the test association and confirm the saved local assignment takes over. |
 | Rules | Try mixed case, IDN, trailing dot, IPs, single labels, overlapping exact and broad rules, disabled entries and separate hosted tenants. Change several selected rows under a search filter, bulk-delete, and inspect unaffected rows. Compare tester and live destinations. |
-| Context and ambiguity | In Work using A, assign the destination to Personal using B. Click, middle-click, type, paste, bookmark, open from an external program, and open popups with and without an opener. Add global inheritance and repeat from both Work and No Container. Compare early request facts with commit. For ambiguous outcomes verify zero contact before choice and on cancel. Each permitted choice applies once. |
+| Source and inheritance | In Work using A, assign the destination to Personal using B. Click, middle-click, type, paste, bookmark, open from an external program, and open popups with and without an opener. Add global inheritance and repeat from both Work and No Container. Verify Work wins with inheritance and a known Work source. Without a named source, verify Personal wins. Remove both rules and check No Container even for sibling subdomains. No automatic chooser should appear. |
 | Limit and manual choice | Test both limit states with unassigned siblings, an assigned source, an inheritance-only destination and an explicit No Container exception. Attempt a disallowed Work reopen. Neither reopen menu should offer No Container. Verify that selecting Work never creates inheritance and that a valid override expires on the initial hop. |
 | Redirects and forms | Route through an unrelated unassigned host and back to a callback. Check each hop before commit. Try both 302 and method-preserving 307/308 cases. Block unsafe body transfers without replay or conversion. |
 | Stalls | Hold a server response while the old document remains. Prove the original socket is still open, then use each menu. Verify closure and one retry. Try a broad losing assignment with a stronger Personal rule. Save both and retry in Personal only while pending. Test a new destination while the menu is open, creation failure, undo and tab closure. Test pre-existing rules separately from new rules. |

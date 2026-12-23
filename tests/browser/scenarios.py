@@ -8,7 +8,7 @@ import uuid
 from firefox import DriverError
 from lab import IP, require, until
 
-CASES = ("control", "hint-control", "connect", "connect-accounts", "cancel", "settings", "navigate", "inherit", "redirect", "preconnect",
+CASES = ("control", "hint-control", "connect", "connect-accounts", "unknown", "settings", "navigate", "inherit", "redirect", "preconnect",
          "stop-b", "timeout-b", "missing", "accounts", "native", "denied", "invalid",
          "stall-once", "stall-assign", "stall-deny", "cookies")
 
@@ -64,7 +64,7 @@ def settings_ui(browser, lab, source):
     require(ui(mode) == "exact", "Manual or saved match mode was lost")
     ui("document.querySelector('#editor').close()")
     form("tester", "!!document.querySelector('#results .route')", "tester",
-         dict(action="external", url=lab.url("offline", "test")))
+         dict(url=lab.url("offline", "test")))
     result = ui("document.querySelector('#results').textContent")
     require("Test A" in result and source["name"] in result, "Wrong tester decision")
     backup = browser.message(op="export")["backup"]
@@ -270,19 +270,23 @@ def scenario(browser, lab, blank, args):
         check_priority(browser, lab, "restored", "A")
         observe(lab, args)
         return
-    if case == "cancel":
-        before = browser.message(op="state")["revision"]
-        browser.go(blank, lab.url("shared", "cancel"), "none")
-        ctx = until(lambda: next((t["context"] for t in browser.tabs()
-                    if t["url"].startswith(browser.extension + "choice.html#")), None),
-                    "confirmation tab")
-        until(lambda: browser.evaluate(ctx, "document.querySelectorAll('#choices button').length > 1"),
-              "multiple valid options")
-        browser.evaluate(ctx, "document.querySelector('#cancel').click()")
-        until(lambda: all(t["context"] != ctx for t in browser.tabs()), "prompt dismissal")
+    if case == "unknown":
+        # No opener and no prior page. Inheritance alone must not invent a
+        # container. Add a local assignment and retry from a fresh blank tab.
+        browser.stores["default"] = "firefox-default"
+        for path, owner in (("inherit-only", "default"), ("with-assignment", "B")):
+            ctx = blank
+            if owner == "B":
+                assign_shared(browser, lab)
+                ctx = browser.new()
+            url = lab.url("shared", path)
+            before = browser.message(op="state")["revision"]
+            browser.go(ctx, url, "none")
+            tab_for(browser, url, owner)
+            require(browser.message(op="state")["revision"] == before, "Navigation changed settings")
+            require(not any(t["url"].startswith(browser.extension+"choice.html") for t in browser.tabs()),
+                    "Automatic container chooser opened")
         observe(lab, args)
-        require(not lab.hits(path="cancel"), "Destination contacted")
-        require(browser.message(op="state")["revision"] == before, "Cancel saved settings")
         return
     if case in ("connect", "connect-accounts"):
         for owner in ("AB" if lab.require_auth else "A"):
@@ -420,7 +424,11 @@ def audit(lab, args):
                     for e in relevant), "Client destination DNS observed")
     require(not any(e["endpoint"] == "direct" and e["kind"] == "accept"
                     for e in relevant), "Direct socket observed")
-    if args.case in ("missing", "denied", "settings", "cancel"):
+    if args.case == "unknown":
+        require([(r["path"],r["endpoint"]) for r in requests] ==
+                [("inherit-only","C"), ("with-assignment","B")], "Wrong or duplicate first request")
+        return
+    if args.case in ("missing", "denied", "settings"):
         require(not any(e["endpoint"] in ("A","B","C","control") and e["kind"] == "accept"
                         for e in relevant), "Blocked route contacted a proxy")
     require(not any(e["endpoint"] in ("C", "direct", "control") for e in requests),

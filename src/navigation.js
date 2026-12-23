@@ -61,7 +61,7 @@ export class Navigation {
   redirect(tabId, requestId, url, method) {
     const old = this.get(tabId);
     if (!old?.pending || old.requestId !== requestId) return null;
-    const input = {url, action: 'page', sourceId: old.target, sourceUrl: old.input.url};
+    const input = {url, sourceId: old.target};
     return this.begin(tabId, requestId, input, old.target, method ?? old.method);
   }
 
@@ -124,8 +124,7 @@ export class Navigation {
       throw new Error('Invalid reopen action.');
     }
     const decision = decide(settings, input, associations);
-    const retry = kind === 'once' || record.pending || decision.confirm ||
-      decision.routes[0].target !== record.target;
+    const retry = kind === 'once' || record.pending || decision.routes[0].target !== record.target;
     return {settings, decision, input, retry};
   }
 }

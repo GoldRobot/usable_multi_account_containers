@@ -42,7 +42,6 @@ function request(host, action = 'page', from = 'a.example.com', sourceId = W, ma
 
 function one(settings, input, target, profileId, pattern) {
   const result = decide(settings, input);
-  assert.equal(result.confirm, false);
   assert.equal(result.routes.length, 1);
   const route = result.routes[0];
   assert.equal(route.target, target);
@@ -137,11 +136,11 @@ test('IPv4, IPv6 and single-label hosts require Exact mode', () => {
 for (const limit of [true, false]) {
   const rows = [
     ['unrelated page link', request('away.test'), DEFAULT, null, /No Container/],
-    ['unassigned siblings', request('b.example.com'), W, 'A', /same site/],
+    ['unassigned siblings', request('b.example.com'), DEFAULT, null, /No Container/],
     ['assigned source loses sibling retention', request('docs.example.com', 'page', 'app.example.com'),
       DEFAULT, null, /No Container/],
     ['typed unassigned inheritance-listed sibling', request('keep.example.com', 'typed'),
-      W, 'A', /address bar inherits/i],
+      W, 'A', /inherits/],
     ['typed unassigned sibling', request('b.example.com', 'typed'), DEFAULT, null, /No Container/],
     ['typed unrelated site', request('away.test', 'typed'), DEFAULT, null, /No Container/],
     ['typed assignment only', request('personal.test', 'typed'), P, 'B', /assignment/],
@@ -153,7 +152,7 @@ for (const limit of [true, false]) {
       DEFAULT, null, /No Container/],
     ['explicit Work selection on Personal', request('personal.test', 'page', 'a.example.com', W, W),
       limit ? P : W, limit ? 'B' : 'A', limit ? /unavailable/ : /explicit/],
-    ['Personal assignment beats inheritance', request('deep.keep.personal.test'), P, 'B', /assignment/],
+    ['Inheritance beats Personal assignment on links', request('deep.keep.personal.test'), W, 'A', /inherits/],
     ['unassigned destination inherits', request('keep.example.com'), W, 'A', /inherits/]
   ];
   for (const [title, input, target, profile, why] of rows) {
@@ -164,67 +163,60 @@ for (const limit of [true, false]) {
   }
 }
 
-test('Explicit No Container beats inheritance and a source rule never supplies identity', () => {
-  one(policy(), request('assigned.test', 'page', 'personal.test'), DEFAULT, null, /assignment/);
+test('Inheritance overrides a local No Container exception only with a named source', () => {
+  one(policy(), request('assigned.test', 'page', 'personal.test'), W, 'A', /inherits/);
   one(policy(), request('off.personal.test'), P, 'B', /assignment/);
   one(policy(), request('keep.personal.test', 'page', 'app.example.com', DEFAULT), P, 'B', /assignment/);
-  one(policy(), request('keep.personal.test', 'external'), P, 'B', /assignment/);
-  one(policy(), request('keep.example.com', 'external'), DEFAULT, null, /no assignment/);
+  one(policy(), request('keep.personal.test', 'external', null, null), P, 'B', /assignment/);
+  one(policy(), request('keep.example.com', 'external', null, null), DEFAULT, null, /No Container/);
   one(policy(), request('keep.example.com', 'page', 'app.example.com', DEFAULT), DEFAULT, null, /No Container/);
   one(policy(), request('b.example.com', 'page', 'explicit.example.com'), DEFAULT, null, /No Container/);
-  one(policy(), request('b.example.com', 'page', 'disabled.example.com'), W, 'A', /same site/);
+  one(policy(), request('b.example.com', 'page', 'disabled.example.com'), DEFAULT, null, /No Container/);
 });
 
 test('An explicit target cannot manufacture inheritance or bypass its own limit', () => {
   const outcome = one(policy(), request('keep.personal.test', 'page', 'a.example.com', DEFAULT, W), P, 'B', /unavailable/);
   assert.deepEqual(outcome.allowed, [P]);
-  one(policy(), request('keep.personal.test', 'page', 'a.example.com', W, W), P, 'B', /unavailable/);
+  one(policy(), request('keep.personal.test', 'page', 'a.example.com', W, P), W, 'A', /unavailable/);
   one(policy(), request('keep.example.com', 'page', 'a.example.com', W, W), W, 'A', /explicit/);
 });
 
-test('Same site uses registrable domains, private suffixes, wildcard exceptions and exact fallback', () => {
-  const cases = [
-    ['example.co.uk', 'deep.docs.example.co.uk', true],
-    ['shop.example.co.uk', 'other.co.uk', false],
-    ['a.github.io', 'b.github.io', false],
-    ['a.github.io', 'b.a.github.io', true],
-    ['a.blogspot.com', 'b.blogspot.com', false],
-    ['a.foo.ck', 'b.foo.ck', false],
-    ['a.www.ck', 'b.www.ck', true],
-    ['co.uk', 'uk', false], ['co.uk', 'co.uk', true],
-    ['127.0.0.1', '127.0.0.2', false], ['[::1]', '[0:0::1]', true],
-    ['localhost', 'localhost', true], ['localhost', 'other', false]
-  ];
-  for (const [source, dest, retain] of cases) {
-    const {routes} = decide(policy(), request(dest, 'page', source));
-    assert.equal(routes[0].target, retain ? W : DEFAULT, source + ' → ' + dest);
+test('A matching host or registrable domain never supplies implicit inheritance', () => {
+  for (const [source, dest] of [
+    ['example.co.uk', 'deep.docs.example.co.uk'], ['shop.example.com', 'docs.example.com'],
+    ['a.github.io', 'b.a.github.io'], ['x.test', 'x.test'], ['127.0.0.1', '127.0.0.1'],
+    ['[::1]', '[0:0::1]'], ['localhost', 'localhost']
+  ]) {
+    one(policy(), request(dest, 'page', source), DEFAULT, null, /No Container/);
   }
 });
 
-test('Unknown action offers precisely different valid outcomes, with no silent weaker route', () => {
-  for (const limit of [true,false]) {
-    const s = policy(limit);
-    one(s, request('away.test', 'unknown'), DEFAULT, null, /No Container/);
-    one(s, request('personal.test', 'unknown'), P, 'B', /assignment/);
-    one(s, request('keep.example.com', 'unknown'), W, 'A', /inherits/);
-    const conflict = decide(s, request('keep.personal.test', 'unknown'));
-    assert.equal(conflict.confirm, true);
-    assert.deepEqual(conflict.routes.map(r => [r.target, r.profileId]), [[P, 'B'], [W, 'A']]);
-    assert.deepEqual(conflict.allowed, limit ? [] : [W]);
-  }
-  const ambiguous = decide(policy(), request('b.example.com', 'unknown'));
-  assert.deepEqual(ambiguous.routes.map(r => r.target), [W, DEFAULT]);
-  assert.deepEqual(ambiguous.allowed, []);
-  assert.equal(ambiguous.confirm, true);
-});
+for (const action of ['page','typed','unknown','external',undefined]) {
+  test('One priority order for ' + (action ?? 'unspecified actions'), () => {
+    const s = policy();
+    for (const id of [null, DEFAULT, 'unrecognized']) {
+      one(s, request('keep.personal.test', action, null, id), P, 'B', /assignment/);
+      one(s, request('keep.example.com', action, null, id), DEFAULT, null, /No Container/);
+    }
+    const input = {url:url('keep.personal.test'),sourceId:W,action};
+    const inherited = one(s, input, W, 'A', /inherits/);
+    assert.deepEqual(inherited.allowed,[W]);
+    assert.ok(inherited.routes[0].inherited);
+    assert.equal(inherited.routes[0].rule.target,P);
+    s.inheritance.find(r=>r.host==='keep.personal.test').enabled=false;
+    one(s, input, P, 'B', /assignment/);
+    one(s, request('away.test', action, null), DEFAULT, null, /No Container/);
+  });
+}
 
-test('Missing opener or source URL preserves plausible routes, without arbitrary manual bypasses', () => {
-  const missing = decide(policy(true), request('keep.example.com', 'unknown', null, null));
-  assert.deepEqual(new Set(missing.routes.map(r => r.target)), new Set([W, P, DEFAULT]));
-  const noURL = decide(policy(true), request('b.example.com', 'page', null));
-  assert.deepEqual(new Set(noURL.routes.map(r => r.target)), new Set([W, DEFAULT]));
-  assert.equal(noURL.confirm, true);
-  one(policy(), request('personal.test', 'unknown', null, null), P, 'B', /assignment/);
+test('A missing inherited proxy blocks the route instead of falling through to a local assignment',()=>{
+  const s = policy();
+  s.profiles.shift();
+  const decision = decide(s, {url:url('keep.personal.test'),sourceId:W});
+  assert.equal(decision.routes.length,1);
+  assert.equal(decision.routes[0].target,W);
+  assert.match(decision.routes[0].blocked,/missing/);
+  assert.deepEqual(decision.allowed,[]);
 });
 
 test('The effective container selects its own profile or Firefox normal settings', () => {
@@ -273,7 +265,7 @@ test('Firefox wins for all launch types, even over local exact, No Container and
     const associations = [{site:host, cookieStoreId:P}];
     for (const action of ['external','typed','page','unknown']) {
       const result = decide(s, request(host, action, 'a.example.com', W, W), associations);
-      assert.equal(result.confirm, false);
+      assert.equal(result.routes.length, 1);
       assert.deepEqual(result.allowed, [P]);
       const [route] = result.routes;
       assert.equal(route.native.site, host);

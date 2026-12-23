@@ -1,13 +1,12 @@
 import {menus} from './menus.js';
-import {DEFAULT, hostOf} from './routing.js';
 import {controller,web} from './events.js';
 import {empty,reconcile,validate,backup,preview,restore} from './settings.js';
 import {network} from './network.js';
-import {nameOf,profileOf} from './ui/model.js';
+import {nameOf} from './ui/model.js';
 
 const b=browser, identities=b.contextualIdentities;
 const model={settings:null,revision:0,associations:null,paused:true};
-const notices=new Map(), undo=new Map(), locks=new Set(), choices=new Map();
+const notices=new Map(), undo=new Map(), locks=new Set();
 const filter={urls:['<all_urls>']};
 let fatal='', tail=Promise.resolve();
 function queue(fn) {
@@ -27,8 +26,7 @@ function route({tabId,record,decision,revision}) {
   // awaited inside Firefox's blocking network callback.
   queue(async()=>{
     if (!engine.nav.get(tabId,record.token) || model.revision!==revision) return;
-    if (decision.confirm) await prompt(record);
-    else await replace(record,record.input,decision.routes[0].target);
+    await replace(record,record.input,decision.routes[0].target);
   }).catch(()=>notify(tabId,'Routing stopped. Check container and network settings, then retry.'));
 }
 const engine=controller(model,{route,notify});
@@ -115,29 +113,11 @@ async function replace(record,input,target,link=false) {
     throw Error('Could not reopen safely. Original tab preserved.');
   } finally { locks.delete(id); }
 }
-async function prompt(record) {
-  const key=crypto.randomUUID();
-  const old=await normalTab(record.tabId);
-  if (!nav.get(record.tabId,record.token)) return;
-  choices.set(key,{record,revision:model.revision});
-  try {
-    const tab=await b.tabs.create({windowId:old.windowId,url:b.runtime.getURL('choice.html#'+key),active:true});
-    const item=choices.get(key);
-    if (item) item.promptId=tab.id;
-  } catch { choices.delete(key); throw Error('Unable to open the route confirmation.'); }
-}
-function choice(key) {
-  const item=choices.get(key);
-  if (!item || model.revision!==item.revision || !nav.get(item.record.tabId,item.record.token))
-    throw Error('Navigation changed. Close this tab and retry.');
-  return item.record;
-}
 async function current(tabId) {
   const tab=await normalTab(tabId);
   let record=nav.get(tabId);
   if (!record && tab.status==='complete' && web(tab.url) && !notices.has(tabId)) {
-    record=nav.begin(tabId,'existing-'+tabId,{url:tab.url,sourceId:tab.cookieStoreId,
-      sourceUrl:null,action:'unknown'},tab.cookieStoreId,'UNKNOWN');
+    record=nav.begin(tabId,'existing-'+tabId,{url:tab.url,sourceId:tab.cookieStoreId},tab.cookieStoreId,'UNKNOWN');
     record.pending=false;
   }
   const input=record?.input;
@@ -168,10 +148,6 @@ async function execute(m,tracker=nav) {
   const message=prefix+nameOf(model.settings,result.target)+' · '+result.reason;
   try {
     if (!tracker.get(id,token)) throw Error('The destination changed.');
-    if (p.decision.confirm) {
-      await prompt({...record,input:p.input});
-      return {message:prefix+'Confirm the route in the new tab.'};
-    }
     if (result.blocked) throw Error(result.blocked);
     const dest=p.retry?await replace(record,p.input,result.target,tracker!==nav):id;
     if (assigned) {
@@ -228,30 +204,12 @@ async function dispatch(m) {
       if (!model.settings.containers.some(c=>c.id===m.id && !c.missing)) throw Error('Choose a named container.');
       await b.tabs.create({cookieStoreId:m.id});
       return {message:'Opened a container tab.'};
-    case 'choices': {
-      const {input}=choice(m.key);
-      const {routes}=engine.test(input);
-      return {url:input.url,routes:routes.map(r=>({...r,name:nameOf(model.settings,r.target),
-        network:profileOf(model.settings,r.profileId)}))};
-    }
-    case 'choose': {
-      const record=choice(m.key);
-      const {input}=record;
-      choices.delete(m.key);
-      if (!m.target) nav.clear(record.tabId);
-      else {
-        const route=engine.test(input).routes.find(r=>r.target===m.target);
-        if (!route || route.blocked) throw Error('Route unavailable. No request sent.');
-        await replace(record,input,m.target);
-      }
-      return {message:'Decision applied.'};
-    }
     default: throw Error('Unknown command.');
   }
 }
 queue(async()=>{
   await sync(true);
-  for (const tab of await b.tabs.query({})) if (!tab.incognito) engine.commit(tab.id,tab.cookieStoreId,tab.url);
+  for (const tab of await b.tabs.query({})) engine.remember(tab);
 });
 const fromMenu=menus(b,{normalTab,current,engine,notify,plan,execute});
 b.runtime.onMessage.addListener((m,sender)=>{
@@ -269,14 +227,6 @@ b.tabs.onRemoved.addListener(id=>{
   engine.close(id);
   undo.delete(id);
   notices.delete(id);
-  for (const [k,v] of choices) {
-    if (v.promptId===id && nav.get(v.record.tabId,v.record.token)) nav.clear(v.record.tabId);
-    if (v.promptId===id || v.record.tabId===id) choices.delete(k);
-  }
-});
-b.webNavigation.onCommitted.addListener(d=>{
-  if (d.frameId!==0) return;
-  normalTab(d.tabId).then(t=>engine.commit(t.id,t.cookieStoreId,d.url)).catch(()=>{});
 });
 b.webRequest.onBeforeRedirect.addListener(engine.redirect,filter);
 b.webRequest.onCompleted.addListener(d=>engine.end(d,true),filter);

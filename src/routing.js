@@ -1,5 +1,4 @@
 // Shared by the request filter, editor and offline tester. No browser APIs or I/O.
-import {site} from './site.js';
 
 export const DEFAULT = 'firefox-default';
 
@@ -121,10 +120,6 @@ export function firefoxAssignment(associations, host) {
   return best;
 }
 
-function siteKey(host) {
-  return canExpand(host) ? (site(host) || host) : host;
-}
-
 function network(settings, target) {
   if (target === DEFAULT) return {profileId: null, blocked: null};
   const container = settings.containers.find(row => row.id === target);
@@ -137,85 +132,51 @@ function network(settings, target) {
   return {profileId, blocked};
 }
 
-// Compute every ordinary route before applying a manual choice. Diagnostics
-// expose only rule and profile IDs, never the proxy's authentication fields.
+// The source container matters only for an explicit inheritance match.
+// All navigation types share one decision before the first network request.
 export function decide(settings, input, associations = []) {
-  const {action, sourceId, sourceUrl, manual} = input;
+  const {sourceId, manual} = input;
   if (input.incognito || sourceId === 'firefox-private') throw new Error('Private windows are excluded.');
-  if (!['page', 'typed', 'external', 'unknown'].includes(action)) throw new Error('Unknown action.');
   const host = hostOf(input.url);
   const native = firefoxAssignment(associations, host);
   const rule = winner(settings.assignments, host);
   const inheritance = winner(settings.inheritance, host);
-  const source = (action === 'page' || action === 'unknown') && sourceUrl ? hostOf(sourceUrl) : null;
-  const same = source && !native && !rule && !winner(settings.assignments, source) &&
-    !firefoxAssignment(associations, source) && siteKey(source) === siteKey(host);
   const named = settings.containers.filter(c => !c.missing && c.id !== DEFAULT && c.id !== 'firefox-private');
-  const possible = new Map();
+  const current = named.find(c => c.id === sourceId);
 
-  function add(target, reason, error = null) {
-    const existing = possible.get(target);
-    if (existing) {
-      if (!existing.reason.includes(reason)) existing.reason += ' ' + reason;
-      return existing;
-    }
-    const route = {target, reason, rule, inheritance, ...network(settings, target)};
-    if (native) route.native = native;
-    if (error) route.blocked = error;
-    possible.set(target, route);
-    return route;
-  }
-  const assigned = () => add(rule.target, 'Following the local assignment.');
-
+  let target, reason;
   if (native) {
-    const target = native.cookieStoreId;
-    add(target, rule && rule.target !== target
-      ? 'Firefox assignment overrides the local assignment.' : 'Firefox assignment takes priority.',
-      named.some(c => c.id === target) ? null : 'Firefox container unavailable. Check the site assignment.');
-  } else if (action === 'external') {
-    if (rule) assigned();
-    else add(DEFAULT, 'Independent open has no assignment.');
+    target = native.cookieStoreId;
+    reason = rule && rule.target !== target
+      ? 'Firefox assignment overrides the local assignment.' : 'Firefox assignment takes priority.';
+  } else if (inheritance && current) {
+    target = current.id;
+    reason = 'The destination inherits the source container.';
+  } else if (rule) {
+    target = rule.target;
+    reason = 'Following the local assignment.';
   } else {
-    // Only a page with an unknown opener can have an unseen source. A typed
-    // address without a named tab has no container to inherit.
-    const sources = sourceId == null && action !== 'typed' && !rule
-      ? [DEFAULT, ...named.map(c => c.id)] : [sourceId ?? DEFAULT];
-    for (const id of sources) {
-      const current = named.find(c => c.id === id);
-      const missing = id !== DEFAULT && !current;
-      const unavailable = () => add(id, 'The source cannot be verified.', 'Source container missing. Repair its mapping.');
-      if (action === 'page' || action === 'unknown') {
-        if (rule) assigned();
-        else if (missing) unavailable();
-        else if (current && inheritance) {
-          add(id, 'Page navigation inherits the named source container.').inherited = true;
-        } else if (current && same) {
-          add(id, 'Both hosts are unassigned and on the same site.');
-        } else {
-          if (current && !source) add(id, 'The missing source URL could be an unassigned same-site page.');
-          add(DEFAULT, 'A page link without a matching retention rule opens in No Container.');
-        }
-      }
-      if (action === 'typed' || action === 'unknown') {
-        if (missing && (inheritance || !rule)) unavailable();
-        else if (current && inheritance) {
-          add(id, 'The address bar inherits the current container.').inherited = true;
-        } else if (rule) assigned();
-        else add(DEFAULT, 'No address-bar rule applies. Open in No Container.');
-      }
-    }
+    target = DEFAULT;
+    reason = 'No applicable rule. Open in No Container.';
   }
 
+  // Reopen once is a deliberate exception. It cannot change a Firefox
+  // assignment or make a limited container eligible for a new destination.
   const allowed = named.filter(c =>
     (!native || native.cookieStoreId === c.id) &&
-    (!c.limit || (possible.size === 1 && possible.has(c.id))) && !network(settings, c.id).blocked
+    (!c.limit || target === c.id) && !network(settings, c.id).blocked
   ).map(c => c.id);
-
-  if (manual != null && !allowed.includes(manual)) {
-    for (const route of possible.values()) route.reason += ' The explicit choice is unavailable.';
-  } else if (manual != null && !native) {
-    possible.clear();
-    add(manual, 'Permitted explicit container choice.');
+  const inherited = !!(!native && inheritance && current);
+  const route = {target, reason, rule, inheritance, inherited, ...network(settings, target)};
+  if (native) {
+    route.native = native;
+    if (!named.some(c => c.id === target)) route.blocked = 'Firefox container unavailable. Check the site assignment.';
   }
-  return {routes: [...possible.values()], allowed, confirm: possible.size > 1};
+  if (manual != null && !allowed.includes(manual)) {
+    route.reason += ' The explicit choice is unavailable.';
+  } else if (manual != null && !native) {
+    Object.assign(route, {target:manual, inherited:false, reason:'Permitted explicit container choice.'},
+      network(settings, manual));
+  }
+  return {routes:[route], allowed};
 }

@@ -160,11 +160,11 @@ function rules() {
   };
   show();
   return div("stack",
-    heading("Site rules","Firefox assignments take priority over local rules. Local exact hosts win over matching domains.",
+    heading("Site rules","Firefox assignments win, followed by inheritance, local assignments and No Container. Within each list, exact hosts win over matching domains.",
       button("Add rule",()=>editRule(),"primary",{id:"new-rule"})),
     row(switchList("assignments","Assignments"),switchList("inheritance","Inheritance")),
     note(assigning ? "Choose a named container or an explicit No Container exception." :
-      "Typed addresses keep the current named container before checking local assignments. Links and redirects check local assignments first. Firefox assignments always win."),
+      "Keep the named source container for matching destinations, including links, redirects and typed addresses. Without a named source, the local assignment or No Container applies."),
     toolbar,bulk,table);
 }
 
@@ -253,7 +253,7 @@ function container(c) {
   if (c.profileId && !settings.profiles.some(p=>p.id === c.profileId)) options.push([c.profileId,"Missing profile · blocked"]);
   edit("container-editor","Routing for " + c.name,[
     check("limit","Limit to designated sites",c.limit),
-    note("When limited, Reopen once is available only when site rules already select this container. Address bar routing follows the same rules for limited and unlimited containers."),
+    note("When limited, Reopen once is available only when site rules already select this container. Automatic routing is the same for limited and unlimited containers."),
     field("Network",select("profileId",options,c.profileId ?? "")),
     note("The selected profile handles this container’s page resources, regardless of site rules."),
     div("warning",proxyWarning)
@@ -344,18 +344,11 @@ function deleteProfile(p) {
 
 function tester() {
   const source = select("sourceId", [["","Unknown source"],...targets(settings)],DEFAULT);
-  const sourceUrl = input("sourceUrl","",{placeholder:"https://start.example.org",required:false});
-  const action = select("action",[["unknown","Unknown action"],["page","Page link or redirect"],["typed","Address bar"],["external","Independent open"]]);
-  action.onchange = () => {
-    source.disabled = action.value === "external";
-    sourceUrl.disabled = source.disabled || action.value === "typed";
-  };
   const output = el("section",{id:"results","aria-live":"polite"});
   const form = el("form",{id:"tester",class:"card stack",autocomplete:"off"},
     field("Destination URL",input("url","",{placeholder:"https://shop.example.org"})),
-    div("grid",field("Action",action),field("Source container",source)),
-    field("Source URL (optional)",sourceUrl),
-    field("Explicit choice",select("manual",[["","Automatic route"],...named(settings)])),
+    div("grid",field("Source container",source),
+      field("Reopen once",select("manual",[["","Automatic route"],...named(settings)]))),
     row(submit("Test route")));
   let generation = 0;
   form.oninput = () => { generation++; output.replaceChildren(); };

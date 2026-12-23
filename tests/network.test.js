@@ -80,71 +80,79 @@ test('Speculative, unattributed and loading channels held without prompts',()=>{
   assert.ok(c.before(event).cancel);
   assert.equal(effects.routes.length,0);
 });
-test('Uncertain openerless default tab and unknown action hold before contact with exactly the tester decisions',()=>{
-  const {c,event,effects}=setup();
-  const d={...event,cookieStoreId:DEFAULT,url:'https://keep.test/'};
-  const expected=c.test({sourceId:null,url:d.url,action:'unknown'});
-  assert.equal(expected.confirm,true);
-  assert.deepEqual(c.proxy(d),quarantine());
-  assert.ok(c.before(d).cancel);
-  assert.deepEqual(effects.routes[0].decision,expected);
-  c.before(d);
-  assert.equal(effects.routes.length,1);
+test('A blank default tab uses the local rule or No Container without opening a chooser',()=>{
+  for (const assigned of [false,true]) {
+    const {c,event,effects,settings}=setup();
+    if (assigned) settings.assignments.push({host:'keep.test',mode:'exact',target:'B',enabled:true});
+    const d={...event,cookieStoreId:DEFAULT,url:'https://keep.test/'};
+    c.created({id:1,cookieStoreId:DEFAULT,url:'about:blank'});
+    const result=c.proxy(d);
+    if (assigned) {
+      assert.deepEqual(result,quarantine());
+      assert.ok(c.before(d).cancel);
+      c.before(d);
+      assert.equal(effects.routes.length,1);
+      assert.equal(effects.routes[0].record.target,'B');
+    } else {
+      assert.equal(result,undefined);
+      assert.deepEqual(c.before(d),{});
+      assert.equal(effects.routes.length,0);
+    }
+    assert.equal(c.nav.get(1).target,assigned?'B':DEFAULT);
+  }
 });
-test('Redirect inherits the previous hop. A later unmatched address leaves the named container',()=>{
-  const {c,event,effects}=setup();
+
+test('A redirect inherits the last effective hop. An unassigned next hop leaves the named container',()=>{
+  const {c,event,effects,settings}=setup();
+  settings.assignments.push({host:'keep.test',mode:'exact',target:'B',enabled:true});
   preflight(c,event);
   c.before(event);
   const redirectUrl='https://keep.test/';
   c.redirect({...event,redirectUrl});
   const next={...event,url:redirectUrl};
   assert.equal(preflight(c,next)[0].connectionIsolationKey,'epoch-A');
-  assert.equal(c.nav.get(1).input.sourceUrl,event.url);
-  c.end(next,true);
-  c.commit(1,'A',redirectUrl);
-  const other={...event,url:'https://other.test/',requestId:'2'};
+  assert.equal(c.nav.get(1).input.sourceId,'A');
+  const other={...event,url:'https://other.test/'};
+  c.redirect({...next,redirectUrl:other.url});
   assert.deepEqual(preflight(c,other),quarantine());
   assert.ok(c.before(other).cancel);
-  assert.equal(effects.routes[0].decision.confirm,false);
   assert.deepEqual(effects.routes[0].decision.routes.map(r=>r.target),[DEFAULT]);
 });
 
-test('Firefox home and preloaded new tabs supply a real store for the first GET only',()=>{
-  for (const store of [DEFAULT,'A']) {
-    for (const url of ['about:newtab','about:home']) {
-      const {c,event,effects}=setup();
-      if (url==='about:home') c.commit(1,store,url);
-      else c.created({id:1,cookieStoreId:store,url});
-      const d={...event,cookieStoreId:store,url:'https://keep.test/'};
-      preflight(c,d);
-      assert.deepEqual(c.before(d),{});
-      assert.equal(c.nav.get(1).target,store);
-      assert.equal(c.nav.get(1).input.action,'typed');
-      assert.equal(effects.routes.length,0);
-      c.end(d,false);
-      const next={...d,requestId:'2',url:'https://other.test/'};
-      assert.deepEqual(c.proxy(next),quarantine());
-      assert.ok(c.before(next).cancel);
-      assert.equal(effects.routes[0].decision.confirm,true);
-    }
-  }
+test('A late redirect event cannot erase the inherited proxy already chosen for the next hop',()=>{
+  const {c,event,settings,effects}=setup();
+  settings.assignments.push({host:'keep.test',mode:'exact',target:'B',enabled:true});
+  preflight(c,event);
+  assert.deepEqual(c.before(event),{});
+  const next={...event,url:'https://keep.test/next'};
+  assert.equal(preflight(c,next)[0].connectionIsolationKey,'epoch-A');
+  c.redirect({...event,redirectUrl:next.url});
+  assert.deepEqual(c.before(next),{});
+  assert.deepEqual(c.headers(next),{});
+  assert.equal(effects.routes.length,0);
+  assert.equal(effects.messages.length,0);
 });
 
-test('Blank tabs, stale stores, closed tabs and private tabs cannot establish an address-bar source',()=>{
-  for (const kind of ['blank','store','closed','private','opener']) {
+test('A known opener supplies its store once. Closed, private or unknown openers cannot supply one',()=>{
+  for (const kind of ['existing','new','closed','private','unknown']) {
     const {c,event,effects}=setup();
-    c.created({id:1,cookieStoreId:kind==='store'?'A':DEFAULT,incognito:kind==='private',
-      openerTabId:kind==='opener'?7:undefined,url:kind==='blank'?'about:blank':'about:newtab'});
-    if (kind==='closed') c.close(1);
+    const opener={id:3,cookieStoreId:'A',incognito:kind==='private'};
+    if (kind==='existing') c.remember(opener);
+    else if (kind!=='unknown') c.created(opener);
+    if (kind==='closed') c.close(opener.id);
+    c.created({id:1,openerTabId:opener.id,cookieStoreId:DEFAULT});
     const d={...event,cookieStoreId:DEFAULT,url:'https://keep.test/'};
-    assert.deepEqual(c.proxy(d),quarantine());
-    assert.ok(c.before(d).cancel);
-    assert.equal(effects.routes[0].decision.confirm,true,kind);
+    const known=['existing','new'].includes(kind);
+    assert.deepEqual(c.proxy(d),known?quarantine():undefined);
+    assert.deepEqual(c.before(d),known?{cancel:true}:{});
+    assert.equal(c.nav.get(1).target,known?'A':DEFAULT);
+    assert.equal(effects.routes.length,known?1:0);
+    assert.equal(c.proxy({...d,requestId:'2'}),undefined);
   }
 });
 
-test('Only an address-like GET in a known named tab inherits ahead of a local assignment',()=>{
-  for (const kind of ['typed','origin','document','opener','native','blocked','post']) {
+test('A known named tab inherits before local assignments, even without an origin or for a form',()=>{
+  for (const kind of ['typed','origin','document','native','blocked','post']) {
     const {model,c,event,settings,effects}=setup();
     settings.inheritance.push({id:'j',host:'b.test',mode:'domain',enabled:true});
     const d={...event,url:'https://www.b.test/'};
@@ -153,30 +161,24 @@ test('Only an address-like GET in a known named tab inherits ahead of a local as
     if (kind==='native') model.associations=[{site:'www.b.test',cookieStoreId:'B'}];
     if (kind==='blocked') settings.profiles.shift();
     if (kind==='post') d.method='POST';
-    c.commit(1,'A',event.url);
-    if (kind==='opener') {
-      d.tabId=2;
-      c.created({id:2,openerTabId:1,cookieStoreId:'A',url:'about:newtab'});
-    }
     const proxy=preflight(c,d);
-    if (kind==='typed') {
-      assert.equal(proxy[0].connectionIsolationKey,'epoch-A');
-      assert.deepEqual(c.before(d),{});
-      assert.equal(c.nav.get(1).input.action,'typed');
-    } else {
+    if (kind==='native' || kind==='blocked') {
       assert.deepEqual(proxy,quarantine());
       assert.ok(c.before(d).cancel);
-      if (kind==='blocked' || kind==='post') {
+      if (kind==='blocked') {
         assert.equal(effects.routes.length,0);
         assert.equal(effects.messages.length,1);
       } else {
-        const {decision}=effects.routes[0];
-        assert.equal(decision.confirm,false);
-        assert.equal(decision.routes[0].target,'B',kind);
+        assert.equal(effects.routes[0].record.target,'B');
       }
+    } else {
+      assert.equal(proxy[0].connectionIsolationKey,'epoch-A');
+      assert.deepEqual(c.before(d),{});
+      assert.equal(effects.routes.length,0);
     }
   }
 });
+
 test('Missing profiles, missing native targets and lost access stop a route without fallback',()=>{
   for (const kind of ['native','lost','missing','permissions']) {
     const {c,event,settings,model,effects}=setup();
