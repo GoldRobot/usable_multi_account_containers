@@ -1,0 +1,10 @@
+node_modules/
+dist/
+web-ext-artifacts/
+__pycache__/
+*.log
+*.pem
+*.key
+.env*
+.local/
+results/
