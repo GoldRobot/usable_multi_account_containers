@@ -8,3 +8,6 @@ __pycache__/
 .env*
 .local/
 results/
+
+# Local disposable Firefox lab profiles
+/tmp*/

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings · Usable Multi-Account Containers</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="options.js"></script>
+</head>
+<body class="settings">
+  <div class="shell">
+    <aside>
+      <header class="brand">
+        <img src="mark.svg" width="36" height="36" alt="">
+        <strong>Usable<br>Multi-Account Containers</strong>
+      </header>
+      <nav aria-label="Settings">
+        <a href="#rules">Site rules</a>
+        <a href="#containers">Containers</a>
+        <a href="#profiles">Proxy profiles</a>
+        <a href="#tester">Rule tester</a>
+        <a href="#backup">Backup &amp; restore</a>
+      </nav>
+      <div class="local note">Settings stay in this Firefox profile. Private windows are excluded and unprotected.</div>
+    </aside>
+    <main>
+      <div id="warnings"></div>
+      <p class="notice" role="status" id="status" hidden></p>
+      <div id="content">Reading local settings…</div>
+    </main>
+  </div>
+  <dialog id="editor" aria-labelledby="editor-title"></dialog>
+</body>
+</html>

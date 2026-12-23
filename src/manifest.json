@@ -1,0 +1,26 @@
+{
+  "manifest_version": 2,
+  "name": "Usable Multi-Account Containers",
+  "description": "Choose Firefox containers with hostname rules and configure their network routes locally.",
+  "version": "0.1.0",
+  "incognito": "not_allowed",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "usable-multi-account-containers@goldrobot",
+      "strict_min_version": "162.0",
+      "data_collection_permissions": {
+        "required": ["browsingActivity", "authenticationInfo", "websiteContent"]
+      }
+    }
+  },
+  "permissions": ["<all_urls>", "tabs", "contextualIdentities", "cookies", "storage", "menus", "proxy", "webRequest", "webRequestBlocking", "webNavigation"],
+  "icons": {"48":"ui/mark.svg","96":"ui/mark.svg"},
+  "browser_action": {
+    "default_title":"Usable Multi-Account Containers",
+    "default_icon":"ui/mark.svg",
+    "default_popup":"ui/popup.html"
+  },
+  "options_ui":{"page":"ui/options.html","open_in_tab":true},
+  "background":{"page":"background.html","persistent":true},
+  "content_security_policy":"script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'"
+}
