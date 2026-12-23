@@ -9,7 +9,7 @@ on:
       tag:
         description: Candidate version tag (tests only by default)
         required: true
-        default: v0.1.8
+        default: v0.1.9
         type: string
       publish_existing_tag:
         description: Publish this version after all checks pass
@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.1.8' }}
+  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.1.9' }}
 
 jobs:
   verify:
@@ -195,7 +195,7 @@ jobs:
           echo "$EXPECTED  $file" | sha256sum --check
           python -m pip install websockets==16.0
           python tests/browser/signed_install.py --firefox "$FIREFOX" --addon "$file"
-      - name: Check signed downloads with named and default stores, proxies, assignments and redirects
+      - name: Check signed downloads and middle-clicks on assigned bookmarks
         shell: bash
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
@@ -268,7 +268,15 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "target=$TAG" >> "$GITHUB_OUTPUT"
           notes="Experimental. Download the signed XPI and install it from about:addons. See docs/acceptance.md before relying on proxy isolation."
-          if [[ "$TAG" == v0.1.8 ]]; then
+          if [[ "$TAG" == v0.1.9 ]]; then
+            notes="When you middle-click a bookmark, Firefox may briefly open a temporary tab. It now closes as soon as the assigned container takes over, even on a slow site. Background clicks stay in the background.
+
+          **Keep empty destination tabs open** only affects the final empty tab. An active destination stays open even when the option is off. Your settings are preserved. No new permissions are required.
+
+          To update now, use **about:addons → gear → Check for Updates**.
+
+          $notes"
+          elif [[ "$TAG" == v0.1.8 ]]; then
             notes="**Site rules → Keep empty destination tabs open** is on by default, including after an upgrade. If a download or blocked installation leaves the destination empty, that tab stays open in the background. Turn this option off to restore automatic cleanup. Your original-tab preference stays unchanged. No new permissions are required.
 
           Firefox can still decline an XPI installation after a container switch without showing a prompt. To update, use **about:addons → gear → Check for Updates**.

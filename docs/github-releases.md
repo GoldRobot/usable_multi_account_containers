@@ -4,6 +4,12 @@ The GitHub repository is public. Anyone can download the XPI. Mozilla signs the 
 
 Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
 
+## Updating to 0.1.9
+
+Open **about:addons → gear → Check for Updates** in Firefox. When you middle-click an assigned bookmark, Firefox may still briefly open a temporary tab. It closes as soon as Firefox accepts the navigation in the correct container. Background clicks leave your current tab selected. If you pin, move or reselect the temporary tab during the switch, the extension leaves it alone.
+
+Both tab preferences keep their saved values. **Keep empty destination tabs open** controls the final blank tab after a download or blocked installation. Even when the option is off, an active destination stays open and keeps focus. This update needs no new permissions.
+
 ## Updating to 0.1.8
 
 Open **about:addons → gear → Check for Updates** in Firefox. Version 0.1.8 adds **Site rules → Keep empty destination tabs open**. It starts enabled and preserves your previous choice for the original tab. This includes empty tabs left by successful downloads and blocked installations. Turn the new option off to restore 0.1.7's automatic cleanup. Firefox may still decline an XPI installation after a container switch without displaying an error.
@@ -60,7 +66,7 @@ Watch [Actions](https://github.com/GoldRobot/usable_multi_account_containers/act
 |---|---|
 | Verify | Run the unit, sensor and packaging tests and Firefox trials on Linux and Windows. Test the rule editor and popup defaults. Type into real Firefox tabs, click links and follow redirects. Check the selected containers and first requests, including missing sources and unassigned sibling hosts. Linux also runs self-hosted lint, the test DoH resolver and TLS trials. Windows runs the non-TLS subset with local host mapping. |
 | Sign | Check the release version and commit. Rebuild on a fresh runner and compare the file fingerprint. Pass the credentials only to Mozilla's unlisted signing command. Require the same file list, identical JSON manifest data without duplicate keys and byte-for-byte equality for every other source file. Generate the update feed with the signed XPI's SHA-256 and version-specific HTTPS URL. |
-| Install | On Linux and Windows, have Firefox check and install the XPI in a disposable profile. Confirm the active signed version and verify that a synthetic assignment survives a browser restart. |
+| Install | On Linux and Windows, have Firefox check and install the XPI in a disposable profile. Confirm the active signed version and verify that a synthetic assignment survives a browser restart. Test assigned toolbar bookmarks with a delayed response, confirm focus before the response, and verify downloaded bytes. |
 | Firefox priority | On both platforms, use Mozilla's signed Multi-Account Containers 8.4.1 to assign a test site to B over a local assignment for A. Disable Mozilla's extension. Require B's tab and proxy, restart the same profile, confirm Mozilla's extension remains disabled, then remove the Firefox assignment and require A's tab and proxy. |
 | Publish | Check both asset digests and the remote tag. Upload the signed XPI and `updates.json` before marking the GitHub Release latest. Fetch both public URLs without credentials and compare the downloads. |
 | Upgrade | On Ubuntu and Windows, install the previous public XPI in a fresh profile and save a test rule. Trigger Firefox's periodic update check, observe the public feed and XPI requests, and verify the new signed version, Settings label, unchanged rule and target container. Restart the same profile and check again. Compare the installed file with the published SHA-256. |

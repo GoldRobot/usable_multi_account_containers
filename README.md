@@ -1,6 +1,6 @@
 # Usable Multi-Account Containers
 
-For normal installation and automatic updates, use the [signed GitHub release](https://github.com/GoldRobot/usable_multi_account_containers/releases/latest) and [setup instructions](docs/github-releases.md). The [0.1.8 verification run](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51383605883) covered signed installation and updates from 0.1.7 on Linux and Windows. Local development builds remain unsigned at 0.1.0.
+For normal installation and automatic updates, use the [signed GitHub release](https://github.com/GoldRobot/usable_multi_account_containers/releases/latest) and [setup instructions](docs/github-releases.md). [Release checks](https://github.com/GoldRobot/usable_multi_account_containers/actions/workflows/firefox-release.yml) cover signed installation and updates from the previous release on Linux and Windows. Local development builds remain unsigned at 0.1.0.
 
 **Network isolation has open acceptance checks.** Use disposable profiles and test credentials. A WebExtension cannot intercept traffic that starts before Firefox activates its listeners. Private windows are excluded and unprotected.
 

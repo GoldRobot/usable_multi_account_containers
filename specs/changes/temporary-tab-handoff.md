@@ -1,6 +1,6 @@
 # Close temporary tabs promptly when switching containers
 
-**Status** · Approved on 24 December 2026 · Regression reproduced on [0.1.8](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.1.8) · Implemented, awaiting cross-platform verification.
+**Status** · Approved on 24 December 2026 · Regression reproduced on [0.1.8](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.1.8) · Implemented and verified on Ubuntu and Windows for 0.1.9.
 
 **Requirements** · TAB-004 extends [TAB-001](../tabs.md#tab-001-safe-transfer) and [TAB-002](../tabs.md#tab-002-original-page-and-focus). [TAB-003](../tabs.md#tab-003-empty-destination) governs the final empty tab. [SET-002](../settings.md#set-002-preferences-and-upgrades) keeps both preferences independent.
 
@@ -62,7 +62,7 @@ A blank result may follow a download, blocked XPI or failed navigation. It canno
 
 Run `npm test` and the separate [Firefox workflow](../../.github/workflows/firefox-handoff.yml). The workflow uses the signed, checksum-verified 0.1.8 XPI for the original source tree and tests unpacked extension code once that tree changes. Both platforms run even if a different check fails.
 
-To run the same browser cases locally with the [lab prerequisites](../README.md#verification), use `python3 tests/browser/bookmark_handoff.py --firefox /path/to/firefox --addon /path/to/umac-0.1.8.xpi`. Use `--addon src` for the eventual fix. Compare the HELD and RELEASED events. Four page cases cover same and different starting containers. Eight attachment cases check the saved bytes, tab IDs and focus with all four preference combinations.
+To run the same browser cases locally with the [lab prerequisites](../README.md#verification), use `python3 tests/browser/bookmark_handoff.py --firefox /path/to/firefox --addon /path/to/umac-0.1.8.xpi`. Use `--addon src` for the current source. Compare the HELD and RELEASED events. Four page cases cover same and different starting containers. Eight attachment cases check the saved bytes, tab IDs and focus with all four preference combinations.
 
 ### Implementation after reproducing the failure
 
@@ -89,5 +89,16 @@ For the four pages, B closed only after the server replied. For the eight attach
 ### Implementation
 
 The extension observes new blank tabs for up to 1.5 seconds. Only the first automatic cross-container GET can qualify. This limit expires the observation and never triggers tab closure. Once Firefox accepts the destination URL, UMAC checks both tabs and transfers focus if necessary. Later response and cleanup callbacks cannot close the old placeholder. Existing tabs still use guarded transfer. No settings migration is required.
+
+### Verification of the fix · 24 December 2026
+
+The [implementation](https://github.com/GoldRobot/usable_multi_account_containers/commit/8fef415e5adfe369ea5ccc2ed48aec2c86739684) passed the same regression cases with unpacked extension code in Firefox 162.0.2.
+
+| Suite | Ubuntu 24.04 | Windows 2025 | Observed on each platform |
+| --- | --- | --- | --- |
+| Unit tests | [Log](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51437957074/job/158947571616) | [Log](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51437957074/job/158947571049) | All 150 Node and 10 Python tests passed, including the seven previously failing cases. |
+| Toolbar bookmarks | [Log](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51437957175/job/158947571154) | [Log](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51437957175/job/158947571441) | B closed before the response in all 12 cases. Six foreground clicks selected C before closing B. Six background clicks left A selected. |
+
+Each case sent one GET with Personal's cookie. All four pages displayed and all eight downloads matched the expected bytes. Foreground destinations stayed selected even with empty retention off. Unused background destinations followed the preference. Firefox may still briefly show B before the switch.
 
 **Recovery** · Revert the early transfer if it loses tabs or changes focus unexpectedly. No settings rollback is required.

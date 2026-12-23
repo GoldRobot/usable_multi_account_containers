@@ -37,6 +37,7 @@ Run commands in the repository root. CI uses Node 24 and Python 3.12. On Windows
 | Every change | `npm test` runs the above plus the existing Node suite. No dependency install is needed |
 | Browser harness and release tooling | In a virtual environment install `python3 -m pip install websockets==16.0`, then run `python3 -m unittest discover -s tests/browser` and `python3 -m unittest discover -s tests/release` |
 | Extension code | Also run `npm run lint` and `python3 tools/build.py`. Use the [Firefox lab](../docs/lab.md) for affected browser and network paths |
+| Temporary tabs | Run `python3 tests/browser/bookmark_handoff.py --firefox /path/to/firefox --addon src` or supply a signed XPI. [Firefox TAB-004](../.github/workflows/firefox-handoff.yml) runs the toolbar cases on both platforms. See the [regression and fix](changes/temporary-tab-handoff.md) |
 | Real navigation, installs and updates | Use the [Firefox verification and release procedures](../docs/github-releases.md) and [Windows checklist](../docs/windows.md). Record the OS, Firefox version, settings, expected result and actual observation |
 
 [Spec checks](../.github/workflows/specs.yml) run the Node and Python unit suites on Linux and Windows with read-only repository access. They do not launch Firefox, use AMO credentials or publish an add-on. The [0.1.8 release run](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51383605883) is historical browser evidence for that version. [Network limitations](network.md#limits-of-the-evidence) still apply.
