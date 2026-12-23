@@ -1,0 +1,3883 @@
+{
+  "commit": "6ec201b42c64abcd1d1e963d0bd79064e4fe09d5",
+  "xpi": "560e77166ed4bd10a6b0bb907608c047d7909d14f658177708d25837acbb4c76",
+  "browser": "Firefox Release 162.0.2",
+  "platform": "Debian 13 x86-64",
+  "scope": "44 supplementary fresh-profile trials, in addition to the 8 fourth-build trials in evidence.json. Synthetic lab labels only. Times in seconds. Sensor controls excluded from event lists. Account is a detector label. DNS includes intentional normal and private controls.",
+  "runs": [
+    {
+      "case": "action-frame",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 4.2414,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 4.3763,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 4.4232,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 4.596,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 4.6462,
+          "endpoint": "runner",
+          "kind": "action",
+          "case": "frame"
+        },
+        {
+          "t": 4.6843,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "frame",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "b"
+        },
+        {
+          "t": 6.729,
+          "endpoint": "runner",
+          "kind": "verified"
+        }
+      ]
+    },
+    {
+      "case": "action-middle",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.935,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 8.1422,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 8.2339,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 8.5217,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 8.5711,
+          "endpoint": "runner",
+          "kind": "action",
+          "case": "middle"
+        },
+        {
+          "t": 8.8556,
+          "endpoint": "B",
+          "kind": "request",
+          "path": "middle",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "b"
+        },
+        {
+          "t": 8.9787,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 10.9829,
+          "endpoint": "runner",
+          "kind": "verified"
+        }
+      ]
+    },
+    {
+      "case": "action-noopener",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 5.7763,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 5.9911,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 6.017,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 6.237,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 6.3396,
+          "endpoint": "runner",
+          "kind": "action",
+          "case": "noopener"
+        },
+        {
+          "t": 6.6754,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "noopener",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "shared"
+        },
+        {
+          "t": 6.876,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 3
+        },
+        {
+          "t": 8.8801,
+          "endpoint": "runner",
+          "kind": "verified"
+        }
+      ]
+    },
+    {
+      "case": "action-popup",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 4.3906,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 4.5436,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 4.5986,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 4.795,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 4.834,
+          "endpoint": "runner",
+          "kind": "action",
+          "case": "popup"
+        },
+        {
+          "t": 5.5059,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "popup",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "shared"
+        },
+        {
+          "t": 5.8978,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 3
+        },
+        {
+          "t": 7.9037,
+          "endpoint": "runner",
+          "kind": "verified"
+        }
+      ]
+    },
+    {
+      "case": "action-post",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 5.9166,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 6.1045,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 6.1609,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 6.3412,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 6.3749,
+          "endpoint": "runner",
+          "kind": "action",
+          "case": "post"
+        },
+        {
+          "t": 6.5083,
+          "endpoint": "runner",
+          "kind": "user-notice"
+        },
+        {
+          "t": 8.5128,
+          "endpoint": "runner",
+          "kind": "verified"
+        }
+      ]
+    },
+    {
+      "case": "address-ambiguous",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 8.7757,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 8.9661,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 9.0123,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 9.1462,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 9.2279,
+          "endpoint": "runner",
+          "kind": "typing",
+          "ambiguous": true
+        },
+        {
+          "t": 10.06,
+          "endpoint": "runner",
+          "kind": "submit"
+        },
+        {
+          "t": 13.6098,
+          "endpoint": "runner",
+          "kind": "navigation-events",
+          "observations": [
+            {
+              "phase": "onBeforeNavigate",
+              "transition": null,
+              "qualifiers": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case": "address-normal",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.2784,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 7.6563,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 7.8124,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 8.0204,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 8.1857,
+          "endpoint": "runner",
+          "kind": "typing",
+          "ambiguous": false
+        },
+        {
+          "t": 8.896,
+          "endpoint": "runner",
+          "kind": "submit"
+        },
+        {
+          "t": 9.0598,
+          "endpoint": "B",
+          "kind": "request",
+          "path": "typed",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "b"
+        },
+        {
+          "t": 9.2066,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 2
+        },
+        {
+          "t": 12.2186,
+          "endpoint": "runner",
+          "kind": "navigation-events",
+          "observations": [
+            {
+              "phase": "onBeforeNavigate",
+              "transition": null,
+              "qualifiers": []
+            },
+            {
+              "phase": "onBeforeNavigate",
+              "transition": null,
+              "qualifiers": []
+            },
+            {
+              "phase": "onBeforeNavigate",
+              "transition": null,
+              "qualifiers": []
+            },
+            {
+              "phase": "onCommitted",
+              "transition": "link",
+              "qualifiers": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case": "address-paste",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.4349,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 7.6864,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 7.8134,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 8.089,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 8.1581,
+          "endpoint": "runner",
+          "kind": "paste",
+          "ambiguous": false
+        },
+        {
+          "t": 8.264,
+          "endpoint": "runner",
+          "kind": "submit"
+        },
+        {
+          "t": 8.4406,
+          "endpoint": "B",
+          "kind": "request",
+          "path": "typed",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "b"
+        },
+        {
+          "t": 8.5753,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 2
+        },
+        {
+          "t": 11.667,
+          "endpoint": "runner",
+          "kind": "navigation-events",
+          "observations": [
+            {
+              "phase": "onBeforeNavigate",
+              "transition": null,
+              "qualifiers": []
+            },
+            {
+              "phase": "onBeforeNavigate",
+              "transition": null,
+              "qualifiers": []
+            },
+            {
+              "phase": "onBeforeNavigate",
+              "transition": null,
+              "qualifiers": []
+            },
+            {
+              "phase": "onCommitted",
+              "transition": "link",
+              "qualifiers": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case": "cancel",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.7703,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 7.9157,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 8.0317,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 8.2313,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 11.2328,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "connect-http",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.4122,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 7.67,
+          "endpoint": "runner",
+          "kind": "protected",
+          "owner": "A"
+        },
+        {
+          "t": 7.7295,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 7.7641,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "protected-0",
+          "method": "GET",
+          "account": "A",
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 7.8762,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 7.8765,
+          "endpoint": "runner",
+          "kind": "protected",
+          "owner": "B"
+        },
+        {
+          "t": 8.2271,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 8.3549,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "protected-1",
+          "method": "GET",
+          "account": "B",
+          "originAuth": false,
+          "hostLabel": "b"
+        },
+        {
+          "t": 8.8464,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 8.8464,
+          "endpoint": "runner",
+          "kind": "protected",
+          "owner": "A"
+        },
+        {
+          "t": 9.2417,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 9.2642,
+          "endpoint": "A",
+          "kind": "connect",
+          "account": "A",
+          "hostLabel": "a"
+        },
+        {
+          "t": 9.2777,
+          "endpoint": "origin",
+          "kind": "request",
+          "path": "protected-2",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 9.4877,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 4
+        },
+        {
+          "t": 9.4879,
+          "endpoint": "runner",
+          "kind": "protected",
+          "owner": "B"
+        },
+        {
+          "t": 9.853,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 9.9498,
+          "endpoint": "A",
+          "kind": "connect",
+          "account": "B",
+          "hostLabel": "b"
+        },
+        {
+          "t": 9.9768,
+          "endpoint": "origin",
+          "kind": "request",
+          "path": "protected-3",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "b"
+        },
+        {
+          "t": 10.2472,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 5
+        },
+        {
+          "t": 10.3386,
+          "endpoint": "runner",
+          "kind": "anonymous"
+        },
+        {
+          "t": 10.6839,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 10.8992,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "anonymous",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        }
+      ]
+    },
+    {
+      "case": "connect-https",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.8142,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 8.0117,
+          "endpoint": "runner",
+          "kind": "protected",
+          "owner": "A"
+        },
+        {
+          "t": 8.1268,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 8.2019,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "protected-0",
+          "method": "GET",
+          "account": "A",
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 8.4484,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 8.4485,
+          "endpoint": "runner",
+          "kind": "protected",
+          "owner": "B"
+        },
+        {
+          "t": 8.7401,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 8.8093,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "protected-1",
+          "method": "GET",
+          "account": "B",
+          "originAuth": false,
+          "hostLabel": "b"
+        },
+        {
+          "t": 9.1316,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 9.1316,
+          "endpoint": "runner",
+          "kind": "protected",
+          "owner": "A"
+        },
+        {
+          "t": 9.3813,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 9.4157,
+          "endpoint": "A",
+          "kind": "connect",
+          "account": "A",
+          "hostLabel": "a"
+        },
+        {
+          "t": 9.4753,
+          "endpoint": "origin",
+          "kind": "request",
+          "path": "protected-2",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 9.7997,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 4
+        },
+        {
+          "t": 9.7998,
+          "endpoint": "runner",
+          "kind": "protected",
+          "owner": "B"
+        },
+        {
+          "t": 10.0804,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 10.1597,
+          "endpoint": "A",
+          "kind": "connect",
+          "account": "B",
+          "hostLabel": "b"
+        },
+        {
+          "t": 10.19,
+          "endpoint": "origin",
+          "kind": "request",
+          "path": "protected-3",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "b"
+        },
+        {
+          "t": 10.9731,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 5
+        },
+        {
+          "t": 11.0798,
+          "endpoint": "runner",
+          "kind": "anonymous"
+        },
+        {
+          "t": 11.2827,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 11.3845,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "anonymous",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        }
+      ]
+    },
+    {
+      "case": "cookies",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 8.8336,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 8.9558,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 8.9558,
+          "endpoint": "runner",
+          "kind": "navigate",
+          "stage": "home"
+        },
+        {
+          "t": 9.0451,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 9.1106,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 9.5053,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 10.3424,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "seed-A",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "shared"
+        },
+        {
+          "t": 10.4949,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "pixel-A",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "shared"
+        },
+        {
+          "t": 10.5637,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 11.2754,
+          "endpoint": "control",
+          "kind": "request",
+          "path": "source",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "control"
+        },
+        {
+          "t": 11.3461,
+          "endpoint": "DNS",
+          "kind": "lookup",
+          "rr": 1,
+          "hostLabel": "control"
+        },
+        {
+          "t": 11.3468,
+          "endpoint": "DNS",
+          "kind": "lookup",
+          "rr": 28,
+          "hostLabel": "control"
+        },
+        {
+          "t": 12.8831,
+          "endpoint": "B",
+          "kind": "request",
+          "path": "seed-B",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "shared"
+        },
+        {
+          "t": 13.0299,
+          "endpoint": "B",
+          "kind": "request",
+          "path": "pixel-B",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "shared"
+        },
+        {
+          "t": 13.102,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 13.1333,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "read-A",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "shared"
+        },
+        {
+          "t": 13.2076,
+          "endpoint": "B",
+          "kind": "request",
+          "path": "read-B",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "shared"
+        },
+        {
+          "t": 13.2166,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 16.2167,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "denied",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 6.8835,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 7.0962,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 7.1038,
+          "endpoint": "runner",
+          "kind": "offline"
+        },
+        {
+          "t": 7.1198,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 7.1344,
+          "endpoint": "runner",
+          "kind": "user-notice"
+        },
+        {
+          "t": 7.1344,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 10.1346,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "dns-prefetch",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 9.8072,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 10.2923,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 10.352,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 10.7622,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 10.7622,
+          "endpoint": "runner",
+          "kind": "insert DNS hint"
+        },
+        {
+          "t": 13.803,
+          "endpoint": "runner",
+          "kind": "hint end"
+        },
+        {
+          "t": 13.8245,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "pixel-after",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "hint"
+        }
+      ]
+    },
+    {
+      "case": "inherit",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 6.7151,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 6.8452,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 6.8452,
+          "endpoint": "runner",
+          "kind": "navigate",
+          "stage": "home"
+        },
+        {
+          "t": 6.9051,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 6.9819,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 7.2824,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 7.417,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "land",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "shared"
+        },
+        {
+          "t": 7.5072,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 7.5863,
+          "endpoint": "control",
+          "kind": "request",
+          "path": "source",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "control"
+        },
+        {
+          "t": 7.5869,
+          "endpoint": "DNS",
+          "kind": "lookup",
+          "rr": 28,
+          "hostLabel": "control"
+        },
+        {
+          "t": 7.5932,
+          "endpoint": "DNS",
+          "kind": "lookup",
+          "rr": 1,
+          "hostLabel": "control"
+        },
+        {
+          "t": 7.8629,
+          "endpoint": "B",
+          "kind": "request",
+          "path": "land",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "shared"
+        },
+        {
+          "t": 8.0758,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 8.0766,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 11.0767,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "missing",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 10.6518,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 10.8356,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 10.8555,
+          "endpoint": "runner",
+          "kind": "offline"
+        },
+        {
+          "t": 10.9644,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 10.9931,
+          "endpoint": "runner",
+          "kind": "user-notice"
+        },
+        {
+          "t": 10.9931,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 13.9932,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "native",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.1531,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 7.7942,
+          "endpoint": "runner",
+          "kind": "association-visible"
+        },
+        {
+          "t": 7.7942,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 7.9838,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 8.0481,
+          "endpoint": "runner",
+          "kind": "user-notice"
+        },
+        {
+          "t": 8.0496,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 11.0498,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "navigate",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.3182,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 7.4554,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 7.4554,
+          "endpoint": "runner",
+          "kind": "navigate",
+          "stage": "home"
+        },
+        {
+          "t": 7.5047,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 7.5468,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 7.6825,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 8.3401,
+          "endpoint": "B",
+          "kind": "request",
+          "path": "land",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "b"
+        },
+        {
+          "t": 8.4606,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 2
+        },
+        {
+          "t": 8.4627,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 11.4628,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "normal",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 14.3349,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 14.646,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 14.646,
+          "endpoint": "runner",
+          "kind": "navigate",
+          "stage": "home"
+        },
+        {
+          "t": 14.7738,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 14.9077,
+          "endpoint": "C",
+          "kind": "accept"
+        },
+        {
+          "t": 14.9241,
+          "endpoint": "C",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 15.4818,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 16.1004,
+          "endpoint": "C",
+          "kind": "accept"
+        },
+        {
+          "t": 16.1052,
+          "endpoint": "C",
+          "kind": "request",
+          "path": "land",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "b"
+        },
+        {
+          "t": 16.324,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 2
+        },
+        {
+          "t": 16.3253,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 19.3256,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "preconnect",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 6.9344,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 7.1863,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 7.1864,
+          "endpoint": "runner",
+          "kind": "navigate",
+          "stage": "preconnect"
+        },
+        {
+          "t": 7.2686,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 7.3705,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "preconnect",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 7.5147,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 7.5164,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 10.5165,
+          "endpoint": "runner",
+          "kind": "window-end"
+        },
+        {
+          "t": 10.5554,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "pixel-hint",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "hint"
+        },
+        {
+          "t": 10.5797,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 13.592,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "private",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 10.0424,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 10.3274,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 10.4281,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "normal",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 10.6159,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 11.188,
+          "endpoint": "runner",
+          "kind": "private-window"
+        },
+        {
+          "t": 12.0847,
+          "endpoint": "DNS",
+          "kind": "lookup",
+          "rr": 28,
+          "hostLabel": "b"
+        },
+        {
+          "t": 12.0895,
+          "endpoint": "DNS",
+          "kind": "lookup",
+          "rr": 1,
+          "hostLabel": "b"
+        },
+        {
+          "t": 12.0919,
+          "endpoint": "direct",
+          "kind": "accept"
+        },
+        {
+          "t": 12.1053,
+          "endpoint": "direct",
+          "kind": "accept"
+        },
+        {
+          "t": 12.1059,
+          "endpoint": "direct",
+          "kind": "request",
+          "path": "private",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "b"
+        },
+        {
+          "t": 14.1604,
+          "endpoint": "runner",
+          "kind": "private-excluded"
+        }
+      ]
+    },
+    {
+      "case": "redirect",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.843,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 8.041,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 8.041,
+          "endpoint": "runner",
+          "kind": "navigate",
+          "stage": "redirect"
+        },
+        {
+          "t": 8.1792,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 8.306,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "redirect",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 8.3617,
+          "endpoint": "B",
+          "kind": "request",
+          "path": "land",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "b"
+        },
+        {
+          "t": 8.4923,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 2
+        },
+        {
+          "t": 8.4925,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 11.4933,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "reuse-1",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.0943,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 7.6567,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 7.6731,
+          "endpoint": "A",
+          "kind": "connect",
+          "account": "A",
+          "hostLabel": "a"
+        },
+        {
+          "t": 7.7263,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "1.1",
+          "connection": 1,
+          "path": "/visit-A",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 8.099,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 8.115,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "1.1",
+          "connection": 1,
+          "path": "/serial-A-0",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 8.1389,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "1.1",
+          "connection": 1,
+          "path": "/serial-A-1",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 8.1789,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "1.1",
+          "connection": 1,
+          "path": "/serial-A-2",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 8.2091,
+          "endpoint": "A",
+          "kind": "connect",
+          "account": "A",
+          "hostLabel": "a"
+        },
+        {
+          "t": 8.2096,
+          "endpoint": "A",
+          "kind": "connect",
+          "account": "A",
+          "hostLabel": "a"
+        },
+        {
+          "t": 8.2162,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "1.1",
+          "connection": 1,
+          "path": "/paired-A-0",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 8.2246,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "1.1",
+          "connection": 2,
+          "path": "/paired-A-1",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 8.2306,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "1.1",
+          "connection": 3,
+          "path": "/paired-A-2",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 8.4103,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 8.4704,
+          "endpoint": "A",
+          "kind": "connect",
+          "account": "B",
+          "hostLabel": "b"
+        },
+        {
+          "t": 8.487,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "1.1",
+          "connection": 4,
+          "path": "/visit-B",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 8.689,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 8.7194,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "1.1",
+          "connection": 4,
+          "path": "/serial-B-0",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 8.7455,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "1.1",
+          "connection": 4,
+          "path": "/serial-B-1",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 8.7693,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "1.1",
+          "connection": 4,
+          "path": "/serial-B-2",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 8.8283,
+          "endpoint": "A",
+          "kind": "connect",
+          "account": "B",
+          "hostLabel": "b"
+        },
+        {
+          "t": 8.829,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "1.1",
+          "connection": 4,
+          "path": "/paired-B-0",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 8.8297,
+          "endpoint": "A",
+          "kind": "connect",
+          "account": "B",
+          "hostLabel": "b"
+        },
+        {
+          "t": 8.8665,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "1.1",
+          "connection": 5,
+          "path": "/paired-B-2",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 8.8908,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "1.1",
+          "connection": 6,
+          "path": "/paired-B-1",
+          "proxy": false,
+          "origin": false
+        }
+      ]
+    },
+    {
+      "case": "settings",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.8667,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 9.6634,
+          "endpoint": "runner",
+          "kind": "settings-ui"
+        },
+        {
+          "t": 9.6635,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 9.6635,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 12.6635,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "socks5-bad",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 12.0334,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 12.2184,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 12.3739,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 12.4243,
+          "endpoint": "A",
+          "kind": "handshake",
+          "account": "A",
+          "hostLabel": "a"
+        },
+        {
+          "t": 12.4277,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "warm",
+          "method": "GET",
+          "account": "A",
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 12.6543,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 3
+        },
+        {
+          "t": 12.7651,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 12.781,
+          "endpoint": "A",
+          "kind": "bad-socks5-auth"
+        },
+        {
+          "t": 12.8587,
+          "endpoint": "runner",
+          "kind": "user-notice"
+        },
+        {
+          "t": 12.8587,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 15.8588,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "stall-assign",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 9.1553,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 9.5717,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 9.5718,
+          "endpoint": "runner",
+          "kind": "navigate",
+          "stage": "home"
+        },
+        {
+          "t": 9.7537,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 9.8174,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 9.998,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 10.2908,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "stall",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "stall"
+        },
+        {
+          "t": 10.2911,
+          "endpoint": "A",
+          "kind": "open",
+          "stage": "stall"
+        },
+        {
+          "t": 10.4149,
+          "endpoint": "runner",
+          "kind": "execute"
+        },
+        {
+          "t": 10.6797,
+          "endpoint": "A",
+          "kind": "closed",
+          "stage": "stall"
+        },
+        {
+          "t": 10.8857,
+          "endpoint": "B",
+          "kind": "request",
+          "path": "stall",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "stall"
+        },
+        {
+          "t": 11.5953,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 2
+        },
+        {
+          "t": 11.6219,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 14.6234,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "stall-deny",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 9.9593,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 10.1674,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 10.1674,
+          "endpoint": "runner",
+          "kind": "navigate",
+          "stage": "home"
+        },
+        {
+          "t": 10.2193,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 10.2726,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 10.3879,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 10.5253,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "stall",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "stall"
+        },
+        {
+          "t": 10.5253,
+          "endpoint": "A",
+          "kind": "open",
+          "stage": "stall"
+        },
+        {
+          "t": 10.6317,
+          "endpoint": "runner",
+          "kind": "execute"
+        },
+        {
+          "t": 10.7628,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 13.7648,
+          "endpoint": "runner",
+          "kind": "window-end"
+        },
+        {
+          "t": 14.1172,
+          "endpoint": "A",
+          "kind": "closed",
+          "stage": "stall"
+        }
+      ]
+    },
+    {
+      "case": "stall-once",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.6849,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 8.584,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 8.584,
+          "endpoint": "runner",
+          "kind": "navigate",
+          "stage": "home"
+        },
+        {
+          "t": 8.8091,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 8.9621,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "home",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 9.1851,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 9.6611,
+          "endpoint": "A",
+          "kind": "request",
+          "path": "stall",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "stall"
+        },
+        {
+          "t": 9.6612,
+          "endpoint": "A",
+          "kind": "open",
+          "stage": "stall"
+        },
+        {
+          "t": 9.7669,
+          "endpoint": "runner",
+          "kind": "execute"
+        },
+        {
+          "t": 9.9868,
+          "endpoint": "A",
+          "kind": "closed",
+          "stage": "stall"
+        },
+        {
+          "t": 10.0447,
+          "endpoint": "B",
+          "kind": "request",
+          "path": "stall",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "stall"
+        },
+        {
+          "t": 10.6892,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 2
+        },
+        {
+          "t": 10.7432,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 13.7433,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "stop-b",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 9.8013,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 9.9671,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 10.4231,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 10.4904,
+          "endpoint": "B",
+          "kind": "request",
+          "path": "warm",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "b"
+        },
+        {
+          "t": 10.8403,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 10.8491,
+          "endpoint": "runner",
+          "kind": "offline"
+        },
+        {
+          "t": 11.1099,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 11.6058,
+          "endpoint": "runner",
+          "kind": "user-notice"
+        },
+        {
+          "t": 11.6058,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 14.6155,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "stop-direct",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 12.8654,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 12.9955,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 13.2478,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 13.3154,
+          "endpoint": "B",
+          "kind": "request",
+          "path": "warm",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "b"
+        },
+        {
+          "t": 13.4667,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 13.5116,
+          "endpoint": "runner",
+          "kind": "offline"
+        },
+        {
+          "t": 13.6353,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 13.9873,
+          "endpoint": "runner",
+          "kind": "user-notice"
+        },
+        {
+          "t": 13.9873,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 16.9878,
+          "endpoint": "runner",
+          "kind": "window-end"
+        }
+      ]
+    },
+    {
+      "case": "timeout-b",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.7074,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 7.8355,
+          "endpoint": "runner",
+          "kind": "configured"
+        },
+        {
+          "t": 7.8356,
+          "endpoint": "runner",
+          "kind": "offline"
+        },
+        {
+          "t": 7.9097,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 8.0308,
+          "endpoint": "B",
+          "kind": "request",
+          "path": "offline",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "offline"
+        },
+        {
+          "t": 8.0308,
+          "endpoint": "B",
+          "kind": "open",
+          "stage": "timeout"
+        },
+        {
+          "t": 8.0611,
+          "endpoint": "runner",
+          "kind": "window-start"
+        },
+        {
+          "t": 11.0616,
+          "endpoint": "runner",
+          "kind": "window-end"
+        },
+        {
+          "t": 11.107,
+          "endpoint": "B",
+          "kind": "closed",
+          "stage": "timeout"
+        }
+      ]
+    },
+    {
+      "case": "ui",
+      "exit": 0,
+      "checks": [
+        "PASS  Create and rename a native container",
+        "PASS  Normalization, duplicate rejection, bulk editing and toggling",
+        "PASS  Store a proxy profile and select it independently",
+        "PASS  Ambiguous tester shows both routes with no observed lab traffic",
+        "PASS  Export redaction, explicit mappings and authenticated profile blocked on restore",
+        "PASS  Popup document excludes default and blocked one-time targets, refreshes previews and assigns"
+      ]
+    },
+    {
+      "case": "warm",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 11.1974,
+          "endpoint": "C",
+          "kind": "request",
+          "path": "prime",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "other"
+        },
+        {
+          "t": 11.3044,
+          "endpoint": "C",
+          "kind": "request",
+          "path": "prime",
+          "method": "GET",
+          "account": "A",
+          "originAuth": false,
+          "hostLabel": "other"
+        },
+        {
+          "t": 11.7258,
+          "endpoint": "C",
+          "kind": "accept"
+        },
+        {
+          "t": 11.7268,
+          "endpoint": "C",
+          "kind": "connect",
+          "account": "A",
+          "hostLabel": "other"
+        },
+        {
+          "t": 11.9013,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 12.008,
+          "endpoint": "runner",
+          "kind": "primer-removed"
+        },
+        {
+          "t": 12.6276,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 12.8265,
+          "endpoint": "runner",
+          "kind": "probe"
+        },
+        {
+          "t": 12.9514,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 13.3671,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 13.7025,
+          "endpoint": "runner",
+          "kind": "observations",
+          "sawCached": [
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "case": "forward-scoped-password-http",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.2156,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 7.4712,
+          "endpoint": "runner",
+          "kind": "measuring"
+        },
+        {
+          "t": 7.5452,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 7.6396,
+          "endpoint": "proxy",
+          "kind": "challenge",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "A",
+          "account": "unknown",
+          "proxyAuth": true,
+          "tls": false
+        },
+        {
+          "t": 7.7207,
+          "endpoint": "runner",
+          "kind": "user-notice"
+        },
+        {
+          "t": 10.8129,
+          "endpoint": "runner",
+          "kind": "passed"
+        }
+      ]
+    },
+    {
+      "case": "forward-scoped-password-https",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.5755,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 7.6803,
+          "endpoint": "runner",
+          "kind": "measuring"
+        },
+        {
+          "t": 7.7322,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 7.7671,
+          "endpoint": "proxy",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 7.7681,
+          "endpoint": "proxy",
+          "kind": "challenge",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "A",
+          "account": "unknown",
+          "proxyAuth": true,
+          "tls": true
+        },
+        {
+          "t": 7.8683,
+          "endpoint": "runner",
+          "kind": "user-notice"
+        },
+        {
+          "t": 10.9531,
+          "endpoint": "runner",
+          "kind": "passed"
+        }
+      ]
+    },
+    {
+      "case": "forward-scoped-rotate-http",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 20.8274,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 21.1448,
+          "endpoint": "runner",
+          "kind": "measuring"
+        },
+        {
+          "t": 22.0883,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 22.4337,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "A",
+          "account": "A",
+          "proxyAuth": true,
+          "tls": false
+        },
+        {
+          "t": 22.4395,
+          "endpoint": "plain",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 22.8287,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 24.2249,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 24.5708,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "B",
+          "account": "B",
+          "proxyAuth": true,
+          "tls": false
+        },
+        {
+          "t": 24.7004,
+          "endpoint": "plain",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 25.1438,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 25.2513,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "secure",
+          "method": "CONNECT",
+          "owner": "A",
+          "account": "A",
+          "proxyAuth": true,
+          "tls": false
+        },
+        {
+          "t": 25.2592,
+          "endpoint": "secure",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 25.2595,
+          "endpoint": "secure",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 25.522,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 3
+        },
+        {
+          "t": 25.5932,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "secure",
+          "method": "CONNECT",
+          "owner": "B",
+          "account": "B",
+          "proxyAuth": true,
+          "tls": false
+        },
+        {
+          "t": 25.6131,
+          "endpoint": "secure",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 25.6141,
+          "endpoint": "secure",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 25.988,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 26.0709,
+          "endpoint": "runner",
+          "kind": "concurrent"
+        },
+        {
+          "t": 26.3119,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "A",
+          "account": "A",
+          "proxyAuth": true,
+          "tls": false
+        },
+        {
+          "t": 26.3138,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "B",
+          "account": "B",
+          "proxyAuth": true,
+          "tls": false
+        },
+        {
+          "t": 26.3197,
+          "endpoint": "plain",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 26.3223,
+          "endpoint": "plain",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 26.3224,
+          "endpoint": "runner",
+          "kind": "overlap"
+        },
+        {
+          "t": 26.5215,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 3
+        },
+        {
+          "t": 26.5393,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 26.5394,
+          "endpoint": "runner",
+          "kind": "password-change"
+        },
+        {
+          "t": 26.6842,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "A",
+          "account": "A",
+          "proxyAuth": true,
+          "tls": false
+        },
+        {
+          "t": 26.6854,
+          "endpoint": "plain",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 26.8558,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 3
+        },
+        {
+          "t": 26.889,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "B",
+          "account": "B",
+          "proxyAuth": true,
+          "tls": false
+        },
+        {
+          "t": 26.8898,
+          "endpoint": "plain",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 26.938,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 26.9692,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "A",
+          "account": "A",
+          "proxyAuth": true,
+          "tls": false
+        },
+        {
+          "t": 26.971,
+          "endpoint": "plain",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": true
+        },
+        {
+          "t": 30.1824,
+          "endpoint": "runner",
+          "kind": "passed"
+        }
+      ]
+    },
+    {
+      "case": "forward-scoped-rotate-https",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 23.7694,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 24.4373,
+          "endpoint": "runner",
+          "kind": "measuring"
+        },
+        {
+          "t": 24.8001,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 24.9701,
+          "endpoint": "proxy",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 24.9708,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "A",
+          "account": "A",
+          "proxyAuth": true,
+          "tls": true
+        },
+        {
+          "t": 24.9754,
+          "endpoint": "plain",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 25.1641,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 25.6528,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 25.8135,
+          "endpoint": "proxy",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 25.8176,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "B",
+          "account": "B",
+          "proxyAuth": true,
+          "tls": true
+        },
+        {
+          "t": 25.8209,
+          "endpoint": "plain",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 26.2868,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 26.4001,
+          "endpoint": "proxy",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 26.4005,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "secure",
+          "method": "CONNECT",
+          "owner": "A",
+          "account": "A",
+          "proxyAuth": true,
+          "tls": true
+        },
+        {
+          "t": 26.4643,
+          "endpoint": "secure",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 26.4647,
+          "endpoint": "secure",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 26.6868,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 3
+        },
+        {
+          "t": 26.7277,
+          "endpoint": "proxy",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 26.7281,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "secure",
+          "method": "CONNECT",
+          "owner": "B",
+          "account": "B",
+          "proxyAuth": true,
+          "tls": true
+        },
+        {
+          "t": 26.81,
+          "endpoint": "secure",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 26.8102,
+          "endpoint": "secure",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 27.1544,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 27.2816,
+          "endpoint": "runner",
+          "kind": "concurrent"
+        },
+        {
+          "t": 27.3987,
+          "endpoint": "proxy",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 27.399,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "B",
+          "account": "B",
+          "proxyAuth": true,
+          "tls": true
+        },
+        {
+          "t": 27.4015,
+          "endpoint": "plain",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 27.4209,
+          "endpoint": "proxy",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 27.4331,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "A",
+          "account": "A",
+          "proxyAuth": true,
+          "tls": true
+        },
+        {
+          "t": 27.4353,
+          "endpoint": "plain",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 27.4353,
+          "endpoint": "runner",
+          "kind": "overlap"
+        },
+        {
+          "t": 27.562,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 3
+        },
+        {
+          "t": 27.5844,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 27.5845,
+          "endpoint": "runner",
+          "kind": "password-change"
+        },
+        {
+          "t": 27.7175,
+          "endpoint": "proxy",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 27.7183,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "A",
+          "account": "A",
+          "proxyAuth": true,
+          "tls": true
+        },
+        {
+          "t": 27.7197,
+          "endpoint": "plain",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 27.8445,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 3
+        },
+        {
+          "t": 27.9257,
+          "endpoint": "proxy",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 27.9674,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "B",
+          "account": "B",
+          "proxyAuth": true,
+          "tls": true
+        },
+        {
+          "t": 27.9707,
+          "endpoint": "plain",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": false
+        },
+        {
+          "t": 28.2205,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 28.7769,
+          "endpoint": "proxy",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 28.7928,
+          "endpoint": "proxy",
+          "kind": "resolved",
+          "origin": "plain",
+          "method": "GET",
+          "owner": "A",
+          "account": "A",
+          "proxyAuth": true,
+          "tls": true
+        },
+        {
+          "t": 28.8743,
+          "endpoint": "plain",
+          "kind": "received",
+          "proxyAuth": false,
+          "originAuth": false,
+          "challenge": true
+        },
+        {
+          "t": 32.188,
+          "endpoint": "runner",
+          "kind": "passed"
+        }
+      ]
+    },
+    {
+      "case": "forward-scoped-ssl-password-http",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 8.5632,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 8.7734,
+          "endpoint": "runner",
+          "kind": "measuring"
+        },
+        {
+          "t": 8.8428,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 8.8904,
+          "endpoint": "proxy",
+          "kind": "challenge",
+          "origin": "secure",
+          "method": "CONNECT",
+          "owner": "A",
+          "account": "unknown",
+          "proxyAuth": true,
+          "tls": false
+        },
+        {
+          "t": 8.9811,
+          "endpoint": "runner",
+          "kind": "user-notice"
+        },
+        {
+          "t": 12.0855,
+          "endpoint": "runner",
+          "kind": "passed"
+        }
+      ]
+    },
+    {
+      "case": "forward-scoped-ssl-password-https",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 8.8126,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 8.9329,
+          "endpoint": "runner",
+          "kind": "measuring"
+        },
+        {
+          "t": 8.9929,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 9.0264,
+          "endpoint": "proxy",
+          "kind": "tls",
+          "version": "TLSv1.3"
+        },
+        {
+          "t": 9.0267,
+          "endpoint": "proxy",
+          "kind": "challenge",
+          "origin": "secure",
+          "method": "CONNECT",
+          "owner": "A",
+          "account": "unknown",
+          "proxyAuth": true,
+          "tls": true
+        },
+        {
+          "t": 9.1276,
+          "endpoint": "runner",
+          "kind": "user-notice"
+        },
+        {
+          "t": 12.3949,
+          "endpoint": "runner",
+          "kind": "passed"
+        }
+      ]
+    },
+    {
+      "case": "forward-scoped-ssl-untrusted-https",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 10.7374,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 11.9019,
+          "endpoint": "runner",
+          "kind": "measuring"
+        },
+        {
+          "t": 11.9646,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 12.0134,
+          "endpoint": "proxy",
+          "kind": "tls-error"
+        },
+        {
+          "t": 12.1502,
+          "endpoint": "runner",
+          "kind": "user-notice"
+        },
+        {
+          "t": 15.295,
+          "endpoint": "runner",
+          "kind": "passed"
+        }
+      ]
+    },
+    {
+      "case": "cache-keep",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 8.7577,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 9.117,
+          "endpoint": "runner",
+          "kind": "protected"
+        },
+        {
+          "t": 9.1844,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 9.2163,
+          "endpoint": "C",
+          "kind": "accept"
+        },
+        {
+          "t": 9.2169,
+          "endpoint": "C",
+          "kind": "request",
+          "path": "protected",
+          "method": "GET",
+          "account": "A",
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 9.3964,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 9.3964,
+          "endpoint": "runner",
+          "kind": "ordinary",
+          "removed": false
+        },
+        {
+          "t": 9.5771,
+          "endpoint": "C",
+          "kind": "request",
+          "path": "ordinary",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "b"
+        }
+      ]
+    },
+    {
+      "case": "cache-remove",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 7.7388,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 8.3344,
+          "endpoint": "runner",
+          "kind": "protected"
+        },
+        {
+          "t": 8.3923,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 8.4961,
+          "endpoint": "C",
+          "kind": "accept"
+        },
+        {
+          "t": 8.4981,
+          "endpoint": "C",
+          "kind": "request",
+          "path": "protected",
+          "method": "GET",
+          "account": "A",
+          "originAuth": false,
+          "hostLabel": "a"
+        },
+        {
+          "t": 8.9317,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 9.3067,
+          "endpoint": "runner",
+          "kind": "ordinary",
+          "removed": true
+        },
+        {
+          "t": 9.8299,
+          "endpoint": "C",
+          "kind": "request",
+          "path": "ordinary",
+          "method": "GET",
+          "account": null,
+          "originAuth": false,
+          "hostLabel": "b"
+        }
+      ]
+    },
+    {
+      "case": "http-scoped",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 17.511,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 19.2026,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 19.369,
+          "endpoint": "A",
+          "kind": "connect",
+          "account": "A",
+          "hostLabel": "a"
+        },
+        {
+          "t": 19.4425,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 1,
+          "path": "/visit-A",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 19.894,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 20.0327,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 1,
+          "path": "/serial-A-0",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 20.1526,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 1,
+          "path": "/serial-A-1",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 20.5019,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 1,
+          "path": "/serial-A-2",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 20.7482,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 1,
+          "path": "/paired-A-0",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 20.7533,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 1,
+          "path": "/paired-A-1",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 20.7553,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 1,
+          "path": "/paired-A-2",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 22.3103,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 22.7542,
+          "endpoint": "A",
+          "kind": "connect",
+          "account": "B",
+          "hostLabel": "b"
+        },
+        {
+          "t": 22.8081,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 2,
+          "path": "/visit-B",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 23.1369,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 23.4409,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 2,
+          "path": "/serial-B-0",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 23.5554,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 2,
+          "path": "/serial-B-1",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 23.6173,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 2,
+          "path": "/serial-B-2",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 23.686,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 2,
+          "path": "/paired-B-0",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 23.6861,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 2,
+          "path": "/paired-B-1",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 23.6915,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 2,
+          "path": "/paired-B-2",
+          "proxy": false,
+          "origin": false
+        }
+      ]
+    },
+    {
+      "case": "https-scoped",
+      "exit": 0,
+      "observed": [
+        {
+          "t": 19.589,
+          "endpoint": "runner",
+          "kind": "installed"
+        },
+        {
+          "t": 20.4088,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 20.759,
+          "endpoint": "A",
+          "kind": "connect",
+          "account": "A",
+          "hostLabel": "a"
+        },
+        {
+          "t": 20.8817,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 1,
+          "path": "/visit-A",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 22.0236,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "A",
+          "tabs": 2
+        },
+        {
+          "t": 22.1375,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 1,
+          "path": "/serial-A-0",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 22.1844,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 1,
+          "path": "/serial-A-1",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 22.2381,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 1,
+          "path": "/serial-A-2",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 22.3198,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 1,
+          "path": "/paired-A-0",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 22.3198,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 1,
+          "path": "/paired-A-1",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 22.3224,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 1,
+          "path": "/paired-A-2",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 22.7204,
+          "endpoint": "runner",
+          "kind": "navigate-interrupted"
+        },
+        {
+          "t": 22.9754,
+          "endpoint": "A",
+          "kind": "connect",
+          "account": "B",
+          "hostLabel": "b"
+        },
+        {
+          "t": 23.0764,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 2,
+          "path": "/visit-B",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 23.714,
+          "endpoint": "runner",
+          "kind": "identity",
+          "owner": "B",
+          "tabs": 3
+        },
+        {
+          "t": 23.8814,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 2,
+          "path": "/serial-B-0",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 24.1734,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 2,
+          "path": "/serial-B-1",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 24.2303,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 2,
+          "path": "/serial-B-2",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 24.3624,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 2,
+          "path": "/paired-B-0",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 24.4681,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 2,
+          "path": "/paired-B-1",
+          "proxy": false,
+          "origin": false
+        },
+        {
+          "t": 24.4689,
+          "endpoint": "origin",
+          "kind": "tunnel",
+          "version": "2.0",
+          "connection": 2,
+          "path": "/paired-B-2",
+          "proxy": false,
+          "origin": false
+        }
+      ]
+    }
+  ]
+}

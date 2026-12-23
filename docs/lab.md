@@ -1,0 +1,76 @@
+# Firefox lab and observations
+
+The measured platform was Debian 13 x86-64, Mozilla Firefox Release 162.0.2 headless, Python 3.12.16 and websockets 16.0. Each run used a new local Firefox process, disposable profile, reserved test hostnames and independently assigned loopback ports. No test used a signed build or personal profile. **Windows acceptance remains open.**
+
+## Reproducing the separate baseline
+
+The supplied Revision 6 Appendix A was extracted outside the repository. Its LF SHA-256 matched `0636a15f96065eede5bbb2bd4aa1c4cda12d73ad6e1ec3e7025fb3a7e28afc5d`. The English Linux x86-64 archive passed Mozilla's SHA512SUMS check. Use section 10 to extract the same program in a separate directory and run each command three times. Do not install the product in those profiles.
+
+| Flags to append to `python firefox_container_smoke.py --firefox <binary>` | Direct TCP accepts | Direct HTTP requests | Strict passes |
+|---|---|---|---|
+| `--immediate` | 3, 3, 3 | 2, 2, 2 | 0/3 |
+| None | 1, 1, 1 | 0, 0, 0 | 0/3 |
+| `--immediate --no-speculation` | 2, 2, 2 | 2, 2, 2 | 0/3 |
+| `--no-speculation` | 0, 0, 0 | 0, 0, 0 | 3/3 |
+
+All six immediate trials sent both initial requests to the detector. In the three readiness-only trials HTTP assertions succeeded despite a direct socket. Results are new measurements of the **synthetic fixture only**. Local hostname mapping prevents a DNS conclusion. This experiment provides no reason on its own to alter browser preferences in the product.
+
+## Product harness
+
+Run from the repository root. Build first with `npm run build`. Use a Python 3.12 environment with `python -m pip install websockets==16.0`. Set `FF` to an absolute Firefox Release path. For DoH, TLS-proxy or CONNECT trials install OpenSSL and Mozilla NSS tools. On Windows specify the NSS binary with `--certutil` to avoid Windows' unrelated certutil. Temporary CA keys and trust live only in the scratch directory and its disposable NSS database. The harness allows WebDriver access to the settings page only in its child Firefox process via `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS`. Run isolated with no untrusted local clients.
+
+```bash
+python -m unittest discover -s tests/browser -v
+mkdir -p ../lab-results
+python tests/browser/product.py --firefox "$FF" --case control --doh --default-c > ../lab-results/calibration.json
+python tests/browser/product.py --firefox "$FF" --case hint-control --doh > ../lab-results/hint.json
+python tests/browser/product.py --firefox "$FF" --case preconnect --doh > ../lab-results/preconnect.json
+python tests/browser/product.py --firefox "$FF" --case accounts --protocol socks5 --doh > ../lab-results/socks5.json
+python tests/browser/product.py --firefox "$FF" --case connect --protocol https --doh > ../lab-results/tls.json
+python tests/browser/product.py --firefox "$FF" --case stop-b --default-c --doh --observe 60 > ../lab-results/stopped.json
+```
+
+The default product is `dist/umac-0.1.0.xpi`. Use `--addon` for another XPI or unpacked build. The product driver never installs Appendix A. Run one case per invocation. Capture stderr and exit status separately. A failure still emits timestamped events on stdout. Avoid publishing raw browser logs. Disposable HTTP credentials are generated in memory and only the account classification enters the observations.
+
+| Cases and switches | Required observation |
+|---|---|
+| `control`, `hint-control` | Unextended Firefox exercises the direct port and optionally C and the measured DoH resolver. The hint control requires a socket with no HTTP request at the hinted host. |
+| `settings` | Submit the actual settings forms for proxy, container, assignment and offline tester. Verify result, export redaction and preview. Other scenarios drive the same settings API from the installed options page. |
+| `navigate`, `redirect`, `inherit`, `cookies` | A real pointer click or HTTP 302 changes the selected tab. Inheritance uses the same destination from Work and a committed No Container page. Check native store IDs, cookies and tagged image routes. |
+| `preconnect`, `cancel`, `native` | Allow a hint an observation window before fetching the image. Cancel a genuinely ambiguous initial open. Separately set one test-only native association, require a conflict and warning and verify that the association survives. |
+| `stall-once`, `stall-assign`, `stall-deny` | The old document remains visible. Verify an accepted, live request before dispatching the popup operation. Positive cases require server-observed closure, one retry, correct identity, tab count and rule delta. Denial must keep the original open. |
+| `missing`, `denied`, `stop-b`, `timeout-b` | Test missing profile, an unsupported HTTP username, warmed B stopped without a settings edit and B holding a response open. Inspect notices and rerun with direct default and `--default-c`. A held response only tests the chosen observation interval. |
+| `accounts --protocol` with `http`, `https`, `socks4` or `socks5` | Both profiles use endpoint A with distinct generated identities. Validate HTTP Basic on a common realm, SOCKS4a user ID or SOCKS5 username and password on the wire. SOCKS requests require the domain form. Two single requests warm connections. Two pairs require both arrivals before either response. |
+| `invalid --default-c` | Warm account A and give B an incorrect password. Require an actual rejection, a user notice, no successful login and no alternate route. Select HTTP, HTTPS or SOCKS5. |
+| `connect` or `connect-accounts` with `--protocol http` or `--protocol https` | Verify CONNECT authority and TLS origin reception with no authorization. The authenticated case checks both accounts at one endpoint. The relay accepts only generated test authorities and always dials one fixed loopback origin. Plain HTTP scenarios use proxy stand-ins that answer locally. |
+| `--normal`, `--default-c`, `--no-speculation`, `--observe N` | Respectively use Firefox settings for the containers, select working default proxy C, set only the test profile's speculative HTTP limit to zero, or change the 3-second observation interval. No preference is changed in a user's profile. |
+
+`--doh` uses TRR-only mode with a disposable HTTPS DNS server returning loopback A records for the test names. It requires a real browser lookup of a control name. Without this option, `network.dns.localDomains` maps the generated names. Neither mode monitors the operating system resolver, outbound attempts, IPv6 or UDP. The driver accepts a BiDi interruption on a cancelled navigation and requires separate outcome evidence. It does not treat an interrupted command as proof of protection.
+
+## Product observations
+
+The [measured runs](../tests/browser/evidence.json) identify four development packages of version 0.1.0 by full SHA-256. The product driver completed 66 scoped trials across these builds. Four initial attempts were interrupted by the driver and one additional trial failed its notification check. Independent cache, forwarding and DNS probes have separate outcomes. These observations apply to those bytes. Run the cases again after changing the build. The event summaries begin after calibration and omit random host suffixes, request identifiers and all credentials. Time values are seconds from trial start. A null account means no proxy login was seen. The two unextended hint controls both caused a direct TCP accept without a GET. The DoH control also observed the destination A and AAAA queries.
+
+| Package prefix | Observations on this Linux build |
+|---|---|
+| `aead03a2` | 28 completed cases. Four earlier attempts ended when BiDi reported a navigation interruption during intentional replacement. The driver was corrected to check resulting tabs and requests. The completed cases include direct and C defaults, stopped B, local mapping and DoH preconnect, ordinary traffic via C, refusal of a limited reopen, a held B response for eight seconds and native conflict detection. The earliest account runs launched in batches without an overlap barrier. The earliest inheritance runs started their second navigation from an empty default tab. |
+| `df5861f5` | 17 completed cases. Verified A to B pointer navigation and redirect, a committed No Container source versus Work on the same inherited destination, tagged images, same-host cookie isolation, ambiguity cancellation, both stalled reopen actions, stopped B with working C and explicit preconnect. SOCKS4a and SOCKS5 had concurrent pairs and correct accounts. One additional native-only association trial detected the conflict in settings and blocked contact, but failed to observe a toolbar notice within seven seconds. |
+| `391ad710` | **Unsafe.** The independent reverse-direction test showed Firefox could reuse a product login on ordinary traffic at the same endpoint. The 13 completed cases here include same-endpoint account checks and stopped B with C. A native conflict with an explicit competing extension assignment produced a warning and no observed contact. This is a different case from the native-only notice timeout. |
+| `560e7716` | Eight completed cases with scoped preemptive proxy credentials. The six labeled requests for each HTTP transport carried the expected account on their first attempt. Two separate invalid-password cases each produced one rejected request and a notice, with no request to C. Both authenticated tunnel trials reached the TLS origin. |
+
+Each row below represents one six-request account trial on `560e7716` with one fresh profile, a shared endpoint, two alternating single requests and two concurrent pairs. The server withheld each pair's responses until both authenticated requests arrived. Separate authenticated CONNECT trials used one request per account. A fresh TLS root was trusted in test profiles only.
+
+| Transport | Accounts seen as intended | Destination name at proxy | Bad password with C | Authenticated CONNECT |
+|---|---|---|---|---|
+| HTTP | 6/6 | Yes | Rejected, notice | 2/2 correct |
+| HTTPS proxy | 6/6 | Yes | Rejected, notice | 2/2 correct |
+| SOCKS4a | 6/6 user IDs | Yes | No password mode | Not applicable |
+| SOCKS5 | 6/6 | Yes | Rejected with notice on `df5861f5` | Not applicable |
+
+Neither TLS origin received proxy or origin authorization in the measured CONNECT cases. Within this product driver's completed protected trials, no post-calibration direct destination accept or protected-name DoH query was recorded. This statement excludes the independent probes. A preconnect result does not cover explicit DNS-prefetch hints. These checks cover accepted sockets, the test resolver and labeled proxy requests. They do not prove absence of all attempted connections. Plain HTTP stand-ins answer locally. A three-second post-action check cannot rule out delayed failover. The harness registers the extension after browser calibration, so these results exclude cold startup, restart and session restore. The test only changes prediction settings in isolated diagnostic profiles.
+
+## Remaining acceptance
+
+For Windows, run the same commands with Firefox Release in an isolated VM and record the executable version, package checksum, time, DNS mode, network default and each trial's JSON and exit status. Monitor the VM network and DNS resolver independently, including attempted TCP, IPv4, IPv6, UDP and encrypted DNS. Verify every detector with a positive control on the same ports before resetting it for a fresh name. Repeat normal and C configurations with successful, rejected, stopped and unresponsive proxies. Observe beyond the browser timeout. Test an untrusted proxy certificate separately and reject downgrade. Record whether the configured proxy actually resolves and forwards each name.
+
+Use a separately signed unlisted build in a persistent disposable profile for startup, background wake, restart, permission revocation, extension disable and session restoration with captures already running. Preseed containers, data and associations before installation. Repeat an import in a second clean profile and confirm missing authentication is blocked. Manually compare address-bar submit and paste, bookmarks, external launch, popup and openerless cases with the early and committed navigation events. WebDriver navigation does not stand in for those inputs. Exercise actual menus during stalls, form safety, conflicting native assignments, redirects, callback chains, workers, downloads, WebSockets, WebRTC, private windows, long-lived sockets and prediction policy changes. Any unexplained contact, incorrect account or unverified protection must remain a release issue.
