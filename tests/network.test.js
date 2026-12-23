@@ -10,7 +10,7 @@ function setup(type='socks5', auth='none') {
     ...(auth==='password'?{username:crypto.randomUUID(),password:crypto.randomUUID()}:{})}));
   const settings={version:1,profiles,containers:['A','B'].map(id=>({id,name:id,limit:false,profileId:id})),
     assignments:['A','B'].map(id=>({id,host:id.toLowerCase()+'.test',enabled:true,mode:'domain',target:id})),
-    inheritance:[{id:'i',host:'keep.b.test',enabled:true,mode:'exact'}]};
+    inheritance:[{id:'i',host:'keep.test',enabled:true,mode:'exact'}]};
   const model={settings,epoch:'epoch',revision:1,associations:[]};
   const c=controller(model,effects);
   const event={url:'https://a.test/p',cookieStoreId:'A',tabId:1,requestId:'1',type:'main_frame',method:'GET',requestHeaders:[]};
@@ -50,7 +50,7 @@ test('An ordinary Work link to B is canceled under A, then allowed through B on 
 test('Inherited and permitted explicit B URLs use A, along with frames, images, scripts and sockets',()=>{
   const {c,event,effects}=setup();
   for (const type of ['main_frame','image','sub_frame','script','websocket','xmlhttprequest']) {
-    const d={...event,type,url:type==='main_frame'?'https://keep.b.test/':'https://b.test/',
+    const d={...event,type,url:type==='main_frame'?'https://keep.test/':'https://b.test/',
       originUrl:event.url,requestId:type};
     assert.equal(preflight(c,d)[0].connectionIsolationKey,'epoch-A');
     assert.deepEqual(c.before(d),{});
@@ -65,7 +65,7 @@ test('Inherited and permitted explicit B URLs use A, along with frames, images, 
 test('No proxy in Work and explicit default preserve Firefox settings including C',()=>{
   const {c,event,settings}=setup();
   settings.containers[0].profileId=null;
-  assert.equal(c.proxy({...event,url:'https://keep.b.test',originUrl:event.url}),undefined);
+  assert.equal(c.proxy({...event,url:'https://keep.test',originUrl:event.url}),undefined);
   assert.equal(c.proxy({...event,cookieStoreId:DEFAULT,type:'image',requestId:'2'}),undefined);
 });
 test('Speculative, unattributed and loading channels held without prompts',()=>{
@@ -82,7 +82,7 @@ test('Speculative, unattributed and loading channels held without prompts',()=>{
 });
 test('Uncertain openerless default tab and unknown action hold before contact with exactly the tester decisions',()=>{
   const {c,event,effects}=setup();
-  const d={...event,cookieStoreId:DEFAULT,url:'https://keep.b.test/'};
+  const d={...event,cookieStoreId:DEFAULT,url:'https://keep.test/'};
   const expected=c.test({sourceId:null,url:d.url,action:'unknown'});
   assert.equal(expected.confirm,true);
   assert.deepEqual(c.proxy(d),quarantine());
@@ -95,7 +95,7 @@ test('Redirect rechecks the previous effective hop before commit. Unknown same-t
   const {c,event,effects}=setup();
   preflight(c,event);
   c.before(event);
-  const redirectUrl='https://keep.b.test/';
+  const redirectUrl='https://keep.test/';
   c.redirect({...event,redirectUrl});
   const next={...event,url:redirectUrl};
   assert.equal(preflight(c,next)[0].connectionIsolationKey,'epoch-A');
@@ -107,12 +107,12 @@ test('Redirect rechecks the previous effective hop before commit. Unknown same-t
   assert.ok(c.before(other).cancel);
   assert.deepEqual(effects.routes[0].decision.routes.map(r=>r.target),[DEFAULT,'A']);
 });
-test('Missing profile and native assignments stop a route without replacing it',()=>{
+test('Missing profiles, missing native targets and lost access stop a route without fallback',()=>{
   for (const kind of ['native','lost','missing','permissions']) {
     const {c,event,settings,model,effects}=setup();
     if (kind==='lost') settings.profiles.shift();
     if (kind==='missing') settings.containers[0].missing=true;
-    if (kind==='native') model.associations=[{site:'a.test',cookieStoreId:'B',includeSubdomains:true}];
+    if (kind==='native') model.associations=[{site:'a.test',cookieStoreId:'missing'}];
     if (kind==='permissions') model.associations=null;
     assert.deepEqual(c.proxy(event),quarantine());
     assert.ok(c.before(event).cancel);
@@ -189,4 +189,32 @@ test('A cross-container POST is canceled without replay or automatic tabs',()=>{
   assert.ok(c.before(d).cancel);
   assert.equal(effects.routes.length,0);
   assert.match(effects.messages[0],/resubmit/i);
+});
+
+test('Firefox selects the winning proxy on redirect and fails closed if it loses credentials',()=>{
+  const {c,event,model,settings,effects}=setup('http','password');
+  model.associations=[{site:'keep.test',cookieStoreId:'B'}];
+  settings.assignments.push({host:'keep.test',enabled:true,mode:'exact',target:'A'});
+  preflight(c,event);
+  c.before(event);
+  const url='https://keep.test/';
+  c.redirect({...event,redirectUrl:url});
+  const next={...event,url};
+  assert.deepEqual(c.proxy(next),quarantine());
+  assert.ok(c.before(next).cancel);
+  const {record,decision}=effects.routes[0];
+  assert.equal(decision.routes[0].target,'B');
+  c.arm(2,record.input,'B');
+  const moved={...next,tabId:2,requestId:'2',cookieStoreId:'B'};
+  assert.equal(preflight(c,moved)[0].connectionIsolationKey,'epoch-B');
+  assert.deepEqual(c.before(moved),{});
+  assert.ok(c.headers(moved).requestHeaders.length);
+  settings.profiles[1].password='';
+  model.revision++;
+  const blocked=c.test({url,action:'external'});
+  assert.equal(blocked.routes[0].target,'B');
+  assert.match(blocked.routes[0].blocked,/credentials/);
+  assert.deepEqual(blocked.allowed,[]);
+  model.associations=[];
+  assert.equal(c.test({url,action:'external'}).routes[0].target,'A');
 });

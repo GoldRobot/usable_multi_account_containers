@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-CASES = ["navigate", "settings", "cookies", "cancel", "stop-b --default-c",
+CASES = ["native", "inherit", "navigate", "settings", "cookies", "cancel", "stop-b --default-c",
          "invalid --default-c --protocol http", "invalid --default-c --protocol socks5",
          "accounts --protocol http", "accounts --protocol socks4", "accounts --protocol socks5"]
 TLS = ["accounts --protocol https", "connect-accounts --protocol https"]

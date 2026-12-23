@@ -1,4 +1,4 @@
-import {DEFAULT, decide, hostOf} from './routing.js';
+import {DEFAULT, decide, firefoxAssignment, hostOf} from './routing.js';
 import {Navigation} from './navigation.js';
 import {network, assess, proxyFor, quarantine} from './network.js';
 
@@ -10,8 +10,8 @@ const same = (a,b) => a?.split('#')[0] === b?.split('#')[0];
 export function controller(model, effects) {
   const nav = new Navigation();
   const requests = new Map(), committed = new Map(), openers = new Map(), armed = new Map();
-  const test = (input, s=model.settings, decision=decide(s,input)) =>
-    assess(s,input,decision,model.associations);
+  const test = (input, s=model.settings, decision=decide(s,input,model.associations ?? [])) =>
+    assess(s,decision,model.associations);
   function arm(id,input,target) {
     nav.arm(id,input,target);
     armed.set(id,model.revision);
@@ -22,7 +22,8 @@ export function controller(model, effects) {
     if (d.type==='speculative' || d.tabId < 0 || !actual) {
       // Speculation and unattributed background work cannot initiate a prompt.
       return {deny: d.type==='speculative' || !actual || actual!==DEFAULT ||
-        s.assignments.some(r=>r.enabled) || s.containers.some(c=>c.profileId)};
+        s.assignments.some(r=>r.enabled) || s.containers.some(c=>c.profileId) ||
+        (model.associations?.length && !!firefoxAssignment(model.associations,hostOf(d.url)))};
     }
     const existing = requests.get(d.requestId);
     if (existing && existing.url===d.url && existing.tabId===d.tabId) {

@@ -64,7 +64,7 @@ test('Broader rule saves while exact Personal remains the winner, retrying only 
   assert.deepEqual(s, policy());
 });
 
-test('Assignment preserves inheritance, exact No Container, and the original source before a manual choice', () => {
+test('Assignment keeps inheritance saved but prefers exact No Container and preserves the original source', () => {
   const tabs = new Navigation();
   const original = {...input, sourceId: P, manual: W};
   const {token} = tabs.begin(1, 'a', original, W);
@@ -75,7 +75,7 @@ test('Assignment preserves inheritance, exact No Container, and the original sou
   assert.equal(explicit.input.manual, undefined);
   s.inheritance.push({id: 'c', host: 'example.com', mode: 'domain', enabled: true});
   const inherited = tabs.plan(s, 1, token, broad);
-  assert.equal(inherited.decision.routes[0].target, P);
+  assert.equal(inherited.decision.routes[0].target, DEFAULT);
   assert.equal(inherited.decision.routes[0].inheritance.id, 'c');
   assert.equal(inherited.decision.routes[0].rule.target, DEFAULT);
   assert.equal(inherited.retry, true);
@@ -212,4 +212,18 @@ test('Form methods are never converted to GET by either command or an uncertain 
     assert.throws(() => tabs.plan(s, 1, next.token, once), /resubmit/);
     assert.deepEqual(s, policy(false));
   }
+});
+
+test('Both reopen commands use the live Firefox winner including for limited containers', () => {
+  const tabs = new Navigation();
+  const s = policy();
+  s.assignments[0].target = W;
+  const sites = [{site:'login.example.com', cookieStoreId:P}];
+  const {token} = tabs.begin(1, 'a', input, W);
+  assert.throws(() => tabs.plan(s,1,token,once,sites), /permitted/);
+  assert.equal(tabs.plan(s,1,token,{...once,target:P},sites).decision.routes[0].target,P);
+  const plan = tabs.plan(s,1,token,broad,sites);
+  assert.equal(plan.decision.routes[0].target,P);
+  assert.equal(plan.settings.assignments[0].target,W);
+  assert.equal(tabs.plan(s,1,token,once,[]).decision.routes[0].target,W);
 });

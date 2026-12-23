@@ -16,7 +16,7 @@ def browser_window(b):
         if c['url'].endswith('browser.xhtml')), None), 'Firefox window')
 
 
-def install(b, win, xpi):
+def install(b, win, xpi, addon_id=ID):
     result = b.evaluate(win, """(async () => {
         const {AddonManager:M} = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
         const install = await M.getInstallForURL(%s, {id:%s});
@@ -25,7 +25,7 @@ def install(b, win, xpi):
             return "unsigned or incompatible XPI";
         await install.install();
         return "installed";
-    })()""" % (json.dumps(xpi.as_uri()), json.dumps(ID)))
+    })()""" % (json.dumps(xpi.as_uri()), json.dumps(addon_id)))
     require(result == "installed", f"Firefox declined the signed install: {result}")
 
 

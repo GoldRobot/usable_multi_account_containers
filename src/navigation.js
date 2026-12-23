@@ -99,7 +99,7 @@ export class Navigation {
 
   // Pure preview. The caller must recheck the token before async effects.
   // Never reuse a previous manual selection as the source for a new one.
-  plan(settings, tabId, token, {kind, target, host, mode}) {
+  plan(settings, tabId, token, {kind, target, host, mode}, associations = []) {
     const record = this.get(tabId, token);
     if (!record || token == null) throw new Error('The destination changed. Review it again.');
     if (record.method !== 'GET') {
@@ -109,7 +109,7 @@ export class Navigation {
     const input = {...record.input};
     delete input.manual;
     if (kind === 'once') {
-      if (!decide(settings, input).allowed.includes(target)) {
+      if (!decide(settings, input, associations).allowed.includes(target)) {
         throw new Error('This container is no longer permitted for Reopen once.');
       }
       input.manual = target;
@@ -123,7 +123,7 @@ export class Navigation {
     } else {
       throw new Error('Invalid reopen action.');
     }
-    const decision = decide(settings, input);
+    const decision = decide(settings, input, associations);
     const retry = kind === 'once' || record.pending || decision.confirm ||
       decision.routes[0].target !== record.target;
     return {settings, decision, input, retry};

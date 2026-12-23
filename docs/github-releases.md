@@ -6,7 +6,7 @@ Start with persistent **test profiles**. A Mozilla signature verifies the packag
 
 ## Known update limitation in 0.1.1 and 0.1.2
 
-In [Firefox 162.0.2 on Ubuntu and Windows](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51324492619), Firefox upgraded 0.1.1 to 0.1.2 automatically with a saved, inactive assignment and no configured proxy. With an **enabled site assignment**, Firefox found the update but the extension's proxy guard blocked the XPI download (`NS_ERROR_PROXY_CONNECTION_REFUSED`). Restarting and repeating the check did not resolve it. A container with an assigned proxy profile activates the same guard for background requests. Version 0.1.2 retains this behavior.
+In [Firefox 162.0.2 on Ubuntu and Windows](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51324492619), Firefox upgraded 0.1.1 to 0.1.2 automatically with a saved, inactive assignment and no configured proxy. With an **enabled site assignment**, Firefox found the update but the extension's proxy guard blocked the XPI download (`NS_ERROR_PROXY_CONNECTION_REFUSED`). Restarting and repeating the check did not resolve it. A container with an assigned proxy profile activates the same guard for background requests. Versions 0.1.2 and 0.1.3 retain this background request guard.
 
 **Keep your rules and protections in place.** If the download stalls, save the [signed XPI](https://github.com/GoldRobot/usable_multi_account_containers/releases/latest) and install it over the existing extension using **about:addons → gear → Install Add-on From File**. Leave the old version installed until Firefox replaces it. [Both systems retained the enabled assignment after this file upgrade and restart](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51324743332). Check the version in the Settings sidebar.
 
@@ -27,13 +27,13 @@ In [Firefox 162.0.2 on Ubuntu and Windows](https://github.com/GoldRobot/usable_m
 
 ## Publish a reviewed version
 
-After merging, use a clean checkout and choose a new three-part version. The version must be higher than all earlier stable releases and unused for this add-on on Mozilla. For example, if 0.1.2 is the current release and 0.1.3 is free, run the following.
+After merging, use a clean checkout and choose a new three-part version. The version must be higher than all earlier stable releases and unused for this add-on on Mozilla. For example, if 0.1.3 is the current release and 0.1.4 is free, run the following.
 
 ```bash
 git switch master
 git pull --ff-only origin master
-git tag v0.1.3
-git push origin refs/tags/v0.1.3
+git tag v0.1.4
+git push origin refs/tags/v0.1.4
 ```
 
 The tag supplies the release version. No source version edit is needed. The build inserts the version and `browser_specific_settings.gecko.update_url` into a staging copy before verification and signing. The stable ID is `usable-multi-account-containers@goldrobot`. Normal development builds are unchanged.
@@ -45,6 +45,7 @@ Watch [Actions](https://github.com/GoldRobot/usable_multi_account_containers/act
 | Verify | Run the unit, sensor and packaging tests and Firefox trials on Linux and Windows. Linux also runs self-hosted lint, the test DoH resolver and TLS trials. Windows runs the non-TLS subset with local host mapping. |
 | Sign | Check the release version and commit. Rebuild on a fresh runner and compare the file fingerprint. Pass the credentials only to Mozilla's unlisted signing command. Require the same file list, identical JSON manifest data without duplicate keys and byte-for-byte equality for every other source file. Generate the update feed with the signed XPI's SHA-256 and version-specific HTTPS URL. |
 | Install | On Linux and Windows, have Firefox check and install the XPI in a disposable profile. Confirm the active signed version and verify that a synthetic assignment survives a browser restart. |
+| Firefox priority | On both platforms, use Mozilla's signed Multi-Account Containers 8.4.1 to assign a test site to B over a local assignment for A. Disable Mozilla's extension. Require B's tab and proxy, restart the same profile, confirm Mozilla's extension remains disabled, then remove the Firefox assignment and require A's tab and proxy. |
 | Publish | Check both asset digests and the remote tag. Upload the signed XPI and `updates.json` before marking the GitHub Release latest. Fetch both public URLs without credentials and compare the downloads. |
 | Upgrade | On Ubuntu and Windows, install the previous public XPI in a fresh profile and save a test rule. Trigger Firefox's periodic update check, observe the public feed and XPI requests, and verify the new signed version, Settings label, unchanged rule and target container. Restart the same profile and check again. Compare the installed file with the published SHA-256. |
 
@@ -52,9 +53,13 @@ A failure before publication leaves the previous public feed in place. Both the 
 
 The release workflow runs two independent upgrade checks on each operating system, one with an inactive assignment and one with an enabled assignment. Each check requires a successful automatic update. A failed check after publication leaves the release available. Review which configuration failed before retrying.
 
+## Repeat the priority check
+
+Open [Actions → Firefox assignment priority](https://github.com/GoldRobot/usable_multi_account_containers/actions/workflows/firefox-priority.yml). Run it on `master` with a signed release such as `v0.1.3`. Both operating systems test the release in disposable profiles. The browser’s own navigation switching is off so the extension has to select the Firefox target itself. Only the test site in the temporary profile is modified.
+
 ## Repeat an automatic update test
 
-Use [Actions → Firefox automatic update](https://github.com/GoldRobot/usable_multi_account_containers/actions/workflows/firefox-upgrade.yml) → **Run workflow** on `master`. Set the starting tag to an older signed release with the GitHub feed, such as `v0.1.1`, and the target to the current **Latest** release, such as `v0.1.2`. Choose `inactive` or `enabled` for the synthetic site assignment. The test has read-only repository access. It cannot sign, publish or roll back a release.
+Use [Actions → Firefox automatic update](https://github.com/GoldRobot/usable_multi_account_containers/actions/workflows/firefox-upgrade.yml) → **Run workflow** on `master`. Set the starting tag to an older signed release with the GitHub feed, such as `v0.1.2`, and the target to the current **Latest** release, such as `v0.1.3`. Choose `inactive` or `enabled` for the synthetic site assignment. The test has read-only repository access. It cannot sign, publish or roll back a release.
 
 The test enables automatic extension updates in disposable profiles and asks Firefox to run its normal background check immediately. Firefox downloads the new package using the URL embedded in the old extension. The test does not simulate the periodic timer or check either personal profile, its policies or its network. Once a newer version is latest, a live test must target that version.
 
@@ -64,7 +69,7 @@ The test enables automatic extension updates in disposable profiles and asks Fir
 2. From [Latest release](https://github.com/GoldRobot/usable_multi_account_containers/releases/latest), save the signed `umac-0.1.1.xpi` or newer XPI. The source archives do not install as signed extensions.
 3. Open `about:addons` → gear → **Install Add-on From File**. Choose the XPI, review permissions and confirm. Install over any older signed version with the same ID. An earlier build without this feed needs this one-time manual update. Replace any temporary install by restarting first.
 4. In the add-on details enable **Automatic Updates**. Configure rules and proxy credentials locally on each device. Only the extension updates through GitHub.
-5. For the next release, repeat the Git commands with a higher tag, such as `v0.1.3`. Firefox checks periodically. To test sooner, select **Check for Updates** from the gear menu. From 0.1.2 onward, the Settings sidebar shows the installed version. Verify it and your test rules on both machines, also with the proxy protections enabled. New permissions can require confirmation. Before relying on isolation, follow the [Windows and startup checklist](windows.md).
+5. For the next release, repeat the Git commands with a higher tag, such as `v0.1.4`. Firefox checks periodically. To test sooner, select **Check for Updates** from the gear menu. From 0.1.2 onward, the Settings sidebar shows the installed version. Verify it and your test rules on both machines, also with the proxy protections enabled. New permissions can require confirmation. Before relying on isolation, follow the [Windows and startup checklist](windows.md).
 
 ## Recovery
 

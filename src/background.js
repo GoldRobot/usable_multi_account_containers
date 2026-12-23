@@ -147,7 +147,7 @@ async function current(tabId) {
     allowed:input?engine.test({...input,manual:undefined}).allowed:[]};
 }
 function plan({tabId,token,command},tracker=nav) {
-  const p=tracker.plan(model.settings,tabId,token,command);
+  const p=tracker.plan(model.settings,tabId,token,command,model.associations ?? []);
   p.decision=engine.test(p.input,p.settings,p.decision);
   if (command.kind==='once' && (!p.decision.allowed.includes(command.target) || p.decision.routes[0].blocked))
     throw Error('That container is unavailable. The original tab has been preserved.');

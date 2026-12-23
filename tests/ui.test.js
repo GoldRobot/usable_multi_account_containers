@@ -49,3 +49,11 @@ test("Renaming preserves the specific profile login. Cloning and switching endpo
   assert.ok(!("password" in socks4));
   assert.equal(socks4.username,old.username);
 });
+
+test("Rule tester identifies the Firefox winner and the saved local assignment",()=>{
+  const text=routeDetails(s,{reason:"Firefox assignment overrides the local assignment.",
+    native:{site:"a.example.org"},target:"B",rule:{...s.assignments[0],enabled:true}}).join(" ");
+  assert.match(text,/Firefox · a.example.org → Study/);
+  assert.match(text,/Saved local rule · Exact host · a.example.org → Work/);
+  assert.doesNotMatch(text,/No matching rule/);
+});

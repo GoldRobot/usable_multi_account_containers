@@ -98,6 +98,23 @@ export function winner(list, host) {
   return best;
 }
 
+// The browser's list has its own precedence. A local exact rule cannot
+// displace a Firefox parent that explicitly covers the requested subdomain.
+export function firefoxAssignment(associations, host) {
+  let best = null;
+  for (const entry of associations) {
+    let site;
+    try { site = normalizeHost(entry.site); }
+    catch { continue; } // Outside the set of hosts accepted by hostOf.
+    if (host === site) return {...entry, site};
+    if (entry.includeSubdomains && canExpand(host) && canExpand(site) &&
+        host.endsWith('.' + site) && (!best || site.length > best.site.length)) {
+      best = {...entry, site};
+    }
+  }
+  return best;
+}
+
 function siteKey(host) {
   return canExpand(host) ? (site(host) || host) : host;
 }
@@ -116,15 +133,17 @@ function network(settings, target) {
 
 // Compute every ordinary route before applying a manual choice. Diagnostics
 // expose only rule and profile IDs, never the proxy's authentication fields.
-export function decide(settings, input) {
+export function decide(settings, input, associations = []) {
   const {action, sourceId, sourceUrl, manual} = input;
   if (input.incognito || sourceId === 'firefox-private') throw new Error('Private windows are excluded.');
   if (!['page', 'typed', 'external', 'unknown'].includes(action)) throw new Error('Unknown action.');
   const host = hostOf(input.url);
+  const native = firefoxAssignment(associations, host);
   const rule = winner(settings.assignments, host);
   const inheritance = winner(settings.inheritance, host);
   const source = (action === 'page' || action === 'unknown') && sourceUrl ? hostOf(sourceUrl) : null;
-  const same = source && !winner(settings.assignments, source) && siteKey(source) === siteKey(host);
+  const same = source && !native && !rule && !winner(settings.assignments, source) &&
+    !firefoxAssignment(associations, source) && siteKey(source) === siteKey(host);
   const named = settings.containers.filter(c => !c.missing && c.id !== DEFAULT && c.id !== 'firefox-private');
   const possible = new Map();
 
@@ -135,12 +154,20 @@ export function decide(settings, input) {
       return;
     }
     const route = {target, reason, rule, inheritance, ...network(settings, target)};
+    if (native) route.native = native;
     if (error) route.blocked = error;
     possible.set(target, route);
   }
 
-  if (action === 'external') {
-    add(rule?.target ?? DEFAULT, rule ? 'Independent open follows the assignment.' : 'Independent open has no assignment.');
+  if (native) {
+    const target = native.cookieStoreId;
+    add(target, rule && rule.target !== target
+      ? 'Firefox assignment overrides the local assignment.' : 'Firefox assignment takes priority.',
+      named.some(c => c.id === target) ? null : 'Firefox container unavailable. Check the site assignment.');
+  } else if (rule) {
+    add(rule.target, 'Following the local assignment.');
+  } else if (action === 'external') {
+    add(DEFAULT, 'Independent open has no assignment.');
   } else {
     // An absent opener is not evidence that the launch was independent.
     const sources = sourceId == null ? [DEFAULT, ...named.map(c => c.id)] : [sourceId];
@@ -153,8 +180,6 @@ export function decide(settings, input) {
       if (action === 'page' || action === 'unknown') {
         if (current && inheritance) {
           add(id, 'Page navigation inherits the named source container.');
-        } else if (rule) {
-          add(rule.target, 'Page navigation follows the assignment.');
         } else if (current && same) {
           add(id, 'Both hosts are unassigned and on the same site.');
         } else {
@@ -163,24 +188,22 @@ export function decide(settings, input) {
         }
       }
       if (action === 'typed' || action === 'unknown') {
-        if (rule) add(rule.target, 'Address bar follows the assignment.');
-        else if (current && !current.limit) add(id, 'The address bar keeps the unlimited container.');
+        if (current && !current.limit) add(id, 'The address bar keeps the unlimited container.');
         else add(DEFAULT, 'No address-bar assignment permits a named container.');
       }
     }
   }
 
   const allowed = named.filter(c =>
+    (!native || native.cookieStoreId === c.id) &&
     (!c.limit || (possible.size === 1 && possible.has(c.id))) && !network(settings, c.id).blocked
   ).map(c => c.id);
 
-  if (manual != null) {
-    if (allowed.includes(manual)) {
-      possible.clear();
-      add(manual, 'Permitted explicit container choice.');
-    } else {
-      for (const route of possible.values()) route.reason += ' The explicit choice is unavailable.';
-    }
+  if (manual != null && !allowed.includes(manual)) {
+    for (const route of possible.values()) route.reason += ' The explicit choice is unavailable.';
+  } else if (manual != null && !native) {
+    possible.clear();
+    add(manual, 'Permitted explicit container choice.');
   }
   return {routes: [...possible.values()], allowed, confirm: possible.size > 1};
 }

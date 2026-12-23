@@ -1,4 +1,4 @@
-import {DEFAULT, hostOf, normalizeHost} from './routing.js';
+import {DEFAULT} from './routing.js';
 
 // proxy.onRequest has no cancel response. Pair an inert endpoint (no
 // destination DNS, no default fallback) with blocking onBeforeRequest.
@@ -37,18 +37,10 @@ export function proxyFor(p, epoch) {
   return [info,null];
 }
 
-export function nativeConflict(associations,url) {
-  if (associations === null) return 'Cannot verify Firefox site associations. Check container permissions.';
-  const host = hostOf(url);
-  return associations.some(a=>{
-    const site=normalizeHost(a.site);
-    return host===site || (a.includeSubdomains && host.endsWith('.'+site));
-  }) ? 'Firefox also assigns this site. Review the site in Firefox container settings before proceeding.' : null;
-}
-
-export function assess(s,input,decision,associations) {
-  const conflict = nativeConflict(associations,input.url);
-  const blocked = id => conflict || network(s,id).blocked || null;
+export function assess(s,decision,associations) {
+  const blocked = id => associations === null
+    ? 'Cannot verify Firefox site associations. Check container permissions.'
+    : network(s,id).blocked || null;
   return {...decision,
     allowed:decision.allowed.filter(id=>!blocked(id)),
     routes:decision.routes.map(r=>({...r,blocked:r.blocked || blocked(r.target)}))};

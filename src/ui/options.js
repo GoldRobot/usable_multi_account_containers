@@ -35,7 +35,7 @@ function apply(next) {
   if (state.associations?.length) {
     warnings.push(el("details",{class:"warning"},
       el("summary", {}, "Review " + state.associations.length + " Firefox site associations"),
-      note("Firefox may move these sites to another container. Resolve conflicting assignments in Firefox’s container settings before routing. This extension leaves them untouched."),
+      note("Firefox assignments take priority. Your local rules stay saved and apply again when you remove the corresponding Firefox assignment."),
       el("ul",{},state.associations.map(a => el("li",{},a.site,
         a.includeSubdomains ? " and subdomains" : "", " → ", nameOf(settings, a.cookieStoreId))))));
   }
@@ -160,11 +160,11 @@ function rules() {
   };
   show();
   return div("stack",
-    heading("Site rules","Exact hosts take priority, followed by the most specific domain. Only enabled rules apply.",
+    heading("Site rules","Firefox assignments take priority over local rules. Local exact hosts win over matching domains.",
       button("Add rule",()=>editRule(),"primary",{id:"new-rule"})),
     row(switchList("assignments","Assignments"),switchList("inheritance","Inheritance")),
     note(assigning ? "Choose a named container or an explicit No Container exception." :
-      "This global list keeps a named source on page links and redirects, even over an assignment. Address bar entries ignore it."),
+      "For unassigned destinations, keep the source container on page links and redirects. Address bar entries ignore this list."),
     toolbar,bulk,table);
 }
 

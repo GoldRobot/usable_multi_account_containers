@@ -69,22 +69,10 @@ def configure(browser, lab, args):
     browser.stores = {"A": a["id"], "B": b["id"]}
     if args.case == "settings":
         return settings_ui(browser, lab, a)
-    if args.case == "native":
-        s["assignments"].append(dict(id=trial_id(), host=lab.hosts["a"], mode="exact",
-                                     enabled=True, target=a["id"]))
-        browser.message(op="save", settings=s, revision=state["revision"])
-        link = dict(site=lab.hosts["a"], cookieStoreId=b["id"])
-        browser.evaluate(browser.ui, f"browser.contextualIdentities.setSiteAssociation({json.dumps(link)})")
-        state = until(lambda: (v if (v := browser.message(op="state")).get("associations")
-                              else None), "native conflict")
-        s = state["settings"]
-        require(any(assoc["site"] == link["site"] and assoc["cookieStoreId"] == b["id"]
-                    for assoc in state["associations"]), "Native conflict missing")
-        lab.record("runner", "association-visible")
-        return
     lab.require_auth = args.case in ("accounts", "denied", "invalid", "connect-accounts")
     for label, item in zip("AB", [a, b]):
-        item["limit"] = args.case == "stall-deny" and label == "B"
+        item["limit"] = ((args.case == "stall-deny" and label == "B") or
+                         (getattr(args, "ambiguous", False) and label == "A"))
         if args.normal:
             continue
         pid = trial_id()
@@ -102,15 +90,21 @@ def configure(browser, lab, args):
                 profile.update(auth="password", username=user, password=password)
         s["profiles"].append(profile)
         item["profileId"] = pid
-    for host in ("a", "b", "shared", "hint", "stall", "offline"):
+    for host in ("a", "b", "hint", "stall", "offline"):
         owner = a if host in ("a", "stall") else b
         s["assignments"].append(dict(id=trial_id(), host=lab.hosts[host], mode="exact",
                                      enabled=True, target=owner["id"]))
     s["assignments"].append(dict(id=trial_id(), host=lab.hosts["control"], mode="exact",
                                  enabled=True, target="firefox-default"))
     s["inheritance"].append(dict(id=trial_id(), host=lab.hosts["shared"], mode="exact", enabled=True))
+    if args.case in ("native", "mac"):
+        s["inheritance"].append(dict(id=trial_id(), host=lab.hosts["a"], mode="exact", enabled=True))
     saved = browser.message(op="save", settings=s, revision=state["revision"])
-    require(len(saved["settings"]["assignments"]) == 7, "Settings did not persist")
+    require(len(saved["settings"]["assignments"]) == 6, "Settings did not persist")
+    if args.case == "native":
+        link = dict(site=lab.hosts["a"], cookieStoreId=b["id"])
+        browser.evaluate(browser.ui, f"browser.contextualIdentities.setSiteAssociation({json.dumps(link)})")
+        until(lambda: browser.message(op="state")["associations"], "native assignment")
     if args.case == "missing":
         s["profiles"].pop()
         browser.message(op="save", settings=s, revision=saved["revision"])
@@ -139,6 +133,15 @@ def follow(browser, ctx, link):
     browser.call("input.performActions", context=ctx, actions=[dict(type="pointer", id="mouse",
         parameters=dict(pointerType="mouse"), actions=[dict(type="pointerMove", x=x, y=y),
         dict(type="pointerDown", button=0), dict(type="pointerUp", button=0)])])
+
+
+def assign_shared(browser, lab):
+    # First exercise inheritance alone, then give the same site an explicit destination.
+    state = browser.message(op="state")
+    s = state["settings"]
+    s["assignments"].append(dict(id=trial_id(), host=lab.hosts["shared"], mode="exact",
+                                 enabled=True, target=browser.stores["B"]))
+    browser.message(op="save", settings=s, revision=state["revision"])
 
 
 def from_default(browser, lab, target):
@@ -216,21 +219,44 @@ def notice(browser, lab):
     lab.record("runner", "user-notice")
 
 
+def remove_native(browser, lab):
+    site = json.dumps({"site": lab.hosts["a"]})
+    browser.evaluate(browser.ui, f"browser.contextualIdentities.removeSiteAssociation({site})")
+    until(lambda: not browser.message(op="state")["associations"], "native assignment removed")
+
+
+def check_priority(browser, lab, path, owner):
+    destination = lab.url("a", path)
+    state = browser.message(op="state")
+    host = lab.hosts["a"]
+    if owner == "B":
+        require(any(a["site"] == host and a["cookieStoreId"] == browser.stores["B"]
+                    for a in state["associations"]), "Firefox assignment missing")
+    else:
+        require(not state["associations"], "Unexpected Firefox assignment")
+    local = next(r for r in state["settings"]["assignments"] if r["host"] == host)
+    require(local["enabled"] and local["target"] == browser.stores["A"], "Local assignment changed")
+    result = browser.message(op="test", input=dict(action="unknown", url=destination, sourceId=None))
+    route, = result["routes"]
+    require(not route["blocked"] and route["target"] == browser.stores[owner] and
+            bool(route.get("native")) == (owner == "B"), "Wrong Rule Tester winner")
+    browser.go(browser.new(), destination, "none")
+    _, ctx = tab_for(browser, destination, owner)
+    require(browser.evaluate(ctx, "document.title") == owner, "Wrong proxy response")
+    require([e["endpoint"] for e in lab.hits(path=path)] == [owner], "Wrong or duplicate request")
+    print(f"PASS: {path} | saved local A | actual tab {browser.stores[owner]} | proxy {owner}", flush=True)
+
+
 def scenario(browser, lab, blank, args):
     case = args.case
     if case == "settings":
         observe(lab, args)
         return
     if case == "native":
-        destination = lab.url("a", "native")
-        decision = browser.message(op="test", input=dict(action="external", url=destination))
-        require(decision["routes"][0].get("blocked"), "Tester did not warn of native conflict")
-        browser.go(blank, destination, "none")
-        notice(browser, lab)
+        check_priority(browser, lab, "native", "B")
+        remove_native(browser, lab)
+        check_priority(browser, lab, "restored", "A")
         observe(lab, args)
-        state = browser.message(op="state")
-        require(state["associations"], "Association disappeared")
-        require(not lab.hits(path="native"), "Conflicting navigation escaped")
         return
     if case == "cancel":
         before = browser.message(op="state")["revision"]
@@ -343,6 +369,7 @@ def scenario(browser, lab, blank, args):
             browser.evaluate(ctx, f'document.getElementById("inherit").href={json.dumps(url_a)}')
             follow(browser, ctx, "inherit")
             _, ctx_a = tab_for(browser, url_a, "A")
+            assign_shared(browser, lab)
             from_default(browser, lab, url_b)
             _, ctx_b = tab_for(browser, url_b, "B")
             for label, page in (("A", ctx_a), ("B", ctx_b)):
@@ -358,6 +385,7 @@ def scenario(browser, lab, blank, args):
             require(lab.hits(path="land"), "Click did not reach a destination")
             require(len(browser.tabs()) == 2 and (ctx == end) == inherited, "Wrong tab state")
             if inherited:
+                assign_shared(browser, lab)
                 from_default(browser, lab, next_url)
                 tab_for(browser, next_url, "B")
                 require(len(browser.tabs()) == 3, "Wrong tab count")
@@ -397,7 +425,9 @@ def audit(lab, args):
             continue
         if e["path"] == "stall":
             continue
-        if e["path"].startswith(("pixel-", "seed-", "read-")):
+        if args.case == "native":
+            expected = "B" if e["path"] == "native" else "A"
+        elif e["path"].startswith(("pixel-", "seed-", "read-")):
             expected = "B" if e["path"].endswith("-B") else "A"
         elif args.case in ("accounts", "invalid"):
             expected = "A"
