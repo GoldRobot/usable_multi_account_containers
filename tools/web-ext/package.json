@@ -1,0 +1,7 @@
+{
+  "name": "umac-release-tools",
+  "dependencies": {
+    "web-ext": "10.10.0"
+  },
+  "private": true
+}

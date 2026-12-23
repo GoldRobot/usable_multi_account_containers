@@ -4,7 +4,9 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
+import time
 import uuid
 import zipfile
 
@@ -32,7 +34,10 @@ class Browser:
             if response.get("id") != self.number:
                 continue
             if response["type"] == "error":
-                raise DriverError(method + " " + response["error"])
+                detail = ""
+                if method == "browsingContext.navigate" and response["error"] == "invalid argument":
+                    detail = ": " + response.get("message", "")[:240]
+                raise DriverError(method + " " + response["error"] + detail)
             return response["result"]
 
     def tabs(self):
@@ -84,9 +89,27 @@ def manifest_for(addon):
 
 
 @contextlib.contextmanager
+def disposable_directory():
+    """Firefox subprocesses can hold cache files briefly after shutdown on Windows."""
+    directory = tempfile.TemporaryDirectory()
+    try:
+        yield Path(directory.name).resolve()
+    finally:
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                directory.cleanup()
+                break
+            except OSError as error:
+                if getattr(error, "winerror", None) not in (5, 32, 145) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.2)
+
+
+@contextlib.contextmanager
 def session(lab, args):
     with contextlib.ExitStack() as stack:
-        root = Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
+        root = stack.enter_context(disposable_directory())
         profile = root / "profile"
         profile.mkdir()
         lab.allow_connect = args.case in ("connect", "connect-accounts")
@@ -128,39 +151,64 @@ def session(lab, args):
         (profile / "user.js").write_text("".join(
             f"user_pref({json.dumps(k)}, {json.dumps(v)});\n" for k, v in prefs.items()
         ), encoding="utf-8")
-        command = [str(args.firefox), "--no-remote", "--profile", str(profile),
-                   "--remote-debugging-port", "0"]
-        if not args.headed:
-            command.append("--headless")
-        proc = subprocess.Popen(command + ["about:blank"],
-                                env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS":"1"},
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-        def stop():
-            if proc.poll() is None:
-                proc.terminate()
-                try:
-                    proc.wait(5)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.wait()
-
-        def debug_port():
-            require(proc.poll() is None, "Firefox startup failed")
-            try:
-                return json.loads((profile / "WebDriverBiDiServer.json").read_text())["ws_port"]
-            except (FileNotFoundError, json.JSONDecodeError):
-                return None
-
-        stack.callback(stop)
-        port = until(debug_port, "WebDriver BiDi server", 35)
-        client = stack.enter_context(connect(f"ws://{IP}:{port}/session", proxy=None,
-                                             open_timeout=10, close_timeout=2))
-        driver = Browser(client, lab, addon_uuid)
-        caps = driver.call("session.new", capabilities={})["capabilities"]
-        lab.record("runner", "firefox", version=caps["browserVersion"], os=caps["platformName"])
-        try:
+        with browser_process(args.firefox, profile, addon_uuid, lab=lab, headed=args.headed) as driver:
             yield driver
-        finally:
-            with contextlib.suppress(Exception):
-                driver.call("session.end")
+
+
+@contextlib.contextmanager
+def browser_process(firefox, profile, addon_uuid, *, lab=None, headed=False, restart=False):
+    """Retry only a Windows launch with no BiDi context, before any test operations."""
+    launches = 5 if os.name == "nt" and not restart else 1
+    for attempt in range(1, launches + 1):
+        with contextlib.ExitStack() as stack:
+            port_file = profile / "WebDriverBiDiServer.json"
+            port_file.unlink(missing_ok=True)
+            command = [str(firefox), "--no-remote", "--profile", str(profile),
+                       "--remote-debugging-port", "0"]
+            if not headed:
+                command.append("--headless")
+            proc = subprocess.Popen(command + ["about:blank"],
+                                    env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS":"1"},
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+            def stop():
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait()
+
+            def debug_port():
+                require(proc.poll() is None, "Firefox startup failed")
+                try:
+                    return json.loads(port_file.read_bytes())["ws_port"]
+                except (FileNotFoundError, json.JSONDecodeError):
+                    return None
+
+            stack.callback(stop)
+            port = until(debug_port, "WebDriver BiDi server", 35)
+            # On Windows the remote port can appear before browser startup completes.
+            if os.name == "nt":
+                time.sleep(2)
+            client = stack.enter_context(connect(f"ws://{IP}:{port}/session", proxy=None,
+                                                 open_timeout=10, close_timeout=2))
+            driver = Browser(client, lab, addon_uuid)
+            caps = driver.call("session.new", capabilities={})["capabilities"]
+            if lab:
+                lab.record("runner", "firefox", version=caps["browserVersion"], os=caps["platformName"])
+            tabs = driver.tabs()
+            if not tabs or not tabs[0].get("context"):
+                require(attempt < launches, "Firefox returned no initial WebDriver context ID")
+                print(f"Windows launch {attempt} returned no context ID. Restarting before tests.",
+                      file=sys.stderr)
+                with contextlib.suppress(Exception):
+                    driver.call("browser.close")
+                    proc.wait(timeout=15)
+                continue
+            # From here all failures propagate, including signed restart checks.
+            yield driver
+            driver.call("browser.close")
+            require(proc.wait(timeout=30) == 0, "Test Firefox did not exit cleanly")
+            return

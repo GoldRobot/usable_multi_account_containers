@@ -1,0 +1,61 @@
+# Updating two Firefox installations from GitHub Releases
+
+The GitHub repository is public. Anyone can download the XPI. Mozilla signs the file for **unlisted distribution** and can review it. The release includes the extension code, with no user settings, real proxy credentials or browser profile. This setup needs no sync service, Firefox policy or GitHub token on either computer.
+
+Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
+
+## One-time setup
+
+1. Review the [workflow](../.github/workflows/firefox-release.yml), then merge the branch into `master`. A push to `automation/github-releases` only runs verification. Once the workflow is on the default branch, **Actions → Firefox release → Run workflow** also tests a proposed version without signing or publishing.
+2. On the [Mozilla developer site](https://addons.mozilla.org/developers/), sign in and complete the developer agreement. Generate a JWT issuer and secret on [API credentials](https://addons.mozilla.org/en-US/developers/addon/api/key/). For an existing submission, use its owner's account.
+3. Go to [Settings → Environments](https://github.com/GoldRobot/usable_multi_account_containers/settings/environments). Create `amo-unlisted`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a **Tag** rule matching `v*.*.*`. Leave required reviewers off for automatic signing.
+4. Add the following two **environment secrets**. Keep the values out of the repository, workflow YAML, command history and chats.
+
+| Secret name | Value from Mozilla |
+|---|---|
+| `AMO_JWT_ISSUER` | JWT issuer |
+| `AMO_JWT_SECRET` | JWT secret |
+
+5. Allow GitHub Actions to run the pinned actions in the workflow. The publish job needs the built-in token's `contents: write` permission. No personal access token is required. Restrict permission to create or change version tags to trusted maintainers. Only tag reviewed code, including workflow and dependency changes. GitHub runs the workflow from the tagged commit.
+6. Reserve the repository's **Latest** release for this extension. Firefox follows [releases/latest/download/updates.json](https://github.com/GoldRobot/usable_multi_account_containers/releases/latest/download/updates.json). It returns 404 until the first release. Keep the repository public, keep its URL stable and retain the release assets.
+
+## Publish a reviewed version
+
+After merging, use a clean checkout and choose a new three-part version. The version must be higher than all earlier stable releases and unused for this add-on on Mozilla. For example, if 0.1.1 is free, run the following.
+
+```bash
+git switch master
+git pull --ff-only origin master
+git tag v0.1.1
+git push origin refs/tags/v0.1.1
+```
+
+The tag supplies the release version. No source version edit is needed. The build inserts the version and `browser_specific_settings.gecko.update_url` into a staging copy before verification and signing. The stable ID is `usable-multi-account-containers@goldrobot`. Normal development builds are unchanged.
+
+Watch [Actions](https://github.com/GoldRobot/usable_multi_account_containers/actions). Push one tag at a time and let signing start before moving `master`. The workflow requires the tagged commit to match the current tip of `master` when the signing job checks out the source.
+
+| Step | What must pass |
+|---|---|
+| Verify | Run the unit, sensor and packaging tests and Firefox trials on Linux and Windows. Linux also runs self-hosted lint, the test DoH resolver and TLS trials. Windows runs the non-TLS subset with local host mapping. |
+| Sign | Check the release version and commit. Rebuild on a fresh runner and compare the file fingerprint. Pass the credentials only to Mozilla's unlisted signing command. Compare all returned source files and generate the update feed with the signed XPI's SHA-256 and version-specific HTTPS URL. |
+| Install | On Linux and Windows, have Firefox check and install the XPI in a disposable profile. Confirm the active signed version and verify that a synthetic assignment survives a browser restart. |
+| Publish | Check both asset digests and the remote tag. Upload the signed XPI and `updates.json` before marking the GitHub Release latest. Fetch both public URLs without credentials and compare the downloads. |
+
+A failure before publication leaves the previous public feed in place. A failure during the last public download check occurs **after** publication. Inspect the release first. A signed artifact may also be accessible through public Actions runs.
+
+## Install on each computer once
+
+1. Use Firefox Release 162 or newer. In `about:profiles`, create a persistent test profile. If you already set up the earlier folder-based policy, remove only this add-on's entry from `ExtensionSettings` on each computer, fully restart and check `about:policies`. Preserve unrelated settings.
+2. From [Latest release](https://github.com/GoldRobot/usable_multi_account_containers/releases/latest), save the signed `umac-0.1.1.xpi` or newer XPI. The source archives do not install as signed extensions.
+3. Open `about:addons` → gear → **Install Add-on From File**. Choose the XPI, review permissions and confirm. Install over any older signed version with the same ID. An earlier build without this feed needs this one-time manual update. Replace any temporary install by restarting first.
+4. In the add-on details enable **Automatic Updates**. Configure rules and proxy credentials locally on each device. Only the extension updates through GitHub.
+5. For the next release, repeat the Git commands with a higher tag, such as `v0.1.2`. Firefox checks periodically. To test sooner, select **Check for Updates** from the gear menu. Verify the new version and your test rules on both machines, also with the proxy protections enabled. New permissions can require confirmation. Before relying on isolation, follow the [Windows and startup checklist](windows.md).
+
+## Recovery
+
+- If signing times out, check the [Mozilla dashboard](https://addons.mozilla.org/developers/) before retrying. Pending reviews can outlast the workflow. Avoid duplicate submissions. If Mozilla already used the version, resolve the issue and release a higher version.
+- If the install or publish job fails, inspect the logs. For a transient failure use **Re-run failed jobs** while the signed artifact is retained. Verify that there is no existing published release or conflicting draft for the tag. A full workflow rerun can attempt a second Mozilla submission.
+- If updates stall, check the public feed and XPI from a signed-out browser, the exact add-on ID, higher version, permissions, policy overrides and any proxy or firewall blocking GitHub's download redirects. Avoid a private token in either URL. Keep Firefox signature checks enabled.
+- To recover from a broken version, stop sensitive activity and publish corrected code with a higher version. Never move a published tag or replace an existing release's XPI.
+
+[Mozilla automated updates](https://extensionworkshop.com/documentation/manage/updating-your-extension/) · [Unlisted signing](https://extensionworkshop.com/documentation/develop/getting-started-with-web-ext/) · [GitHub environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) · [Stable asset links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)
