@@ -7,16 +7,20 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Candidate tag for tests only (no signing or publishing)
+        description: Candidate version tag (tests only by default)
         required: true
         default: v0.1.1
         type: string
+      publish_existing_tag:
+        description: Publish only when this run targets the exact existing tag above
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: umac-firefox-${{ github.event_name }}-${{ github.ref_type }}
+  group: umac-firefox-${{ github.ref_type }}
   cancel-in-progress: false
 
 env:
@@ -75,7 +79,11 @@ jobs:
 
   sign:
     needs: verify
-    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'GoldRobot/usable_multi_account_containers'
+    if: >-
+      github.repository == 'GoldRobot/usable_multi_account_containers' &&
+      github.ref_type == 'tag' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish_existing_tag && inputs.tag == github.ref_name))
     environment: amo-unlisted
     runs-on: ubuntu-24.04
     timeout-minutes: 30

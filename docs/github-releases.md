@@ -6,7 +6,7 @@ Start with persistent **test profiles**. A Mozilla signature verifies the packag
 
 ## One-time setup
 
-1. Review the [workflow](../.github/workflows/firefox-release.yml), then merge the branch into `master`. A push to `automation/github-releases` only runs verification. Once the workflow is on the default branch, **Actions → Firefox release → Run workflow** also tests a proposed version without signing or publishing.
+1. Review the [workflow](../.github/workflows/firefox-release.yml), then merge the branch into `master`. A push to `automation/github-releases` only runs verification. Once the workflow is on the default branch, **Actions → Firefox release → Run workflow** tests a proposed version without signing or publishing by default. Leave **Publish only when this run targets the exact existing tag above** unchecked for a dry run.
 2. On the [Mozilla developer site](https://addons.mozilla.org/developers/), sign in and complete the developer agreement. Generate a JWT issuer and secret on [API credentials](https://addons.mozilla.org/en-US/developers/addon/api/key/). For an existing submission, use its owner's account.
 3. Go to [Settings → Environments](https://github.com/GoldRobot/usable_multi_account_containers/settings/environments). Create `amo-unlisted`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a **Tag** rule matching `v*.*.*`. Leave required reviewers off for automatic signing.
 4. Add the following two **environment secrets**. Keep the values out of the repository, workflow YAML, command history and chats.
@@ -53,6 +53,7 @@ A failure before publication leaves the previous public feed in place. A failure
 
 ## Recovery
 
+- GitHub suppresses push-triggered runs for tags created by a workflow using its built-in token. To publish an existing, unused tag in that case, explicitly dispatch the workflow on that tag. For example, run `gh workflow run firefox-release.yml --ref v0.1.1 -f tag=v0.1.1 -f publish_existing_tag=true`. Signing requires the selected ref to be a tag matching the input and the commit to equal the tip of `master`. A dispatch on a branch cannot publish.
 - If signing times out, check the [Mozilla dashboard](https://addons.mozilla.org/developers/) before retrying. Pending reviews can outlast the workflow. Avoid duplicate submissions. If Mozilla already used the version, resolve the issue and release a higher version.
 - If the install or publish job fails, inspect the logs. For a transient failure use **Re-run failed jobs** while the signed artifact is retained. Verify that there is no existing published release or conflicting draft for the tag. A full workflow rerun can attempt a second Mozilla submission.
 - If updates stall, check the public feed and XPI from a signed-out browser, the exact add-on ID, higher version, permissions, policy overrides and any proxy or firewall blocking GitHub's download redirects. Avoid a private token in either URL. Keep Firefox signature checks enabled.
