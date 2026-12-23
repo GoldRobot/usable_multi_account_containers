@@ -57,10 +57,11 @@ def rules(browser, lab, win, ctx, observe):
             follow(browser, source, 'b')
         else:
             submit(browser, win, dest)
-        _, end = tab_for(browser, dest, owner)
+        _, end = tab_for(browser, dest, owner, foreground=True)
         endpoint = 'C' if owner == 'default' else owner
         expected.append((path, endpoint))
-        require(browser.evaluate(end, 'document.title') == endpoint, 'Unexpected response for ' + path)
+        title = browser.evaluate(end, 'document.title')
+        require(title == endpoint, f'Unexpected response for {path}: {title!r}, expected {endpoint}')
         require(not any(t['url'].startswith(browser.extension+'choice.html#') for t in browser.tabs()),
                 'Unexpected chooser for ' + path)
         return end
@@ -94,18 +95,18 @@ def rules(browser, lab, win, ctx, observe):
     settings['inheritance'].append(dict(id='redirect', host=lab.hosts['b'], mode='exact', enabled=True))
     browser.message(op='save', settings=settings, revision=state['revision'])
     submit(browser, win, lab.url('a', 'redirect'))
-    tab_for(browser, lab.url('b', 'land'), 'A')
+    tab_for(browser, lab.url('b', 'land'), 'A', foreground=True)
     expected.extend([('redirect', 'A'), ('land', 'A')])
 
     # Get a genuine named source with no rule on either sibling via Reopen once.
     home = lab.url('other', 'home')
     submit(browser, win, home)
-    tab_id, _ = tab_for(browser, home, 'default')
+    tab_id, _ = tab_for(browser, home, 'default', foreground=True)
     expected.append(('home', 'C'))
     current = browser.message(op='current', tabId=tab_id)
     browser.message(op='execute', tabId=tab_id, token=current['token'],
                     command=dict(kind='once', target=browser.stores['A']))
-    _, ctx = tab_for(browser, home, 'A')
+    _, ctx = tab_for(browser, home, 'A', foreground=True)
     expected.append(('home', 'A'))
     check('sibling', 'same-site-no-rule', 'default', ctx, click=True)
     time.sleep(observe)

@@ -122,16 +122,29 @@ def configure(browser, lab, args):
         browser.message(op="save", settings=s, revision=saved["revision"])
 
 
-def tab_for(browser, url, owner):
+def tab_for(browser, url, owner, *, foreground=False):
     def lookup():
         return browser.evaluate(browser.ui, f"""browser.tabs.query({{}}).then(tabs => {{
             const t=tabs.find(t => t.url==={json.dumps(url)} && t.status==='complete'
+                && (!{json.dumps(foreground)} || t.active)
                 && t.cookieStoreId==={json.dumps(browser.stores[owner])});
             return t ? t.id : null;
         }})""")
     tab_id = until(lookup, "complete tab in " + owner, timeout=9)
-    ctx = until(lambda: next((t["context"] for t in browser.tabs() if t["url"] == url), None),
-                "BiDi tab")
+    # A canceled navigation can still appear in BiDi's list. The same URL
+    # can also be open in two containers after Reopen once. Inspect the
+    # displayed document, and for foreground actions wait for activation.
+    def displayed():
+        for t in browser.tabs():
+            if t['url'] != url:
+                continue
+            try:
+                if browser.evaluate(t['context'], f"""document.readyState==='complete' &&
+                        location.href==={json.dumps(url)} && (!{json.dumps(foreground)} || !document.hidden)"""):
+                    return t['context']
+            except DriverError:
+                continue  # The initial empty tab may have closed during lookup.
+    ctx = until(displayed, "completed BiDi document in " + owner)
     browser.lab.record("runner", "identity", owner=owner, tabs=len(browser.tabs()))
     return tab_id, ctx
 
@@ -253,8 +266,9 @@ def check_priority(browser, lab, path, owner):
     require(not route["blocked"] and route["target"] == browser.stores[owner] and
             bool(route.get("native")) == (owner == "B"), "Wrong Rule Tester winner")
     browser.go(browser.new(), destination, "none")
-    _, ctx = tab_for(browser, destination, owner)
-    require(browser.evaluate(ctx, "document.title") == owner, "Wrong proxy response")
+    _, ctx = tab_for(browser, destination, owner, foreground=True)
+    title = browser.evaluate(ctx, "document.title")
+    require(title == owner, f"Wrong proxy response for {path}: {title!r}, expected {owner}")
     require([e["endpoint"] for e in lab.hits(path=path)] == [owner], "Wrong or duplicate request")
     print(f"PASS: {path} | saved local A | actual tab {browser.stores[owner]} | proxy {owner}", flush=True)
 
