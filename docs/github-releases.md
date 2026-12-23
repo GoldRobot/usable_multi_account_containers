@@ -4,7 +4,13 @@ The GitHub repository is public. Anyone can download the XPI. Mozilla signs the 
 
 Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
 
-## Known update limitation in 0.1.1 and 0.1.2
+## Moving from 0.1.1–0.1.5 to 0.1.6
+
+The installed version handles the update download. If it blocks the XPI, use another browser to download the [signed 0.1.6 XPI](https://github.com/GoldRobot/usable_multi_account_containers/releases/download/v0.1.6/umac-0.1.6.xpi) and install it over the existing copy in Firefox. Keep the existing rules and proxy settings.
+
+Starting in 0.1.6, unrelated assignments and proxy profiles do not block background downloads. A matching destination assignment can still direct the request through a required proxy. The release checks now save files with both the unsigned and signed package in Firefox, covering named and default stores, redirect hops, a conflicting Firefox assignment, unrelated browser downloads and page-initiated HTTP proxy authentication.
+
+### Previous versions
 
 In [Firefox 162.0.2 on Ubuntu and Windows](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51324492619), Firefox upgraded 0.1.1 to 0.1.2 automatically with a saved, inactive assignment and no configured proxy. With an **enabled site assignment**, Firefox found the update but the extension's proxy guard blocked the XPI download (`NS_ERROR_PROXY_CONNECTION_REFUSED`). Restarting and repeating the check did not resolve it. A container with an assigned proxy profile activates the same guard for background requests. The guard remains in versions 0.1.2 through 0.1.5. [Testing 0.1.3 to 0.1.4](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51337929310) reproduced the enabled-rule failure on both platforms. [Supplementary tests](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51339950191) verified automatic updates with a Firefox-managed assignment and inheritance alone, and file upgrades with active local rules and proxy settings.
 

@@ -9,7 +9,7 @@ on:
       tag:
         description: Candidate version tag (tests only by default)
         required: true
-        default: v0.1.3
+        default: v0.1.6
         type: string
       publish_existing_tag:
         description: Publish this version after all checks pass
@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.1.3' }}
+  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.1.6' }}
 
 jobs:
   verify:
@@ -79,6 +79,7 @@ jobs:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
         shell: bash
         run: |
+          python tests/browser/downloads.py --firefox "$FIREFOX" --addon "dist/candidate/umac-${TAG#v}.xpi"
           python tests/browser/release_trials.py --firefox "$FIREFOX"
 
   sign:
@@ -189,6 +190,11 @@ jobs:
           echo "$EXPECTED  $file" | sha256sum --check
           python -m pip install websockets==16.0
           python tests/browser/signed_install.py --firefox "$FIREFOX" --addon "$file"
+      - name: Check signed downloads with named and default stores, proxies, assignments and redirects
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: python tests/browser/downloads.py --firefox "$FIREFOX" --signed --addon "signed/umac-${TAG#v}.xpi"
       - name: Fetch and verify the previous signed release for an in-place file upgrade
         shell: bash
         env:
@@ -255,7 +261,9 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "target=$TAG" >> "$GITHUB_OUTPUT"
           notes="Experimental. Download the signed XPI and install it from about:addons. See docs/acceptance.md before relying on proxy isolation."
-          if [[ "$TAG" == v0.1.5 ]]; then
+          if [[ "$TAG" == v0.1.6 ]]; then
+            notes="Downloads without a tab keep their named container’s proxy. For No Container, Firefox assignments take priority over local proxy routes on each hop. Cookies stay in the original store. Unrelated rules no longer block background downloads. Browser-owned requests can skip HTTP Basic proxy authentication hooks. If 0.1.5 blocks this update, download the signed XPI using another browser and install it over the existing extension without uninstalling it. $notes"
+          elif [[ "$TAG" == v0.1.5 ]]; then
             notes="Firefox assignments take priority. Matching inheritance keeps a known named source for links, typed addresses and redirects. Otherwise the local assignment or No Container applies. Removed the automatic chooser and implicit same-site retention. Reopen once is still available. If 0.1.4 blocks automatic updates, install the signed XPI over the existing extension without uninstalling it. $notes"
           elif [[ "$TAG" == v0.1.3 ]]; then
             notes="Firefox site assignments take priority over local assignments, then inheritance. Saved local rules resume when the Firefox assignment is removed. Verified on Linux and Windows with Firefox Multi-Account Containers disabled, including after restart. Check the winning container’s proxy in the Rule Tester. If 0.1.2 blocks automatic updates, install the signed file over your existing version. $notes"

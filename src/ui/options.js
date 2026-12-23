@@ -269,6 +269,7 @@ function profiles() {
     "Reuse a single profile to share an account. Clone it for a separate account, even at the same endpoint.",
     button("Add profile",()=>profile(),"primary",{id:"new-profile"})));
   panel.append(div("warning","Proxy credentials are stored locally without extra encryption. Anyone who can read the extension’s stored data may be able to read them."));
+  panel.append(note("Downloads without a tab keep their named container’s network settings. With No Container, assignments select the proxy and cookies stay in the default store."));
   if (!settings.profiles.length) panel.append(div("empty",strong("No profiles yet"),note("Add a proxy here, then select it under Containers → Routing.")));
   for (const p of settings.profiles) {
     const links = users(settings,p.id);

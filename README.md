@@ -62,9 +62,19 @@ Use the toolbar, a link menu or a tab menu while a page is connecting. Menu comm
 
 Only named identities appear as reopen targets. Edit a No Container assignment in settings. If a form cannot be transferred, open the target container first and resubmit there. Requests whose original method is unknown, including some tabs opened before installation, cannot be replayed safely.
 
+### Downloads and background requests in 0.1.6
+
+Firefox can report a download without an associated tab. The extension leaves its existing cookie store intact and selects only a network route.
+
+- A named store keeps its own network settings across redirects, including when a different container owns the destination.
+- For **No Container**, each destination uses its Firefox assignment first, then its enabled local assignment. Inheritance needs a named source. An unmatched site or an explicit No Container route uses Firefox settings. An unrelated assignment or proxy no longer blocks add-on updates.
+- Speculative connections, unknown stores and missing required profiles are still denied when intercepted. A normal click that starts as a page navigation follows the navigation rules above.
+
+A default-store download routed via Work can send **default-store cookies through Work’s proxy**. Firefox can expose browser-owned requests only to the proxy listener. An HTTP proxy requiring Basic authentication may reject these requests because the extension cannot attach the login through the usual header event.
+
 ## Proxy profiles and backup
 
-**Firefox settings** means the browser's normal route, which can include a default proxy or direct access. This is always the route for No Container. A missing profile or identity blocks its affected route. A page's own container determines its subresource proxy, including other assigned hosts. The extension never changes Firefox's global proxy, prediction or DNS preferences.
+**Firefox settings** means the browser's normal route, which can include a default proxy or direct access. This is the route for a page opened in No Container. A missing profile or identity blocks its affected route. A page's own container determines its subresource proxy, including other assigned hosts. The extension never changes Firefox's global proxy, prediction or DNS preferences.
 
 | Proxy | Supported configuration and limits |
 |---|---|

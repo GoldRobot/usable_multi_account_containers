@@ -1,4 +1,4 @@
-import {DEFAULT, decide, firefoxAssignment, hostOf} from './routing.js';
+import {DEFAULT, decide, hostOf} from './routing.js';
 import {Navigation} from './navigation.js';
 import {network, assess, proxyFor, quarantine} from './network.js';
 
@@ -16,15 +16,24 @@ export function controller(model, effects) {
     nav.arm(id,input,target);
     armed.set(id,model.revision);
   }
+  const channelEpoch = d => d.tabId===-1
+    ? 'umac-background-'+model.epoch+'-'+d.cookieStoreId : model.epoch;
+  // A tabless channel already has a cookie store. Only its network route
+  // can change. Re-evaluate the destination on each default-store hop.
+  function channelNetwork(d) {
+    const s = model.settings, actual = d.cookieStoreId;
+    if (model.paused || !s || !actual || d.type==='speculative') return {blocked:true};
+    if (d.tabId!==-1 || actual!==DEFAULT) return network(s,actual);
+    if (model.associations===null) return {blocked:true};
+    const url = d.url.replace(/^ws(s?):/i,'http$1:');
+    if (!web(url)) return {blocked:true};
+    const [route] = decide(s,{url,sourceId:DEFAULT},model.associations).routes;
+    return route.blocked ? {blocked:route.blocked} : network(s,route.target);
+  }
   function inspect(d) {
     if (model.paused || !model.settings) return {deny:true};
     const s = model.settings, actual = d.cookieStoreId;
-    if (d.type==='speculative' || d.tabId < 0 || !actual) {
-      // Background work and speculation have no routable top-level tab.
-      return {deny: d.type==='speculative' || !actual || actual!==DEFAULT ||
-        s.assignments.some(r=>r.enabled) || s.containers.some(c=>c.profileId) ||
-        (model.associations?.length && !!firefoxAssignment(model.associations,hostOf(d.url)))};
-    }
+    if (d.type==='speculative' || !actual) return {deny:true};
     const existing = requests.get(d.requestId);
     if (existing && existing.url===d.url && existing.tabId===d.tabId) {
       if (existing.revision!==model.revision || existing.actual!==actual ||
@@ -32,9 +41,9 @@ export function controller(model, effects) {
       return existing;
     }
     const binding = {requestId:d.requestId,tabId:d.tabId,actual,revision:model.revision,
-      epoch:model.epoch,url:d.url,type:d.type,method:d.method};
-    if (d.type!=='main_frame') {
-      const conn = network(s,actual);
+      epoch:channelEpoch(d),url:d.url,type:d.type,method:d.method};
+    if (d.tabId===-1 || d.type!=='main_frame') {
+      const conn = channelNetwork(d);
       const entry = {...binding,deny:!!conn.blocked,profile:conn.profile,error:conn.blocked};
       requests.set(d.requestId,entry);
       return entry;
@@ -70,6 +79,12 @@ export function controller(model, effects) {
     return entry;
   }
   function proxy(d) {
+    // Firefox may expose only the proxy event for browser-owned requests
+    // (including XPI downloads). Never retain those URLs awaiting completion.
+    if (d.tabId===-1) {
+      const conn = channelNetwork(d);
+      return conn.blocked ? quarantine() : proxyFor(conn.profile,channelEpoch(d));
+    }
     const x = inspect(d);
     x.proxySeen=true;
     return x.deny ? quarantine() : proxyFor(x.profile,model.epoch);
@@ -77,7 +92,12 @@ export function controller(model, effects) {
   function before(d) {
     const x = inspect(d);
     if (!x.deny) {
-      if (x.profile && (!x.proxySeen || !matches(x,d))) return cancel(d);
+      // For tabless webRequests the random settings epoch in the Firefox
+      // proxy metadata proves that the selected proxy is actually in use.
+      if (x.profile && ((!x.proxySeen && d.tabId!==-1) || !matches(x,d))) return cancel(d);
+      if (d.tabId===-1 && !x.profile && d.proxyInfo?.connectionIsolationKey?.startsWith('umac-'))
+        return cancel(d);
+      if (d.tabId===-1) x.proxySeen=true;
       return {};
     }
     if (x.error && d.tabId>=0) effects.notify(d.tabId,x.error);
@@ -101,11 +121,11 @@ export function controller(model, effects) {
   }
   function headers(d) {
     const x=requests.get(d.requestId);
-    const current=network(model.settings,d.cookieStoreId);
-    if (model.paused || current.blocked || (x && x.revision!==model.revision)) return cancel(d);
+    const current=channelNetwork(d);
+    if (current.blocked || (x && (x.deny || x.revision!==model.revision ||
+        x.actual!==d.cookieStoreId || x.tabId!==d.tabId || !same(x.url,d.url)))) return cancel(d);
     if (!current.profile) return {};
-    if (!x || x.deny || !x.proxySeen || x.tabId!==d.tabId || x.actual!==d.cookieStoreId ||
-        !same(x.url,d.url) || x.profile?.id!==current.profile.id || !matches(x,d)) return cancel(d);
+    if (!x?.proxySeen || x.profile?.id!==current.profile.id || !matches(x,d)) return cancel(d);
     const p=current.profile;
     if (!Array.isArray(d.requestHeaders)) return cancel(d);
     const isAuth=h=>h.name.toLowerCase()==='proxy-authorization';
@@ -129,7 +149,7 @@ export function controller(model, effects) {
   function auth(d) {
     if (!d.isProxy) return {};
     const x=requests.get(d.requestId);
-    const current=network(model.settings,d.cookieStoreId);
+    const current=channelNetwork(d);
     if (!current.profile && !current.blocked && !x?.profile && !model.paused) return {};
     const p=current.profile;
     const verified=x && !x.deny && !model.paused && x.revision===model.revision &&

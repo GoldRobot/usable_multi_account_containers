@@ -70,7 +70,7 @@ test('No proxy in Work and explicit default preserve Firefox settings including 
 });
 test('Speculative, unattributed and loading channels held without prompts',()=>{
   const {c,event,model,effects}=setup();
-  for (const patch of [{type:'speculative'},{tabId:-1},{cookieStoreId:undefined}]) {
+  for (const patch of [{type:'speculative'},{tabId:-1,cookieStoreId:undefined},{cookieStoreId:undefined}]) {
     const d={...event,...patch};
     assert.deepEqual(c.proxy(d),quarantine());
     assert.ok(c.before(d).cancel);
@@ -289,4 +289,82 @@ test('Firefox selects the winning proxy on redirect and fails closed if it loses
   assert.deepEqual(blocked.allowed,[]);
   model.associations=[];
   assert.equal(c.test({url,action:'external'}).routes[0].target,'A');
+});
+
+test('Tabless named stores keep their network even across Firefox and local assignments',()=>{
+  const {c,event,effects,model,settings}=setup();
+  model.associations=[{site:'b.test',cookieStoreId:'B'}];
+  for (const type of ['main_frame','other','xmlhttprequest']) {
+    const d={...event,requestId:type,tabId:-1,type,url:'https://b.test/file'};
+    const [proxy,tail]=preflight(c,d);
+    assert.ok(proxy.connectionIsolationKey.endsWith('-A'));
+    assert.equal(tail,null);
+    assert.deepEqual(c.before(d),{});
+    assert.deepEqual(c.headers(d),{});
+    c.end(d,true);
+  }
+  settings.containers[0].profileId=null;
+  assert.equal(c.proxy({...event,tabId:-1,url:'https://b.test/file'}),undefined);
+  assert.equal(effects.routes.length,0);
+  assert.equal(c.nav.get(-1),null);
+});
+
+test('Default-store background channels follow Firefox then local assignments on each hop',()=>{
+  const {c,event,model,settings,effects}=setup();
+  model.associations=[{site:'a.test',includeSubdomains:true,cookieStoreId:'B'}];
+  settings.inheritance.push({id:'i2',host:'a.test',mode:'domain',enabled:true});
+  settings.assignments.push({id:'default',host:'off.b.test',mode:'exact',target:DEFAULT,enabled:true});
+  const d={...event,tabId:-1,type:'other',cookieStoreId:DEFAULT};
+  for (const [url,owner] of [['https://sub.a.test/', 'B'],['https://sub.b.test/', 'B'],
+    ['https://off.b.test/',null],['https://keep.test/',null],['https://other.test/updates.json',null],
+    ['https://github.com/download.xpi',null],['wss://b.test/', 'B']]) {
+    d.url=url;
+    const proxy=preflight(c,d);
+    if (owner) assert.ok(proxy[0].connectionIsolationKey.endsWith('-'+owner));
+    else assert.equal(proxy,undefined);
+    assert.deepEqual(c.before(d),{});
+    assert.deepEqual(c.headers(d),{});
+    assert.equal(d.cookieStoreId,DEFAULT);
+  }
+  assert.equal(effects.routes.length,0);
+  c.end(d,true);
+});
+
+test('Tabless channels reject unknown identities, speculation and broken required routes',()=>{
+  for (const kind of ['unknown','missing','speculative','profile','association','unavailable','credentials']) {
+    const {c,event,model,settings,effects}=setup('http','password');
+    const d={...event,tabId:-1,type:'other',cookieStoreId:DEFAULT};
+    if (kind==='unknown') d.cookieStoreId='absent';
+    if (kind==='missing') delete d.cookieStoreId;
+    if (kind==='speculative') d.type='speculative';
+    if (kind==='profile') settings.profiles.shift();
+    if (kind==='association') model.associations=null;
+    if (kind==='unavailable') model.associations=[{site:'a.test',cookieStoreId:'absent'}];
+    if (kind==='credentials') settings.profiles[0].password='';
+    assert.deepEqual(c.proxy(d),quarantine(),kind);
+    assert.ok(c.before(d).cancel,kind);
+    assert.ok(c.headers(d).cancel,kind);
+    assert.equal(effects.routes.length,0);
+  }
+});
+
+test('Tabless credentials follow the verified network profile without changing the cookie store',()=>{
+  const {c,event,model,settings}=setup('http','password');
+  const d={...event,tabId:-1,cookieStoreId:DEFAULT,type:'other',url:'http://b.test/get'};
+  const p=settings.profiles[1];
+  preflight(c,d);
+  assert.deepEqual(c.before(d),{});
+  assert.deepEqual(c.headers(d).requestHeaders,[{name:'Proxy-Authorization',value:'Basic '+btoa(p.username+':'+p.password)}]);
+  assert.ok(c.auth({...d,isProxy:true,scheme:'basic',challenger:{host:p.host,port:p.port}}).cancel);
+  for (const patch of [{requestId:'another'},{cookieStoreId:'B'},{url:'http://other.test/'},
+    {proxyInfo:null},{proxyInfo:{...d.proxyInfo,connectionIsolationKey:'wrong'}}]) {
+    assert.ok(c.headers({...d,...patch}).cancel);
+  }
+  model.revision++;
+  assert.ok(c.headers(d).cancel);
+  c.end(d,false);
+  model.epoch='new';
+  assert.ok(c.before({...d,requestId:'new'}).cancel);
+  settings.containers[1].profileId=null;
+  assert.ok(c.before({...d,requestId:'removed'}).cancel);
 });
