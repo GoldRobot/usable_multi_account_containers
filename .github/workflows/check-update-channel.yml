@@ -1,0 +1,109 @@
+name: check-update-channel
+on:
+  push:
+    branches: ['automation/github-releases']
+    paths: ['.github/workflows/check-update-channel.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Firefox v0.1.1 to v0.1.2 (${{ matrix.os }}, ${{ matrix.scenario }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+        scenario: [active, inactive, settled]
+    env:
+      SCENARIO: ${{ matrix.scenario }}
+      PREVIOUS: v0.1.1
+      TARGET: v0.1.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 524b90155dc11ca28e5d12ccdd52aed546ee2224
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
+        id: firefox
+        with:
+          firefox-version: latest
+      - name: Read both published XPI digests and require the expected latest release
+        id: releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$PREVIOUS" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$TARGET" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TARGET"
+          for tag in "$PREVIOUS" "$TARGET"; do
+            file="umac-${tag#v}.xpi"
+            digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" \
+              --jq ".assets[] | select(.name == \"$file\") | .digest")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            if [[ "$tag" == v0.1.1 ]]; then
+              test "$digest" = sha256:c4579a279e5d55411f0d2eea419cbe404fb16235380f9540d6d73c14c92229bf
+            fi
+            if [[ "$tag" == "$PREVIOUS" ]]; then key=previous; else key=target; fi
+            echo "$key=${digest#sha256:}" >> "$GITHUB_OUTPUT"
+          done
+      - name: Install only the starting XPI and have Firefox update itself from the public feed
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+          BEFORE_SHA: ${{ steps.releases.outputs.previous }}
+          AFTER_SHA: ${{ steps.releases.outputs.target }}
+        run: |
+          python -m pip install websockets==16.0
+          curl --retry 4 -fsSL --proto '=https' --max-time 60 \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$PREVIOUS/umac-${PREVIOUS#v}.xpi" -o previous.xpi
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          p = Path("tests/browser/upgrade.py")
+          s = p.read_text()
+          a=s.index("        const observer =")
+          b=s.index("        const listener =",a)
+          s=s[:a]+"""        s.http = [];
+                  const observer = (channel,topic) => {
+                      const c=channel.QueryInterface(Ci.nsIHttpChannel);
+                      const url=c.URI.spec, source=c.originalURI.spec;
+                      if (url === feed) s.feed = true;
+                      if (url === packageURL) s.xpi = true;
+                      if (![feed,packageURL].includes(source) && ![feed,packageURL].includes(url)
+                          && c.URI.host !== 'release-assets.githubusercontent.com') return;
+                      let response,proxy;
+                      try {response=c.responseStatus} catch {}
+                      try {
+                        const p=c.QueryInterface(Ci.nsIProxiedChannel).proxyInfo;
+                        proxy=p ? [p.type, p.port, p.connectionIsolationKey==='umac-denied'] : 'direct';
+                      } catch {}
+                      const code=c.status===0 ? 0 : (Components.Exception("",c.status).name || c.status);
+                      const row=[topic.slice(8),source===packageURL?'xpi':'feed',c.URI.host,response,code,proxy];
+                      s.http.push(row);
+                  };
+                  for (const topic of ['http-on-modify-request','http-on-examine-response','http-on-stop-request','http-on-failed-opening-request'])
+                      Services.obs.addObserver(observer,topic);
+          """ + s[b:]
+          s=s.replace("        require(not status.get('failure')", """        if status.get('failure'):
+                      time.sleep(1)
+                      print('Network result:', b.evaluate(win, 'window.umacUpgrade'))
+                  require(not status.get('failure')""")
+          p.write_text(s)
+          p = Path("tests/browser/signed_install.py")
+          s = p.read_text()
+          if os.environ["SCENARIO"] == "inactive":
+              s=s.replace("mode='exact', enabled=True","mode='exact', enabled=False")
+          if os.environ["SCENARIO"] == "settled":
+              s=s.replace('            version = upgrade(b, win)', '            import time\n            time.sleep(20)\n            version = upgrade(b, win)')
+          p.write_text(s)
+          PY
+          python tests/browser/upgrade.py --firefox "$FIREFOX" --addon previous.xpi \
+            --previous "${PREVIOUS#v}" --target "${TARGET#v}" --previous-sha "$BEFORE_SHA" --target-sha "$AFTER_SHA"
+          echo "Firefox on $RUNNER_OS updated $PREVIOUS to $TARGET via GitHub Releases. The signature, Settings label, saved container assignment and XPI SHA-256 passed after restart." >> "$GITHUB_STEP_SUMMARY"
