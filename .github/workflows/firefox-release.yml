@@ -144,7 +144,7 @@ jobs:
           tools/web-ext/node_modules/.bin/web-ext sign --no-config-discovery --no-input \
             --channel unlisted --source-dir dist/candidate/src --artifacts-dir dist/signed \
             --timeout 300000 --approval-timeout 900000
-      - name: Match every source byte and generate updates.json from the signed XPI
+      - name: Verify the signed contents and generate updates.json from the signed XPI
         id: bundle
         run: python3 tools/release.py bundle "$TAG"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -65,6 +65,22 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(item["update_hash"], "sha256:" + hashlib.sha256(xpi).hexdigest())
             self.assertEqual(xpi, (Path(td)/"signed/umac-0.1.1.xpi").read_bytes())
 
+    def test_manifest_reserialization_keeps_equivalent_json_only(self):
+        before = {"manifest.json": b'{"b":true, "a":{"label":"A","list":[1,2]}}', "x.js": b"unchanged"}
+        after = {**before, "manifest.json": b' { "a" : {"list":[1,2],"label":"A"}, "b": true }  '}
+        release.compare_payload(before, after)
+        for different in (b'{"b":1,"a":{"label":"A","list":[1,2]}}',
+                          b'{"b":true,"a":{"label":"A","list":[2,1]}}',
+                          b'{"b":true,"a":{"label":"X","label":"A","list":[1,2]}}',
+                          b'{"b":true,"a":{"label":"A","list":[1,2]},"new":null}',
+                          b'{"b":true}', b'{'):
+            with self.subTest(different=different), self.assertRaises(ValueError):
+                release.compare_payload(before, {**after, "manifest.json": different})
+        for altered in ({**after, "x.js": b"unchanged "}, {**after, "extra.js": b""},
+                        {"manifest.json": before["manifest.json"]}):
+            with self.assertRaises(ValueError):
+                release.compare_payload(before, altered)
+
     def test_unsigned_or_changed_payload_cannot_create_a_feed(self):
         for marker, changed in [(False, False), (True, True)]:
             with tempfile.TemporaryDirectory() as td, patch.object(release, "DIST", Path(td)):

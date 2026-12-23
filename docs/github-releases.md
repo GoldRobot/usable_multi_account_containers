@@ -37,7 +37,7 @@ Watch [Actions](https://github.com/GoldRobot/usable_multi_account_containers/act
 | Step | What must pass |
 |---|---|
 | Verify | Run the unit, sensor and packaging tests and Firefox trials on Linux and Windows. Linux also runs self-hosted lint, the test DoH resolver and TLS trials. Windows runs the non-TLS subset with local host mapping. |
-| Sign | Check the release version and commit. Rebuild on a fresh runner and compare the file fingerprint. Pass the credentials only to Mozilla's unlisted signing command. Compare all returned source files and generate the update feed with the signed XPI's SHA-256 and version-specific HTTPS URL. |
+| Sign | Check the release version and commit. Rebuild on a fresh runner and compare the file fingerprint. Pass the credentials only to Mozilla's unlisted signing command. Require the same file list, identical JSON manifest data without duplicate keys and byte-for-byte equality for every other source file. Generate the update feed with the signed XPI's SHA-256 and version-specific HTTPS URL. |
 | Install | On Linux and Windows, have Firefox check and install the XPI in a disposable profile. Confirm the active signed version and verify that a synthetic assignment survives a browser restart. |
 | Publish | Check both asset digests and the remote tag. Upload the signed XPI and `updates.json` before marking the GitHub Release latest. Fetch both public URLs without credentials and compare the downloads. |
 

@@ -116,6 +116,28 @@ def update_json(tag, payload, gecko):
     return {"addons": {ADDON_ID: {"updates": [entry]}}}
 
 
+def manifest_content(raw):
+    """AMO can reserialize JSON. Preserve types and reject ambiguous duplicate fields."""
+    def unique(pairs):
+        obj = dict(pairs)
+        require(len(obj) == len(pairs), "Duplicate manifest key")
+        return obj
+
+    value = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+    require(isinstance(value, dict), "Expected a manifest object")
+    return json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":"))
+
+
+def compare_payload(wanted, actual):
+    require(wanted.keys() == actual.keys(), "Signed package file list changed")
+    for name in sorted(wanted):
+        if name != "manifest.json":
+            require(wanted[name] == actual[name], f"Signed file changed: {name}")
+    require(manifest_content(wanted["manifest.json"]) == manifest_content(actual["manifest.json"]),
+            "Signed manifest content changed")
+    print("Verified identical manifest data and exact bytes of all other extension files")
+
+
 def bundle(tag):
     parse_tag(tag)
     downloads = list((DIST/"signed").glob("*.xpi"))
@@ -124,16 +146,7 @@ def bundle(tag):
     filename = f"umac-{tag[1:]}.xpi"
     wanted = package(DIST/"candidate"/filename)
     actual = package(signed, signed=True)
-    if actual != wanted:
-        changed = sorted(k for k in actual.keys() & wanted.keys() if actual[k] != wanted[k])
-        print("Extra entries", sorted(actual.keys() - wanted.keys()))
-        print("Missing entries", sorted(wanted.keys() - actual.keys()))
-        print("Changed entries", changed)
-        if "manifest.json" in changed:
-            left, right = (json.loads(x["manifest.json"]) for x in (wanted, actual))
-            print("Changed manifest fields", sorted(k for k in left.keys() | right.keys()
-                                                     if left.get(k) != right.get(k)))
-        raise ValueError("Signed payload differs from the tested files")
+    compare_payload(wanted, actual)
     manifest = json.loads(actual["manifest.json"])
     gecko = manifest["browser_specific_settings"]["gecko"]
     require(gecko["id"] == ADDON_ID and manifest["version"] == tag[1:] and
