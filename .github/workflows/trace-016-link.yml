@@ -1,4 +1,4 @@
-name: Trace Firefox release-link clicks with signed 0.1.6
+name: Trace Firefox middle-clicks with signed 0.1.6
 on:
   push:
     branches: ['automation/github-releases']
@@ -70,7 +70,7 @@ jobs:
                       win=browser_window(b)
                       def chrome(expr):return b.evaluate(win,expr)
                       def ui(expr):return b.evaluate(b.ui,expr)
-                      print('CASE',mode,chrome('Services.appinfo.version'))
+                      print('MIDDLE CLICK',mode,chrome('Services.appinfo.version'))
                       install(b,win,package)
                       verify_addon(b,win,ID,'0.1.6',True)
                       b.ui=b.new()
@@ -144,7 +144,7 @@ jobs:
                           Services.obs.addObserver(observe,'http-on-stop-request');
                           return true;
                       })()""")
-                      action=2 if mode=='save' else 0
+                      action=1
                       b.call('input.performActions',context=ctx,actions=[dict(type='pointer',id='mouse',parameters=dict(pointerType='mouse'),actions=[dict(type='pointerMove',x=x,y=y),dict(type='pointerDown',button=action),dict(type='pointerUp',button=action)])])
                       if mode=='save':
                           until(lambda:chrome("window.gContextMenu?.linkURL==="+json.dumps(link)),'Save Link As')
@@ -160,7 +160,7 @@ jobs:
                       print('Signed file saved in profile',any(hashlib.sha256(p.read_bytes()).hexdigest()==digest for p in profile.glob('*.xpi')))
 
           errors=[]
-          for case in ['normal','native-only','inherit','disabled','save']:
+          for case in ['normal','inherit','disabled']:
               try:probe(case)
               except Exception as e:
                   print('Trial failed',case,type(e).__name__,str(e)[:125])
