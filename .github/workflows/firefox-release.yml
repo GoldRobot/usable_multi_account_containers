@@ -9,7 +9,7 @@ on:
       tag:
         description: Candidate version tag (tests only by default)
         required: true
-        default: v0.1.9
+        default: v0.2.0
         type: string
       publish_existing_tag:
         description: Publish this version after all checks pass
@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.1.9' }}
+  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.2.0' }}
 
 jobs:
   verify:
@@ -86,6 +86,13 @@ jobs:
         run: |
           python tests/browser/downloads.py --firefox "$FIREFOX" --addon "dist/candidate/umac-${TAG#v}.xpi"
           python tests/browser/release_trials.py --firefox "$FIREFOX"
+      - name: Check sync with disposable Firefox profiles before signing
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: |
+          python -u tests/browser/settings_sync.py --firefox "$FIREFOX" --addon dist/candidate/src
+          python -u tests/browser/sync_pair.py --firefox "$FIREFOX" --addon dist/candidate/src
 
   sign:
     needs: verify
@@ -202,6 +209,13 @@ jobs:
         run: |
           python tests/browser/downloads.py --firefox "$FIREFOX" --signed --addon "signed/umac-${TAG#v}.xpi"
           python -u tests/browser/bookmark_handoff.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
+      - name: Check both directions of settings sync with the signed extension
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: |
+          python -u tests/browser/settings_sync.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
+          python -u tests/browser/sync_pair.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
       - name: Fetch and verify the previous signed release for an in-place file upgrade
         shell: bash
         env:
@@ -268,7 +282,13 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "target=$TAG" >> "$GITHUB_OUTPUT"
           notes="Experimental. Download the signed XPI and install it from about:addons. See docs/acceptance.md before relying on proxy isolation."
-          if [[ "$TAG" == v0.1.9 ]]; then
+          if [[ "$TAG" == v0.2.0 ]]; then
+            notes="Optional two-way Firefox Sync is off by default. In Settings → Firefox Sync, review rules, containers, proxy names and tab preferences before enabling on each computer. Use the same Mozilla account with Add-ons sync enabled. Proxy endpoints and credentials stay local. Configure any missing proxy before using its routes.
+
+          **Deleting a linked container automatically closes its tabs on the other computer, including unsaved work.** Firefox clears that container’s site data and Firefox assignments. Export a backup before setup.
+
+          $notes"
+          elif [[ "$TAG" == v0.1.9 ]]; then
             notes="When you middle-click a bookmark, Firefox may briefly open a temporary tab. It now closes as soon as the assigned container takes over, even on a slow site. Background clicks stay in the background.
 
           **Keep empty destination tabs open** only affects the final empty tab. An active destination stays open even when the option is off. Your settings are preserved. No new permissions are required.

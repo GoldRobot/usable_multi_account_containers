@@ -12,6 +12,7 @@ export function network(s, id) {
   if (c.profileId === null) return {profile:null};
   const p = s.profiles.find(p=>p.id===c.profileId);
   if (!p) return {blocked:'Missing proxy. Repair the container’s network settings.'};
+  if (p.unconfigured || !p.port) return {blocked:'Needs configuration. Set up '+p.name+' on this computer.'};
   if (p.auth !== 'none' && (!p.username || (p.auth==='password' && !p.password)))
     return {blocked:'Enter credentials for this proxy profile.'};
   if (!p.proxyDNS) return {blocked:'Proxy-side DNS is required.'};
@@ -24,7 +25,7 @@ export function network(s, id) {
 export function proxyFor(p, epoch) {
   if (!p) return undefined; // Only an explicit normal route reaches this branch.
   const socks = p.type==='socks4' || p.type==='socks5';
-  if (!p.proxyDNS || (!socks && (!['http','https'].includes(p.type)))) return quarantine();
+  if (p.unconfigured || !p.port || !p.proxyDNS || (!socks && (!['http','https'].includes(p.type)))) return quarantine();
   const info = {type:p.type==='socks5'?'socks':p.type,host:p.host.replace(/^\[|\]$/g,''),port:p.port,
     connectionIsolationKey:epoch+'-'+p.id};
   if (p.type==='https' && p.auth==='password')

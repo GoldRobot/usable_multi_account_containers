@@ -8,6 +8,7 @@ These Markdown files describe the expected behavior of Usable Multi-Account Cont
 | [Tabs](tabs.md) | Safe transfer, original page, focus, blank destinations |
 | [Network](network.md) | Proxy selection, tabless downloads, credentials, listener boundaries |
 | [Settings](settings.md) | Editor, offline testing, defaults, backup and restore |
+| [Firefox Sync](sync.md) | Opt-in, pairing, local proxies, deletion, conflicts and compatibility |
 | [Releases](releases.md) | Packaging, signing, public feed and automatic updates |
 
 ## Making a change
@@ -37,6 +38,7 @@ Run commands in the repository root. CI uses Node 24 and Python 3.12. On Windows
 | Every change | `npm test` runs the above plus the existing Node suite. No dependency install is needed |
 | Browser harness and release tooling | In a virtual environment install `python3 -m pip install websockets==16.0`, then run `python3 -m unittest discover -s tests/browser` and `python3 -m unittest discover -s tests/release` |
 | Extension code | Also run `npm run lint` and `python3 tools/build.py`. Use the [Firefox lab](../docs/lab.md) for affected browser and network paths |
+| Firefox Sync | Run `python3 tests/browser/settings_sync.py --firefox /path/to/firefox --addon src` and repeat with `tests/browser/sync_pair.py`. The [sync workflow](../.github/workflows/firefox-sync.yml) uses disposable browsers and simulated delivery. Release checks repeat both trials on the signed XPI. |
 | Temporary tabs | Run `python3 tests/browser/bookmark_handoff.py --firefox /path/to/firefox --addon src` or supply a signed XPI. [Firefox TAB-004](../.github/workflows/firefox-handoff.yml) runs the toolbar cases on both platforms. See the [regression and fix](changes/temporary-tab-handoff.md) |
 | Real navigation, installs and updates | Use the [Firefox verification and release procedures](../docs/github-releases.md) and [Windows checklist](../docs/windows.md). Record the OS, Firefox version, settings, expected result and actual observation |
 

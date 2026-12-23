@@ -1,4 +1,5 @@
 import {network} from "../network.js";
+import {syncPanel} from "./sync.js";
 import {$, el, div, row, strong, note, button, field, input, check, select, ruleMode, call, status, result} from "./common.js";
 import {DEFAULT, modes, modeName, named, targets, nameOf, profileOf, users,
         credentialNeeded, searchRules, patchRules, profileFromFields} from "./model.js";
@@ -7,7 +8,7 @@ $("#extension-version").textContent = "Version " + browser.runtime.getManifest()
 
 let state, settings, busy = false;
 let list = "assignments";
-const pages = {rules, containers, profiles, tester, backup};
+const pages = {rules, containers, profiles, tester, backup, sync:()=>syncPanel(state,change)};
 const content = $("#content"), dialog = $("#editor");
 const submit = (label, cls="primary") => el("button",{type:"submit",class:cls},label);
 const choices = values => values.map(v => [v, v[0].toUpperCase()+v.slice(1)]);
@@ -25,6 +26,11 @@ function render() {
     else link.removeAttribute("aria-current");
   }
   content.replaceChildren(pages[page]());
+  if (state.sync?.readOnly && !["sync","tester"].includes(page)) {
+    for (const node of content.querySelectorAll("input,select,button")) {
+      if (!["export-settings","export-recovery"].includes(node.id)) node.disabled=true;
+    }
+  }
   document.body.dataset.revision = state.revision;
 }
 
@@ -50,7 +56,7 @@ async function refresh() {
     const next = await call("state");
     if (state !== snapshot || busy || dialog.open) return;
     if (!state || next.revision !== state.revision ||
-        JSON.stringify([next.warnings,next.associations]) !== JSON.stringify([state.warnings,state.associations])) {
+        JSON.stringify([next.warnings,next.associations,next.sync]) !== JSON.stringify([state.warnings,state.associations,state.sync])) {
       apply(next);
       status();
     }
@@ -385,12 +391,12 @@ function tester() {
   return div("stack",heading("Rule tester","Check a route offline. The extension makes no network requests or DNS lookups for this test."),form,output);
 }
 
-async function download() {
+async function download(recovery=false) {
   try {
-    const {backup} = await call("export");
+    const {backup} = await call(recovery?"exportRecovery":"export");
     const file = new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
     const url = URL.createObjectURL(file);
-    el("a",{href:url,download:"container-settings.json"}).click();
+    el("a",{href:url,download:recovery?"before-sync.json":"container-settings.json"}).click();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   } catch(e) { status(e.message,true); }
 }
@@ -432,10 +438,11 @@ function backup() {
       area.replaceChildren(form);
     } catch (e) { if (selected === file.files[0]) area.replaceChildren(div("warning",e.message)); }
   };
-  return div("stack",heading("Backup & restore","Transfer settings manually between Firefox profiles. Firefox Sync is not used."),
+  return div("stack",heading("Backup & restore","Transfer settings manually. Restoring a backup never enables Firefox Sync."),
     div("card stack",el("h2",{},"Export settings"),
       note("JSON includes rules, routing, proxy endpoints and authentication requirements. Proxy usernames and passwords are omitted."),
-      row(button("Export JSON",download,"primary"))),
+      row(button("Export JSON",()=>download(),"primary",{id:"export-settings"}),
+        state.sync?.recovery?button("Export pre-sync copy",()=>download(true),"",{id:"export-recovery"}):null)),
     div("card stack",el("h2",{},"Restore a backup"),note("Preview changes and choose container mappings before importing."),
       field("Choose JSON file",file)),area);
 }
@@ -448,5 +455,8 @@ if (browser.extension?.inIncognitoContext) {
     if (state) { status(); render(); }
   });
   window.addEventListener("focus",refresh);
+  browser.storage.onChanged.addListener((changes,area)=>{
+    if (area==="sync" || (area==="local" && (changes.settings || changes.syncState))) setTimeout(refresh,100);
+  });
   refresh();
 }

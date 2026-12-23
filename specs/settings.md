@@ -18,7 +18,7 @@ Checks · [0.1.7 preferences and backups](../tests/settings.test.js) · [Old set
 
 ## SET-003 Profile privacy
 
-Store settings locally. Anyone with access to the profile may read stored passwords. Keep accounts separate when cloning or changing endpoints. Export rules, profile links, endpoints and identity metadata. Exclude credentials, cookies and site data. A backup can reveal sensitive hostnames.
+Store settings locally. Optional [Firefox Sync](sync.md) shares only portable fields. Anyone with access to the profile may read stored passwords, including the pre-sync copy. Keep accounts separate when cloning or changing endpoints. Export rules, profile links, endpoints and identity metadata. Exclude credentials, sync enrollment, cookies and site data. A backup can reveal sensitive hostnames.
 
 **Given** a profile requiring authentication, **when** exporting and restoring it, **then** its route stays blocked until credentials are provided again, even if an old profile has the same ID.
 

@@ -1,8 +1,8 @@
 # Share extension settings between Linux and Windows
 
-**Status** · Approved on 24 December 2026. [Implementation plan and regression tests](firefox-settings-sync-plan.md) prepared. Version 0.1.9 still stores settings locally.
+**Status** · Approved on 24 December 2026. Implemented for 0.2.0. See the [implementation plan and baseline](firefox-settings-sync-plan.md) and [current requirements and tests](../sync.md).
 
-**Requirements** · Proposed SYNC-001 through SYNC-007 extend [SET-001 through SET-004](../settings.md), [ROUTE-002 and ROUTE-003](../routing.md#route-002-firefox-assignments) and [NET-001 and NET-002](../network.md#net-001-route-and-isolation).
+**Requirements** · SYNC-001 through SYNC-007 extend [SET-001 through SET-004](../settings.md), [ROUTE-002 and ROUTE-003](../routing.md#route-002-firefox-assignments) and [NET-001 and NET-002](../network.md#net-001-route-and-isolation).
 
 **Owner decisions** · Use one switch for two-way sync. Keep proxy contents local. Ask about conflicts. Freeze edits on a format mismatch. **Deleting a linked container on either device closes its tabs on the other device immediately when the deletion arrives, even if unsaved work is lost.**
 
@@ -95,11 +95,11 @@ Firefox can still change its own containers and assignments. Respect native prio
 
 - [x] Approve the change record, then plan the data format, recovery and tests. Check Firefox permissions and disclosure requirements. Keep the existing add-on ID.
 - [x] Write failing tests first. Cover offline delivery, duplicate events, deletion, quotas, proxy isolation and all settings entry points. Use synthetic data and separate disposable profiles.
-- [ ] Implement after approval. Update settings, routing, network, backup and user documentation together. A local backup must not enroll a new device in sync or export credentials.
-- [ ] Verify on Linux and Windows. Distinguish simulated delivery from an actual Firefox Sync round trip. Keep personal accounts and credentials out of CI.
+- [x] Implement after approval. Update settings, routing, network, backup and user documentation together. A local backup must not enroll a new device in sync or export credentials.
+- [x] Automate Linux and Windows verification in the [Firefox sync checks](https://github.com/GoldRobot/usable_multi_account_containers/actions/workflows/firefox-sync.yml) and [signed release checks](https://github.com/GoldRobot/usable_multi_account_containers/actions/workflows/firefox-release.yml). Two Firefox profiles exchange generated storage keys through the harness. Live account delivery and timing remain outside CI.
 
 ## Results and recovery
 
 **Exploratory evidence** · With signed 0.1.9 on Linux Firefox 162.0.2, two fresh profiles created Lab Work and Lab Personal in opposite orders. Lab Work received `firefox-container-6` and `firefox-container-7`. Renaming preserved each ID. Firefox removed a test site assignment during container removal but left a test tab open. In a separate trial, closing the tab before removal cleared the target cookie and assignment while preserving the other container's tab and cookie.
 
-**Recovery** · Disable sync locally before restoring settings. A settings copy cannot recover closed tabs, unsaved work, cookies or deleted Firefox assignments. No cross-device synchronization has been implemented or verified.
+**Recovery** · Disable sync locally before restoring settings. Export the pre-sync copy from Backup & restore. Re-enter proxy credentials. A settings copy cannot recover closed tabs, unsaved work, cookies or deleted Firefox assignments.

@@ -4,6 +4,10 @@ The GitHub repository is public. Anyone can download the XPI. Mozilla signs the 
 
 Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
 
+## Updating to 0.2.0
+
+Use **about:addons → gear → Check for Updates** on each computer. The update preserves existing settings and leaves [Firefox Sync](../README.md#share-settings-through-firefox-sync) off until you review and confirm setup on that computer. No new permissions are required. The release workflow exercises sync before signing and again after signed installation. It relays real extension storage records between disposable profiles without signing in to a Mozilla account.
+
 ## Updating to 0.1.9
 
 Open **about:addons → gear → Check for Updates** in Firefox. When you middle-click an assigned bookmark, Firefox may still briefly open a temporary tab. It closes as soon as Firefox accepts the navigation in the correct container. Background clicks leave your current tab selected. If you pin, move or reselect the temporary tab during the switch, the extension leaves it alone.

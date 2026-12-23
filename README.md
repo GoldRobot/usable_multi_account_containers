@@ -10,6 +10,7 @@ This Firefox desktop extension uses native containers and their colored tab indi
 - [Original network acceptance report and limitations](docs/acceptance.md)
 - [Firefox and network lab](docs/lab.md)
 - [Windows test procedure](docs/windows.md)
+- [Share settings through Firefox Sync](#share-settings-through-firefox-sync)
 - [Sign tagged releases and update Firefox on Linux and Windows from GitHub](docs/github-releases.md)
 - [NiceToHave](docs/NiceToHave.md)
 
@@ -104,6 +105,21 @@ Use only controlled proxies. Basic requires printable ASCII, with no colon in th
 Settings and passwords live in Firefox's local extension storage without extra encryption. Anyone who can read that storage may read them. The extension sends browsing requests and configured authentication to the chosen network endpoints. The manifest declares browsing activity, website content and authentication information. There is no developer collection endpoint.
 
 In **Backup & restore**, export local JSON and keep it private. It contains rules, endpoint details, identity metadata and profile links. It omits credentials, cookies and site data. Import validates the file, requires explicit mappings or creation for each identity, and previews replacement. Existing identities outside the mapping keep their own policies. Conflicting profile links are rejected. Imported authenticated profiles remain blocked until separately completed, even when IDs or names match previous entries. Settings commit together. Failed creation attempts roll back only new identities. Firefox identity creation and extension storage do not share a crash-atomic transaction.
+
+## Share settings through Firefox Sync
+
+Sync is optional and starts off on every installation. It shares site names, assignment and inheritance rules, containers, restrictions, proxy names and links, and both tab preferences. Firefox assignments continue to take priority locally. UMAC keeps proxy endpoints, credentials, Firefox IDs, cookies and sessions out of shared settings.
+
+**Deleting a linked container on either computer automatically closes all its tabs on the other computer when the deletion arrives. Unsaved work is lost.** Firefox clears that container's site data and native assignments. Export settings on both computers before joining.
+
+1. Use the same Mozilla account on both computers with **Add-ons** enabled in Firefox Sync. Update both copies of the extension to 0.2.0 or later.
+2. On the first computer, open the extension's **Settings → Firefox Sync**. Check **Sync settings with Firefox**, select **Upload from this computer**, then **Preview changes**. Review the result and choose **Confirm and enable**.
+3. Use **Sync Now** in Firefox on the first computer and then the second. On the second computer, open the same setup and preview **Merge both configurations**. Wait until you see the incoming configuration. Check container matches before confirming. Choose **Download to this computer** if you want to replace local shared settings instead.
+4. Configure each proxy marked **Needs configuration** locally. Match profiles by unique name, ignoring case and surrounding spaces. A missing proxy blocks its routes until configured. Each computer keeps its own endpoint and login, including after a rename.
+
+Firefox decides when changes arrive. A local save cannot confirm receipt. Return to **Firefox Sync** to resolve conflicts or retry a failed change. If a newer data format pauses sync, update the extension. Browsing continues with the last working settings. Turning the switch off stops this computer participating and keeps both copies.
+
+Each setup replaces the private local recovery copy, which can include passwords. To recover, turn off sync here, then use **Backup & restore → Export pre-sync copy** and import that JSON. The export omits credentials. Enter them again after restoring. A settings backup cannot recover lost tabs, site data or Firefox assignments.
 
 ## Troubleshooting
 

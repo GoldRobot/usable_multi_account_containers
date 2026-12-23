@@ -52,7 +52,7 @@ function reopen(current, host) {
   for (const element of [assignHost,mode,target]) element.oninput = update;
   return div("stack",
     current.kind==="assign" ? null : once.length ? div("row actions",onceTarget,one) : note("No named container currently permits Reopen once."),
-    current.kind==="once" ? null : el("details",{class:"section",open:current.kind==="assign"},el("summary",{},"Assign and reopen"),
+    current.kind==="once" || current.readOnly ? null : el("details",{class:"section",open:current.kind==="assign"},el("summary",{},"Assign and reopen"),
       div("stack",field("Hostname",assignHost),mode,target,
         note("A matching rule with the same host and mode will be replaced. Stronger rules stay in place."),
         preview,assign)));
@@ -63,7 +63,8 @@ function render(current) {
   const {settings, token, url, pending, notice, canUndo, currentId, blocked} = current;
   const nodes = [];
   if (notice) nodes.push(div("warning",notice));
-  if (canUndo && !menu) nodes.push(button("Undo assignment",()=>execute("undo",{})));
+  if (current.syncWarning) nodes.push(div("warning",current.syncWarning));
+  if (canUndo && !menu && !current.readOnly) nodes.push(button("Undo assignment",()=>execute("undo",{})));
   if (currentId) nodes.push(div("note",nameOf(settings,currentId)));
   let host;
   try { host = hostOf(url); }
@@ -91,7 +92,7 @@ async function monitor() {
     try {
       const current = await call("current",{tabId,menu});
       const {revision,token,url,pending,notice,canUndo,currentId,blocked,allowed} = current;
-      const next = JSON.stringify([revision,token,url,pending,notice,canUndo,currentId,blocked,allowed]);
+      const next = JSON.stringify([revision,token,url,pending,notice,canUndo,currentId,blocked,allowed,current.syncWarning,current.readOnly]);
       if (!busy && next !== key) {
         if (key && url) status("The destination or settings changed. Review before reopening.");
         render(current);

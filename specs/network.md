@@ -4,6 +4,8 @@ Scope is the requests Firefox exposes to the extension while its listeners are a
 
 ## NET-001 Route and isolation
 
+Treat a [synced placeholder](sync.md#sync-005-local-proxy-configuration) as a missing proxy for all intercepted requests, including downloads.
+
 Use the winning container's network settings before contacting the destination. Embedded requests use the page's actual store, even for an assigned third-party hostname. With no selected proxy, use Firefox settings, which may be direct. For a required proxy, block intercepted traffic when the identity, access, profile or credentials are missing. Never fall back to a different proxy or direct connection on failure.
 
 **Given** a page in Work using proxy A, **when** it loads an image from a Personal site, **then** the image stays on A. A new top-level navigation to Personal uses its own route.

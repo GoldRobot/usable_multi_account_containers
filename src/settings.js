@@ -23,7 +23,18 @@ function unique(list) {
   check(keys.size === list.length, 'Duplicate ID.');
   return keys;
 }
+export function placeholder(name, key=crypto.randomUUID()) {
+  return {id:id(key),name:label(name),type:'socks5',host:'0.0.0.0',port:0,
+    auth:'none',proxyDNS:true,unconfigured:true};
+}
+
 export function profile(p, importing = false) {
+  if (p?.unconfigured===true) {
+    const stub=placeholder(p.name,p.id);
+    check(Object.keys(p).length===Object.keys(stub).length &&
+      Object.entries(stub).every(([k,v])=>p[k]===v),'Invalid unconfigured proxy.');
+    return stub;
+  }
   fields(p, 'id name type host port auth proxyDNS' + (importing ? '' : ' username password'));
   const {type, port, auth, proxyDNS, username, password} = p;
   check(['http', 'https', 'socks4', 'socks5'].includes(type) && proxyDNS === true,
@@ -87,8 +98,8 @@ export function reconcile(settings, identities) {
 export function backup(settings) {
   const {profiles,...rest} = validate(settings);
   // Construct the transport format by inclusion. Never look up credentials at restore.
-  return {...rest, profiles:profiles.map(({id,name,type,host,port,auth,proxyDNS}) =>
-    ({id,name,type,host,port,auth,proxyDNS}))};
+  return {...rest, profiles:profiles.map(({id,name,type,host,port,auth,proxyDNS,unconfigured}) =>
+    unconfigured ? placeholder(name,id) : {id,name,type,host,port,auth,proxyDNS})};
 }
 
 export function preview(old, data) {

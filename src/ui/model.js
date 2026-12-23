@@ -42,6 +42,7 @@ export function patchRules(rows, ids, patch) {
 
 export function profileFromFields(old, fields, id) {
   const {name, type, host, port, auth, username, password} = fields;
+  if (old?.unconfigured && host.trim()==="0.0.0.0") throw Error("Enter the local proxy address.");
   const result = {id, name: name.trim(), type, host: host.trim(), port: Number(port), auth, proxyDNS: true};
   if (auth === "none") return result;
   const same = old && old.id === id && ["host", "type", "port", "auth"]

@@ -4,6 +4,7 @@ import {empty,reconcile,validate,backup,preview,restore} from './settings.js';
 import {network} from './network.js';
 import {nameOf} from './ui/model.js';
 import {transfers} from './transfers.js';
+import {sharing} from './sync.js';
 
 const b=browser, identities=b.contextualIdentities;
 const model={settings:null,revision:0,associations:null,paused:true};
@@ -40,7 +41,9 @@ function activate(settings) {
   model.epoch=crypto.randomUUID();
   model.revision++;
 }
+const shared=sharing(b,model,queue,activate);
 async function save(settings,verify=()=>true) {
+  shared.writable();
   const next=validate(settings);
   if (!verify()) throw Error('The destination changed. Review it again.');
   model.paused=true;
@@ -51,9 +54,10 @@ async function save(settings,verify=()=>true) {
       throw Error('Destination changed while saving. No rule applied.');
     }
     activate(next);
+    await shared.changed();
   } finally { model.paused=!!fatal; }
 }
-async function sync(initial=false) {
+async function sync(initial=false,removed) {
   try {
     const [list,assoc,stored,granted]=await Promise.all([identities.query({}),
       identities.querySiteAssociations({}), initial?b.storage.local.get('settings'):null,
@@ -63,8 +67,10 @@ async function sync(initial=false) {
     if (initial || JSON.stringify(settings)!==JSON.stringify(model.settings) ||
         JSON.stringify(assoc)!==JSON.stringify(model.associations)) activate(settings);
     model.associations=assoc;
-    model.paused=false;
     fatal='';
+    if (initial) await shared.receive({startup:true});
+    else await shared.changed(removed);
+    model.paused=!!shared.summary().pendingDeletions.length;
   } catch {
     fatal='Routing stopped. Check Firefox version, permissions, native associations and local settings.';
     model.paused=true;
@@ -81,7 +87,9 @@ function state() {
   }
   if (settings.containers.some(c=>c.profileId))
     warnings.push('Experimental. Startup, speculation and existing sockets may bypass protection. Close existing tabs after route changes. Use an isolated test profile.');
-  return {settings,revision:model.revision,associations:model.associations || [],warnings};
+  const sync=shared.summary();
+  if (sync.warning) warnings.push(sync.warning);
+  return {settings,revision:model.revision,associations:model.associations || [],warnings,sync};
 }
 async function normalTab(id) {
   const tab=await b.tabs.get(id);
@@ -141,11 +149,13 @@ async function current(tabId) {
   }
   const input=record?.input;
   return {settings:backup(model.settings),revision:model.revision,token:record?.token,currentId:tab.cookieStoreId,
+    readOnly:shared.locked(),syncWarning:shared.summary().warning,
     pending:!!record?.pending,url:input?.url,notice:notices.get(tabId),canUndo:undo.get(tabId)?.revision===model.revision,
     blocked:record && record.method!=='GET'?'Cannot replay this request safely. Navigate in the intended container.':null,
     allowed:input?engine.test({...input,manual:undefined}).allowed:[]};
 }
 function plan({tabId,token,command},tracker=nav) {
+  if (command.kind==='assign') shared.writable();
   const p=tracker.plan(model.settings,tabId,token,command,model.associations ?? []);
   p.decision=engine.test(p.input,p.settings,p.decision);
   if (command.kind==='once' && (!p.decision.allowed.includes(command.target) || p.decision.routes[0].blocked))
@@ -183,6 +193,8 @@ async function execute(m,tracker=nav) {
 async function dispatch(m) {
   if (m.op==='state') return state();
   if (fatal || !model.settings) throw Error(fatal || 'Settings unavailable.');
+  if (m.op?.startsWith('sync')) return await shared.command(m)??state();
+  if (['identity','save','restore','undo'].includes(m.op)) shared.writable();
   if (['identity','save','restore'].includes(m.op) && m.revision!==model.revision)
     throw Error('Settings changed. Reload and review before saving.');
   switch (m.op) {
@@ -203,6 +215,11 @@ async function dispatch(m) {
       return state();
     }
     case 'export': return {backup:backup(model.settings)};
+    case 'exportRecovery': {
+      const {syncRecovery}=await b.storage.local.get('syncRecovery');
+      if (!syncRecovery) throw Error('There is no pre-sync copy.');
+      return {backup:backup(syncRecovery.settings)};
+    }
     case 'preview': return preview(model.settings,m.backup);
     case 'restore':
       await restore(model.settings,m.backup,m.mapping,identities,save);
@@ -238,9 +255,10 @@ b.runtime.onMessage.addListener((m,sender)=>{
     error.message:'Action failed. Check settings and permissions.'}));
 });
 for (const ev of [identities.onCreated,identities.onUpdated,identities.onRemoved,identities.onSiteAssociationChanged,
-  b.permissions.onRemoved,b.permissions.onAdded]) ev?.addListener(()=>{
+  b.permissions.onRemoved,b.permissions.onAdded]) ev?.addListener(info=>{
     model.paused=true;
-    queue(()=>sync(!model.settings));
+    const removed=ev===identities.onRemoved ? info?.contextualIdentity?.cookieStoreId : undefined;
+    queue(()=>sync(!model.settings,removed));
   });
 b.tabs.onCreated.addListener(tab=>{engine.created(tab);moves.created(tab);});
 b.tabs.onUpdated.addListener(moves.updated,{properties:['url','status','pinned']});
