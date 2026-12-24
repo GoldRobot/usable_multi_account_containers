@@ -74,6 +74,10 @@ Choose **Both**, **UMAC** or **Firefox** and click **Review redundant rules**. T
 - **Covered by Firefox** means the nearest Firefox parent covers subdomains and uses the same container. An exact parent never qualifies. Firefox 162 reports only exact assignments.
 - **Also covered by UMAC** means the winning enabled UMAC assignment for this hostname targets the same container. Removing the Firefox rule can still expose inheritance or different rules on subdomains. Choose **Review removal…** to compare the routes. Confirm Firefox removals individually on this computer. They stay local and cannot be restored from a UMAC backup.
 
+After each removal the review stays open, updates the list and keeps your place. Your filters stay active. In a Firefox confirmation, **Cancel** or Escape returns you to that rule. From the list, **Close** or Escape finishes the review. Changes you already confirmed stay saved.
+
+If a rule changes while you review it or Firefox cannot verify a removal, use **Refresh** to check the current list. Refresh never repeats a removal. Make a new selection before confirming any further changes.
+
 ### Clean up www.
 
 In **Both** or **UMAC**, click **Clean up www.** to review existing assignments. Nothing is selected initially. Select individual changes or **Select all eligible rules**, check the previews, then choose **Apply selected**.

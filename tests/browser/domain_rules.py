@@ -233,7 +233,7 @@ def trial(b, lab, args):
             }
             return send(m,...rest);
         }""")
-    click('dialog [type=submit]')
+    js("const button=$('dialog [type=submit]'); button.click(); button.click()")
     wait("$('dialog[open] #edit-error:not([hidden])')?.innerText.includes('Synthetic review failure')")
     require(js("return /saved|removed/i.test($('#edit-error').innerText) && writes===1"),
             'A failed refresh must distinguish the successful save')

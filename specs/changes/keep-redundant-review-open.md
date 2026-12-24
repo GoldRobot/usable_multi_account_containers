@@ -1,6 +1,6 @@
 # Keep Review redundant rules open
 
-**Status** · Approved for 0.2.7 on 2026-12-25.
+**Status** · Approved on 2026-12-25. Implemented for 0.2.7.
 
 **Owner decision** · Keep the review open for both sources, including when the last match is removed. Keep Firefox confirmation individual.
 
@@ -38,3 +38,11 @@ Keep **Review redundant rules** open until the user chooses **Close** or presses
 4. Recheck the merged commit. Follow [REL-001 through REL-003](../releases.md) for signing, installation, file upgrade and automatic updates from 0.2.6. Verify both rule states on both systems after restart.
 
 No new permissions, saved preferences, migration or backup changes. UMAC removals follow existing Sync settings. Firefox originals stay local and cannot be restored from a UMAC backup.
+
+## Verification
+
+The original 289 Node tests passed. New [UMAC](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51656667116) and [Firefox](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51656667162) trials reproduced the loss of the review on signed 0.2.6 on both systems. The UMAC trial removed a parent. The Firefox trial cancelled a single-site confirmation.
+
+The [keyboard trial](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51657437496) showed that Escape could trigger a dialog cancellation that Firefox would not allow the handler to prevent. Handling the key inside the open review first fixed this. On [Linux and Windows](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51657651916), stable and Nightly passed two consecutive removals in a long filtered list, stale-target protection, refresh, focus and both levels of Escape.
+
+Run `npm test` for the mixed-source checks, including invalidation of earlier selections. The [domain trial](../../tests/browser/domain_rules.py) also checks a failed refresh after a verified save, the final empty state, a separate multi-rule batch, backup and simulated Sync. The [release workflow](../../.github/workflows/firefox-release.yml) repeats the interactions with signed packages and checks both live upgrade cases on each OS.

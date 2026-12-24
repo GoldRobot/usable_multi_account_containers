@@ -62,4 +62,8 @@ Show **Also covered by UMAC** separately when the winning enabled UMAC assignmen
 
 **Given** a Firefox Work parent covering subdomains and an exact Firefox Work child, **when** reviewing only the visible child, **then** show the hidden parent. Confirming removal removes only the child. With an exact parent, show only any independent UMAC coverage.
 
-Checks · [IMPORT-008 nearest](../tests/firefox-import.test.js) · [IMPORT-008 local](../tests/firefox-import.test.js) · [IMPORT-008 checked](../tests/firefox-import.test.js) · [IMPORT-008 ambiguous](../tests/firefox-import.test.js) · [review_firefox](../tests/browser/firefox_import.py) · [subdomain_trial](../tests/browser/firefox_import.py)
+Show the single-site confirmation inside [the open review](settings.md#set-007-reviewed-removal-of-redundant-assignments). Focus **Cancel**. Cancel or Escape returns to the same entry if present. A verified removal returns to the updated list with the next review action in view. No destructive action receives automatic focus. Block repeated submission. On stale data, read-only Sync or uncertain removal, explain the problem and offer **Refresh** without retrying the removal. The ordinary table confirmation is unchanged.
+
+**Given** several filtered Firefox matches, **when** the user removes one and cancels the next confirmation, **then** the window stays open on the second match. Only the first original was removed.
+
+Checks · [IMPORT-008 nearest](../tests/firefox-import.test.js) · [IMPORT-008 local](../tests/firefox-import.test.js) · [IMPORT-008 repeated](../tests/firefox-import.test.js) · [IMPORT-008 checked](../tests/firefox-import.test.js) · [IMPORT-008 ambiguous](../tests/firefox-import.test.js) · [review_firefox](../tests/browser/firefox_import.py) · [continue_review](../tests/browser/firefox_import.py) · [subdomain_trial](../tests/browser/firefox_import.py)

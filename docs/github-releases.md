@@ -4,6 +4,14 @@ The GitHub repository is public. Anyone can download the XPI. Mozilla signs the 
 
 Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
 
+## Updating to 0.2.7
+
+Choose **about:addons → gear → Check for Updates**. No new permissions or settings migration are required.
+
+In [Review redundant rules](../README.md#review-redundant-rules), keep working through the filtered list after removing rules. Confirm each Firefox removal separately. To leave a confirmation without removing the rule, choose **Cancel** or press Escape. To leave the review, choose **Close** or press Escape in the list.
+
+The automatic update checks start from signed 0.2.6 on Linux and Windows. They verify the original www rule, enabled or inactive, and the saved default container or absence of a default after restart.
+
 ## Updating to 0.2.6
 
 Check for updates from the gear menu in **about:addons**. Your saved rules and default container stay unchanged. No new permissions or settings migration are required.

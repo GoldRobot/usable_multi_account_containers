@@ -60,6 +60,10 @@ Offer review in all three source views. Group visible UMAC candidates separately
 
 **Given** a parent, child and grandchild assigned to Work, **when** both narrower rules are selected, **then** show Work on the surviving parent for both. If the child points to Personal instead, neither rule is redundant.
 
+Keep the [review window](changes/keep-redundant-review-open.md) open after a verified save. Refresh the table and both groups using the current source, search and filters. Announce the change, clear the selection and preserve the position of the next surviving row, falling back to the previous one. With no matches left, show an empty message and focus **Close**. Close or Escape in the list discards pending choices only. Never repeat a write on refresh. If a verified save is followed by a failed refresh, report both outcomes in the window.
+
+**Given** the same chain, **when** only the child is removed, **then** the unchecked grandchild shows the surviving parent and can be reviewed without reopening the list.
+
 Checks · [SET-007 review](../tests/domain-rules.test.js) · [SET-007 selected](../tests/domain-rules.test.js) · [SET-007 stale](../tests/domain-rules.test.js) · [SET-007 cleanup](../tests/domain-rules.test.js) · [trial](../tests/browser/domain_rules.py) · [paired](../tests/browser/domain_rules.py)
 
 ## SET-008 Default for new rules

@@ -416,18 +416,16 @@ def continue_review(b, parent, target):
     ui(b, 'browser.tabs.getCurrent().then(t=>browser.tabs.update(t.id,{active:true})).then(()=>true)')
     until(lambda: ui(b, '!document.hidden'), 'active settings tab for keyboard review')
     ui(b, """(()=>{const n=document.querySelector('[name=search]');
+        window.seriesCloses=0;
+        document.querySelector('dialog').addEventListener('close',()=>seriesCloses++);
         n.value='series-';n.dispatchEvent(new Event('input',{bubbles:true}));
         document.querySelector('#review-redundant').click()})()""")
     def wait(expr):
         until(lambda: ui(b, '!!('+expr+')'), expr, 8)
 
     def escape():
-        ui(b, """(()=>{window.escapeEvents=[];
-            for(const type of ['keydown','keyup','cancel','close']) document.querySelector('dialog').addEventListener(type,
-                e=>escapeEvents.push([type,e.key,e.cancelable,e.defaultPrevented]),{once:true})})()""")
         b.call('input.performActions',context=b.ui,actions=[dict(type='key',id='keyboard',
                actions=[dict(type=k,value='\ue00c') for k in ('keyDown','keyUp')])])
-        print('CONTROL: Escape',ui(b,"[escapeEvents,document.hasFocus(),document.querySelector('dialog[open] form')?.id,document.activeElement.tagName]"),flush=True)
 
     def confirm(site):
         ui(b, """(()=>{const n=[...document.querySelectorAll('[data-native-review]')]
@@ -440,7 +438,7 @@ def continue_review(b, parent, target):
         wait("document.activeElement.dataset.nativeReview===%s" % json.dumps(site))
         require(ui(b,"""(()=>{const list=document.querySelector('.cleanup-list'),
             r=document.activeElement.getBoundingClientRect(),box=list.getBoundingClientRect();
-            return list.scrollTop>0 && r.top>=box.top-1 && r.bottom<=box.bottom+1 &&
+            return seriesCloses===0 && list.scrollTop>0 && r.top>=box.top-1 && r.bottom<=box.bottom+1 &&
                 document.querySelector('[name=search]').value==='series-' &&
                 document.querySelector('[data-source=firefox][aria-pressed=true]')!==null})()"""),
                 'Lost scroll position, source or filter')
@@ -464,12 +462,11 @@ def continue_review(b, parent, target):
     press_dialog(b,'Refresh')
     wait("document.querySelectorAll('dialog[open] [data-native-review]').length===9")
     require(native_entries(b)==changed,'Stale review removed a changed target')
-    print('PASS: consecutive Firefox removals, scroll, focus and refresh after stale target',flush=True)
     confirm(order[10])
     escape()
     back_at(order[10])
     escape()
-    wait("!document.querySelector('dialog[open]')")
+    wait("seriesCloses===1 && !document.querySelector('dialog[open]')")
     require(native_entries(b)==changed,'Escape wrote a change')
     print('PASS: consecutive Firefox removals, scroll, focus, stale target, refresh and two levels of Escape')
 
