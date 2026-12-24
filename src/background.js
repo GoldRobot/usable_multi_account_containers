@@ -84,7 +84,10 @@ async function sync(initial=false,removed) {
       identities.querySiteAssociations({}), initial?b.storage.local.get('settings'):null,
       b.permissions.contains({permissions:['proxy','webRequest','webRequestBlocking'],origins:['<all_urls>']})]);
     if (!granted || guard.failed) throw Error();
-    const settings=reconcile(initial?validate(stored.settings===undefined?empty():stored.settings):model.settings,list);
+    const previous=initial?validate(stored.settings===undefined?empty():stored.settings):model.settings;
+    const settings=reconcile(previous,list);
+    if (previous.assignmentDefault && !settings.assignmentDefault)
+      await b.storage.local.set({settings});
     if (initial || JSON.stringify(settings)!==JSON.stringify(model.settings) ||
         JSON.stringify(assoc)!==JSON.stringify(model.associations)) activate(settings);
     model.associations=assoc;
@@ -222,7 +225,11 @@ async function current(tabId) {
     allowed:input?engine.test({...input,manual:undefined}).allowed:[]};
 }
 function plan({tabId,token,command},tracker=nav) {
-  if (command.kind==='assign') shared.writable();
+  if (command.kind==='assign') {
+    shared.writable();
+    if (command.revision!==undefined && command.revision!==model.revision)
+      throw Error('Settings changed. Review the assignment again.');
+  }
   const p=tracker.plan(model.settings,tabId,token,command,model.associations ?? []);
   p.decision=engine.test(p.input,p.settings,p.decision);
   if (command.kind==='once' && (!p.decision.allowed.includes(command.target) || p.decision.routes[0].blocked))

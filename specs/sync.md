@@ -4,7 +4,7 @@ See the [approved change](changes/firefox-settings-sync.md) and [implementation 
 
 ## SYNC-001 Optional sharing
 
-Enable separately on each computer. Default off on install and upgrade. Send only site rules, portable container identity and appearance, restrictions, proxy names and links, and the two tab preferences. Keep local IDs, Firefox site assignments, proxy endpoints, authentication, browser data, recovery copies and the switch local. Turning the switch off retains both configurations. Firefox controls delivery.
+Enable separately on each computer. Default off on install and upgrade. Send only site rules, portable container identity and appearance, restrictions, proxy names and links, the default for new rules and the two tab preferences. Keep local IDs, Firefox site assignments, proxy endpoints, authentication, browser data, recovery copies and the switch local. Turning the switch off retains both configurations. Firefox controls delivery.
 
 A [copied Firefox assignment](firefox-import.md#import-004-sync) follows the existing rule format. Review a new container link before copying. The native assignment and any separate local removal stay on the originating computer.
 
@@ -59,3 +59,11 @@ Version shared data independently of the add-on. Pause both directions and make 
 **Given** unsupported peer data, **when** an open popup attempts an assignment, **then** reject the write without overwriting peer data or applying a deletion.
 
 Checks · [SYNC-007 incompatible startup](../tests/sync.test.js) · [SYNC-007 keep an explicit](../tests/sync-pair.test.js) · [incompatible](../tests/browser/settings_sync.py)
+
+## SYNC-008 Default container
+
+Share the [new rule preference](settings.md#set-008-default-for-new-rules) only after opt-in. Show it during setup and resolve disputes like other preferences. Map the portable UUID on each computer. A missing local identity gives no preselection. Explicit linked deletion clears the star. Validate the optional revision head field against live shared identities. Null clears the choice. Older writers omit the field and their unrelated edits must preserve the choice. Keep the strict v1 payload unchanged.
+
+**Given** Work has different local IDs, **when** starring Work on the first computer, **then** the other marks its own Work. Clearing that star propagates in reverse. Competing choices require review.
+
+Checks · [SYNC-008 outgoing](../tests/default-assignment.test.js) · [SYNC-008 incoming](../tests/default-assignment.test.js) · [SYNC-008 concurrent](../tests/default-assignment.test.js) · [SYNC-008 reviewed](../tests/default-assignment.test.js) · [SYNC-008 starring](../tests/default-assignment.test.js) · [paired](../tests/browser/domain_rules.py)

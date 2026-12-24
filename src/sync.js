@@ -121,6 +121,12 @@ export function sharing(api,model,queue,activate) {
     const linked=!!next.seen[author] || !!next.history[ack];
     if (!linked && body.deleted.some(id=>next.mapping[id])) return report('invalid');
     const ancestor=linked?common:blank();
+    // A v1 writer before 0.2.5 omits the star. Carry the last acknowledged
+    // value through its unrelated edits so a later explicit clear still works.
+    if (!Object.hasOwn(body,'assignmentDefault') && ancestor.assignmentDefault &&
+        body.containers.some(c=>c.id===ancestor.assignmentDefault)) {
+      body={...body,assignmentDefault:ancestor.assignmentDefault};
+    }
     const result=combine(ancestor,next.view,body);
     const remove=result.body.deleted.filter(id=>!next.view.deleted.includes(id) && next.mapping[id]);
     const old=next.conflicts.filter(c=>c.author!==author);

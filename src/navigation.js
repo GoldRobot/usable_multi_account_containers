@@ -118,7 +118,7 @@ export class Navigation {
 
   // Pure preview. The caller must recheck the token before async effects.
   // Never reuse a previous manual selection as the source for a new one.
-  plan(settings, tabId, token, {kind, target, host, mode}, associations = []) {
+  plan(settings, tabId, token, {kind, target, host, mode, useDefault}, associations = []) {
     const record = this.get(tabId, token);
     if (!record || token == null) throw new Error('The destination changed. Review it again.');
     if (!canReopen(record)) {
@@ -137,6 +137,10 @@ export class Navigation {
       const {host:name} = assignmentDraft(settings,host ?? current,mode);
       if (!winner([{host: name, mode, enabled: true}], current)) {
         throw new Error('Choose a rule covering the current destination.');
+      }
+      if (useDefault && (settings.assignmentDefault!==target ||
+          settings.assignments.some(r=>r.host===name && r.mode===mode))) {
+        throw Error('Choose a container explicitly before replacing an existing rule.');
       }
       settings = withAssignment(settings, {host: name, mode, target});
     } else {

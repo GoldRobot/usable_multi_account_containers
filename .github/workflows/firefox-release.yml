@@ -9,7 +9,7 @@ on:
       tag:
         description: Candidate version tag (tests only by default)
         required: true
-        default: v0.2.4
+        default: v0.2.5
         type: string
       publish_existing_tag:
         description: Publish this version after all checks pass
@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.2.4' }}
+  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.2.5' }}
 
 jobs:
   verify:
@@ -93,7 +93,7 @@ jobs:
         run: |
           python -u tests/browser/popup_loading.py --firefox "$FIREFOX" --addon dist/candidate/src
           python -u tests/browser/page_failure.py --firefox "$FIREFOX" --addon "dist/candidate/umac-${TAG#v}.xpi"
-      - name: Test domain previews, cleanup, backup and peer delivery
+      - name: Test default selection, domain previews, cleanup, backup and peer delivery
         shell: bash
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
@@ -219,7 +219,7 @@ jobs:
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
         run: python -u tests/browser/popup_loading.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
-      - name: Check domain previews and cleanup on the signed installation
+      - name: Check the default, Sync, domain previews and cleanup on the signed installation
         shell: bash
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
@@ -314,7 +314,15 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "target=$TAG" >> "$GITHUB_OUTPUT"
           notes="Experimental. Download the signed XPI and install it from about:addons. See docs/acceptance.md before relying on proxy isolation."
-          if [[ "$TAG" == v0.2.4 ]]; then
+          if [[ "$TAG" == v0.2.5 ]]; then
+            notes="In **Settings → Containers**, click the star next to a container to preselect it for new site assignments and **Assign and reopen**. Click its star again to clear it. You can choose a different target for any rule.
+
+          Existing assignments and routing for unassigned sites stay unchanged. Upgrades start with no default. Firefox Sync shares your choice between linked containers. Update both computers to 0.2.5 for this feature.
+
+          No new permissions are required. To check for updates, use **about:addons → gear → Check for Updates**.
+
+          $notes"
+          elif [[ "$TAG" == v0.2.4 ]]; then
             notes="**Domain and subdomains** now removes one leading www. when you add a UMAC assignment or use **Assign and reopen**. The preview shows the saved hostname before you commit. The rule covers the parent and sibling hosts. Choose **Exact host** for just the address you entered.
 
           Open **Site rules → Assignments → Review redundant rules** to inspect subdomain rules already covered by the same container. Check the surviving parent and select the rules to remove. Sync shares those removals when enabled.

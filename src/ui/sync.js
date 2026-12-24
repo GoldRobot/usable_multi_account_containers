@@ -1,5 +1,5 @@
 import {el,div,row,strong,note,button,field,check,select,call,status} from './common.js';
-import {named} from './model.js';
+import {named,destination} from './model.js';
 
 const details=(label,value)=>el('details',{},el('summary',{},label),
   el('pre',{},JSON.stringify(value,null,2)));
@@ -25,7 +25,7 @@ export function syncPanel(state,change) {
   const control=check('enabled','Sync settings with Firefox',sync.enabled,{id:'sync-enabled'});
   const notice=div('warning','Deleting a linked container on either device automatically closes its tabs on the other computer. Unsaved work, cookies, site data and Firefox assignments for that container are lost.');
   const summary=div('card stack',control,
-    note('Share site names and rules, containers, restrictions, proxy profile names and links, and both tab preferences. Proxy addresses and logins stay on this computer. Firefox site assignments stay local.'));
+    note('Share site names and rules, the default for new rules, containers, restrictions, proxy profile names and links, and both tab preferences. Proxy addresses and logins stay on this computer. Firefox site assignments stay local.'));
   panel.append(summary,notice);
   const setup=div('card stack');
   panel.append(setup);
@@ -53,8 +53,10 @@ export function syncPanel(state,change) {
     setup.append(row(button('Check local sync data',()=>change('syncRetry',{},'Checked the Firefox sync cache.'))));
     for (const c of sync.conflicts) {
       const resolve=choice=>change('syncResolve',{id:c.id,choice},'Decision saved.');
-      const text=value=>describe(value,settings,sync.mapping);
-      const target=c.group==='containerField'?c.key.split('/')[1]:c.group;
+      const isDefault=c.group==='preference' && c.key==='assignmentDefault';
+      const text=value=>isDefault ? (value ? destination(settings,sync.mapping[value]) : 'None') :
+        describe(value,settings,sync.mapping);
+      const target=isDefault?'Default for new rules':c.group==='containerField'?c.key.split('/')[1]:c.group;
       panel.append(div('card stack',strong('Choose a version · '+target),
         div('detail','This computer · '+text(c.local)),
         div('detail','Incoming · '+text(c.remote)),
@@ -106,7 +108,8 @@ export function syncPanel(state,change) {
       });
       const incoming=p.incoming;
       const counts=v=>v.assignments.length+' assignments, '+v.inheritance.length+' inheritance rules, '+
-        v.containers.length+' containers';
+        v.containers.length+' containers · Default for new rules · '+
+        (v.containers.find(c=>c.id===v.assignmentDefault)?.name??'None');
       review.replaceChildren(strong('Review changes'),
         note('Local · '+counts(p.local)),note(incoming?'Incoming · '+counts(incoming):'No incoming configuration in Firefox yet.'),
         note('Result · '+counts(p.proposed)),details('Local settings to share',p.local),

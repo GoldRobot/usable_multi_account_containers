@@ -22,7 +22,9 @@ const byId=(rows,id)=>rows.find(r=>r.id===id);
 
 // Strictly separate this transport from the backup format (which includes endpoints).
 export function validateSnapshot(body) {
-  fields(body,[...Object.keys(blank()),...prefs]);
+  const keys=[...Object.keys(blank()),...prefs];
+  if (Object.hasOwn(body,'assignmentDefault')) keys.push('assignmentDefault');
+  fields(body,keys);
   for (const k of Object.keys(blank())) check(Array.isArray(body[k]));
   for (const k of prefs) check(typeof body[k]==='boolean');
   const ids=new Set(body.deleted);
@@ -40,6 +42,8 @@ export function validateSnapshot(body) {
       typeof c.limit==='boolean' && (c.profileName===null || name(c.profileName)));
     ids.add(c.id);
   }
+  if (Object.hasOwn(body,'assignmentDefault') && body.assignmentDefault!==null)
+    check(!!byId(body.containers,body.assignmentDefault));
   for (const group of ['assignments','inheritance']) {
     const assign=group==='assignments';
     for (const r of body[group]) {
@@ -67,7 +71,7 @@ export function project(settings,meta,removed) {
   delete meta.deferredRemovals;
   for (const c of settings.containers) {
     if (c.missing) continue;
-    if (meta.unlinked?.includes(c.id) && !settings.assignments.some(r=>r.target===c.id)) continue;
+    if (meta.unlinked?.includes(c.id) && c.id!==settings.assignmentDefault && !settings.assignments.some(r=>r.target===c.id)) continue;
     let key=reverse.get(c.id);
     if (!key || deleted.has(key)) {
       key=crypto.randomUUID();
@@ -89,6 +93,14 @@ export function project(settings,meta,removed) {
   snapshot.containers.sort((a,b)=>(order.get(a.id)??Infinity)-(order.get(b.id)??Infinity));
   snapshot.deleted=[...deleted];
   for (const k of prefs) snapshot[k]=settings[k];
+  if (settings.assignmentDefault) {
+    snapshot.assignmentDefault=reverse.get(settings.assignmentDefault);
+  } else if (Object.hasOwn(last,'assignmentDefault')) {
+    // Loss of a local mapping alone cannot clear another computer's choice.
+    const key=last.assignmentDefault;
+    const available=settings.containers.some(c=>!c.missing && c.id===meta.mapping[key]);
+    snapshot.assignmentDefault=key && !deleted.has(key) && !available ? key : null;
+  }
   snapshot.assignments=settings.assignments.map(({id,host,mode,enabled,target})=>({
     id,host,mode,enabled,target:target===DEFAULT?DEFAULT:reverse.get(target)
   }));
@@ -170,6 +182,15 @@ export function combine(base,local,remote) {
   body.containers=containers;
   body.deleted=[...deleted];
 
+  // Resolve only after container deletions. A legacy writer has no opinion.
+  const live=id=>byId(containers,id)?.id??null;
+  if (Object.hasOwn(remote,'assignmentDefault')) {
+    body.assignmentDefault=choose('preference','assignmentDefault',live(base.assignmentDefault),
+      live(local.assignmentDefault),live(remote.assignmentDefault));
+  } else if (Object.hasOwn(local,'assignmentDefault')) {
+    body.assignmentDefault=live(local.assignmentDefault);
+  }
+
   for (const group of ['assignments','inheritance']) {
     const remaining=new Set(remote[group]),rows=[];
     for (const a of local[group]) {
@@ -202,7 +223,10 @@ export function resolveChoice(body,conflict,choice) {
       if (remote) {
         body.deleted=body.deleted.filter(k=>k!==key);
         body.containers.push(remote);
-      } else body.deleted.push(key);
+      } else {
+        body.deleted.push(key);
+        if (body.assignmentDefault===key) body.assignmentDefault=null;
+      }
     } else if (group==='profile') {
       const from=local,to=remote.to;
       if (body.profiles.some(n=>fold(n)===fold(to) && fold(n)!==fold(from)))

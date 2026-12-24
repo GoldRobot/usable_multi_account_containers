@@ -46,6 +46,14 @@ Lint fetches the pinned web-ext tool through npx if absent. The builder checks t
 5. Under **Site rules** add assignments or global inheritance entries. Enter a bare host. New rules and **Assign and reopen** default to **Domain and subdomains**. IP addresses and single labels use **Exact host**. Editing an existing rule preserves its match mode. Search, filter and select UMAC rows to edit, enable, disable or delete them in bulk. Review the confirmation before deleting a rule.
 6. Use **Rule tester** before navigating. It lists Firefox, UMAC assignment and UMAC inheritance matches separately, including inactive and disabled rules. It shows the winning route, network consequences and permitted one-time choices without contacting the destination.
 
+## Default container for new rules
+
+In **Settings → Containers**, click ☆ beside one container. The filled star ★ marks the **Default for new rules**. Click a different star to move it or the filled star to clear it. New installations and upgrades start with no star.
+
+For example, star Work and open **Add rule** or **Assign and reopen**. Work is already selected. Check the preview and save, or pick Personal for this rule. The next new rule still starts in Work. Unassigned sites keep their usual route. Reopen once, new tabs, edits, bulk actions and Firefox imports keep their previous behavior.
+
+Renaming a container keeps the star. Removing it clears the star. If the identity is unavailable, choose a container manually. A backup restores the star using the container mapping you confirm. Older backups restore without a default. With Firefox Sync enabled, update both computers to 0.2.5 or later to share this preference. Competing choices appear under **Firefox Sync**.
+
 ## Domain assignments and cleanup
 
 When adding a **Domain and subdomains** assignment in Settings or **Assign and reopen**, `www.example.org` saves as `example.org`. The struck-through prefix and preview show what will be saved. This also covers sibling hosts such as `mail.example.org`. Use **Exact host** for just `www.example.org`. The address you open stays intact. A conflicting parent or unsafe suffix blocks shortening. Existing assignments, edits, Firefox imports and inheritance keep their hostnames.
@@ -143,7 +151,7 @@ In **Backup & restore**, export local JSON and keep it private. It contains rule
 
 ## Share settings through Firefox Sync
 
-Sync is optional and starts off on every installation. It shares site names, assignment and inheritance rules, containers, restrictions, proxy names and links, and both tab preferences. Firefox assignments continue to take priority locally. UMAC keeps proxy endpoints, credentials, Firefox IDs, cookies and sessions out of shared settings.
+Sync is optional and starts off on every installation. It shares site names, assignment and inheritance rules, containers, restrictions, proxy names and links, the default for new rules and both tab preferences. Firefox assignments continue to take priority locally. UMAC keeps proxy endpoints, credentials, Firefox IDs, cookies and sessions out of shared settings.
 
 **Deleting a linked container on either computer automatically closes all its tabs on the other computer when the deletion arrives. Unsaved work is lost.** Firefox clears that container's site data and native assignments. Export settings on both computers before joining.
 

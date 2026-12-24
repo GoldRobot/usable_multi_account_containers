@@ -4,6 +4,12 @@ The GitHub repository is public. Anyone can download the XPI. Mozilla signs the 
 
 Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
 
+## Updating to 0.2.5
+
+Choose **about:addons → gear → Check for Updates** on each computer. Open **Settings → Containers** and click a star to choose the [default for new rules](../README.md#default-container-for-new-rules). Existing rules and ordinary navigation stay unchanged. Firefox Sync shares the starred container by its portable identity. Both computers need 0.2.5 to use the preference.
+
+The release checks exercise the editor, toolbar and two disposable Firefox profiles with simulated Sync delivery. Signed installation checks persistence after restart. The four live upgrade checks begin with signed 0.2.4 and verify that an upgrade leaves the preference unset.
+
 ## Updating to 0.2.4
 
 Use **about:addons → gear → Check for Updates**. Your saved rules, Firefox imports and permissions stay unchanged. New domain assignments in Settings and **Assign and reopen** drop one leading `www.` and show the result as you type. See [Domain assignments and cleanup](../README.md#domain-assignments-and-cleanup). Cleanup only removes rules you select. Enabled Sync shares those removals.

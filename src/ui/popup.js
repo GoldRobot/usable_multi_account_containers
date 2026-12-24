@@ -1,6 +1,7 @@
 import {$, el, div, row, strong, note, button, field, input, select, ruleMode, call, status, result} from "./common.js";
 import {named, nameOf} from "./model.js";
 import {hostOf} from "../routing.js";
+import {assignmentDraft} from "../domain-rules.js";
 import {assignmentPreview} from "./domain-rules.js";
 
 const content = $("#content");
@@ -29,7 +30,7 @@ function reopen(current, host) {
   const draft = assignmentPreview(settings,assignHost,mode);
   const target = select("target",[["","Choose a container"],...containerChoices],"",{"aria-label":"Assignment target"});
   const preview = el("div",{"aria-live":"polite",class:"preview"});
-  let planned;
+  let planned, explicit = false;
   const assign = button("Assign and reopen",()=>{
     if (planned) execute("execute",{token,command:planned});
   },"primary",{id:"assign",disabled:true});
@@ -39,8 +40,20 @@ function reopen(current, host) {
     assign.disabled = true;
     const seq = ++generation;
     preview.replaceChildren();
-    if (!target.value || !assignHost.value || !assignHost.validity.valid) return;
-    const command = {kind:"assign",target:target.value,mode:mode.value,host:assignHost.value.trim()};
+    const raw = assignHost.value.trim();
+    const useDefault = !explicit && !!settings.assignmentDefault;
+    if (useDefault) {
+      // Never arm an implicit replacement, even for a disabled rule.
+      target.value = "";
+      if (raw && assignHost.validity.valid) {
+        const name = assignmentDraft(settings,raw,mode.value).host;
+        if (!settings.assignments.some(r=>r.host===name && r.mode===mode.value))
+          target.value = settings.assignmentDefault;
+      }
+    }
+    if (!target.value || !raw || !assignHost.validity.valid) return;
+    const command = {kind:"assign",target:target.value,mode:mode.value,host:raw,
+      revision:current.revision,useDefault};
     try {
       const decision = await call("plan",{tabId,menu,token,command});
       if (seq !== generation) return;
@@ -51,7 +64,9 @@ function reopen(current, host) {
       if (seq === generation) preview.replaceChildren(div("warning",e.message));
     }
   }
-  for (const element of [assignHost,mode,target]) element.oninput = update;
+  assignHost.oninput = mode.oninput = update;
+  target.oninput = ()=>{ explicit = true; update(); };
+  if (settings.assignmentDefault && current.kind!=="once" && !current.readOnly) update();
   return div("stack",
     current.kind==="assign" ? null : once.length ? div("row actions",onceTarget,one) : note("No named container currently permits Reopen once."),
     current.kind==="once" || current.readOnly ? null : el("details",{class:"section",open:current.kind==="assign"},el("summary",{},"Assign and reopen"),

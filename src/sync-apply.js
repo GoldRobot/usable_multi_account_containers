@@ -65,7 +65,9 @@ function materialize(previous,meta,body,renames) {
     }
     return {...r,target};
   });
-  return validate({version:1,profiles,containers,assignments,inheritance:body.inheritance,
+  const target=meta.mapping[body.assignmentDefault];
+  const assignmentDefault=target && !lookup(target)?.missing ? target : undefined;
+  return validate({version:1,profiles,containers,assignments,assignmentDefault,inheritance:body.inheritance,
     keepOriginalTab:body.keepOriginalTab,keepEmptyDestinationTabs:body.keepEmptyDestinationTabs});
 }
 

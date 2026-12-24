@@ -29,7 +29,12 @@ export function readRevisions(data) {
       text+=part;
     }
     try {
-      const body=validateSnapshot(JSON.parse(text));
+      const body=JSON.parse(text);
+      // Older versions require exactly the original v1 payload fields. The
+      // optional head field travels atomically with the referenced revision.
+      if (Object.hasOwn(body,'assignmentDefault')) return {status:'invalid'};
+      if (Object.hasOwn(head,'assignmentDefault')) body.assignmentDefault=head.assignmentDefault;
+      validateSnapshot(body);
       revisions.push({author,seq:head.seq,seen:head.seen,body});
     } catch {return {status:'invalid'};}
   }
@@ -61,9 +66,10 @@ export async function publish(area,meta,body) {
   // A crash after committing the head can leave the local counter one behind.
   const seq=Math.max(meta.seen[meta.device]??0,data[key]?.seq??0)+1;
   const prefix=partPrefix(meta.device,seq);
-  const chunks=split(validateSnapshot(body));
+  const {assignmentDefault=null,...payload}=validateSnapshot(body);
+  const chunks=split(payload);
   const parts=Object.fromEntries(chunks.map((s,i)=>[prefix+i,s]));
-  const head={format,seq,parts:chunks.length,seen:meta.seen};
+  const head={format,seq,parts:chunks.length,seen:meta.seen,assignmentDefault};
   const next={...data,...parts,[key]:head};
   const sizes=Object.keys(next).map(k=>new TextEncoder().encode(k).length+jsonBytes(next[k]));
   if (sizes.length>512 || sizes.some(n=>n>8192) || sizes.reduce((a,b)=>a+b,0)>102400)

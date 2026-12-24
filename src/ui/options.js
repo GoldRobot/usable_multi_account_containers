@@ -3,7 +3,7 @@ import {assignmentPreview,cleanupReview} from "./domain-rules.js";
 import {syncPanel} from "./sync.js";
 import {firefoxRows,conflicts,removal,importSummary} from "./firefox-import.js";
 import {$, el, div, row, strong, note, button, field, input, check, select, ruleMode, call, status, result} from "./common.js";
-import {DEFAULT, modes, modeName, named, targets, nameOf, profileOf, users,
+import {DEFAULT, modes, modeName, named, targets, nameOf, destination, profileOf, users,
         credentialNeeded, assignmentRows, searchRules, patchRules, profileFromFields} from "./model.js";
 
 $("#extension-version").textContent = "Version " + browser.runtime.getManifest().version;
@@ -292,7 +292,7 @@ function editRule(old) {
     creating ? assignmentPreview(settings,host,mode) : null,
     note("Enter a host only. Use exact matching for IP addresses and single-label hosts."),
     field("Match",mode),
-    ...(assigning ? [field("Open in",select("target",[["","Choose a container"],...choices],old?.target,{required:true}))] : []),
+    ...(assigning ? [field("Open in",select("target",[["","Choose a container"],...choices],old ? old.target : settings.assignmentDefault,{required:true}))] : []),
     enabled
   ],"Save rule", fields => {
     const rule = {id:old?.id ?? crypto.randomUUID(),host:fields.host.trim(),mode:fields.mode,enabled:!!fields.enabled};
@@ -328,8 +328,17 @@ function deleteRules(ids) {
 function containers() {
   const panel = div("stack",heading("Containers","Firefox keeps each container’s cookies and site data separate. Editing its appearance keeps that data.",
     button("Create container",()=>identity(),"primary",{id:"new-container"})));
+  panel.append(note("Star one container to preselect it for new assignments. Click its star again to clear it. Unassigned sites keep their usual route."));
   for (const c of settings.containers) {
-    const title = row(el("span",{class:"dot","data-color":c.color}),strong(nameOf(settings,c.id)));
+    const selected = settings.assignmentDefault===c.id;
+    const label = (selected ? "Clear default for new rules" : "Set as default for new rules") + " · " + destination(settings,c.id);
+    const star = c.missing ? null : button(selected ? "★" : "☆",async()=>{
+      await save({assignmentDefault:selected ? null : c.id});
+      // Rendering replaces the card. Keep keyboard focus on the same identity.
+      content.querySelector('[data-container="'+CSS.escape(c.id)+'"] [data-default]')?.focus();
+    },"star",{"data-default":"","aria-pressed":String(selected),"aria-label":label,title:label});
+    const title = row(star,el("span",{class:"dot","data-color":c.color}),strong(nameOf(settings,c.id)),
+      selected ? el("span",{class:"default-label"},"Default for new rules") : null);
     const details = div("stack small",title,note(profileOf(settings,c.profileId) + " · " + (c.limit ? "Limited" : "Unlimited")));
     const problem = network(settings,c.id).blocked;
     if (problem) details.append(div("blocked","Blocked · " + problem));

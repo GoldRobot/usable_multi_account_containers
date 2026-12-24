@@ -29,7 +29,7 @@ def install(b, win, xpi, addon_id=ID):
     require(result == "installed", f"Firefox declined the signed install: {result}")
 
 
-def check_install(b, win, version, rule, *, seed=False, check_label=False):
+def check_install(b, win, version, rule, *, seed=False, check_label=False, seed_default=False):
     js = """(async () => {
         const {AddonManager:M} = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
         const a = await M.getAddonByID(%s);
@@ -55,12 +55,20 @@ def check_install(b, win, version, rule, *, seed=False, check_label=False):
         print('PASS: Settings shows', label, flush=True)
     state = b.message(op='state')
     s = state['settings']
+    supports_default = tuple(map(int, version.split('.'))) >= (0, 2, 5)
     if seed:
+        require(not s.get('assignmentDefault'), 'Fresh profile unexpectedly selected a default')
         rule['target'] = next(c['id'] for c in s['containers'] if not c.get('missing'))
+        if supports_default and seed_default:
+            s['assignmentDefault'] = rule['target']
         s['assignments'].append(rule)
         s = b.message(op='save', settings=s, revision=state['revision'])['settings']
     require(any(rule.items() <= a.items() for a in s['assignments']),
             'The disposable profile lost its test rule or changed its target')
+    if supports_default:
+        expected = rule['target'] if seed_default else None
+        require(s.get('assignmentDefault') == expected, 'Unexpected new-rule default')
+        print('PASS: new-rule default', 'retained by identity' if seed_default else 'unset on upgrade', flush=True)
     if not seed and tuple(map(int, version.split('.'))) >= (0, 2, 2):
         def visible():
             return b.evaluate(b.ui, """(() => {
@@ -93,14 +101,14 @@ def run(ff, xpi, profile, *, upgrade=None, rule_enabled=True):
     with browser_process(ff, profile, browser_uuid) as b:
         win = browser_window(b)
         install(b, win, xpi)
-        check_install(b, win, version, rule, seed=True)
+        check_install(b, win, version, rule, seed=True, seed_default=not upgrade)
         if upgrade:
             b.call('browsingContext.close', context=b.ui)
             version = upgrade(b, win)
             check_install(b, win, version, rule, check_label=True)
     print('Restarting Firefox in the same profile without installing anything.', flush=True)
     with browser_process(ff, profile, browser_uuid, restart=True) as b:
-        check_install(b, browser_window(b), version, rule, check_label=bool(upgrade))
+        check_install(b, browser_window(b), version, rule, check_label=bool(upgrade), seed_default=not upgrade)
 
 
 if __name__ == '__main__':

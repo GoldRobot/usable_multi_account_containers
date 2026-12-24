@@ -59,3 +59,13 @@ Review visible UMAC assignments on demand against the full list. Only an enabled
 **Given** a parent, child and grandchild assigned to Work, **when** both narrower rules are selected, **then** show Work on the surviving parent for both. If the child points to Personal instead, neither rule is redundant.
 
 Checks · [SET-007 review](../tests/domain-rules.test.js) · [SET-007 selected](../tests/domain-rules.test.js) · [SET-007 stale](../tests/domain-rules.test.js) · [SET-007 cleanup](../tests/domain-rules.test.js) · [trial](../tests/browser/domain_rules.py) · [paired](../tests/browser/domain_rules.py)
+
+## SET-008 Default for new rules
+
+Choose one available named container with the star in Containers. Selecting another moves the star. Pressing the filled star clears it. Start without a default, including on upgrade. Preserve the identity across renames and restarts. A removal clears it even when an existing rule retains the missing target. Backups use the reviewed identity mapping, with no default in older files. See [sharing](sync.md#sync-008-default-container) and [the approved behavior](changes/default-assignment.md).
+
+Prefill new assignments and the toolbar, tab and link **Assign and reopen** previews. Keep the selection editable and require an explicit save. Recheck the revision and target. Never replace or enable an existing rule through a preselection. Preserve the www guard, existing edits, bulk choices, Firefox copies, inheritance, New tab, Reopen once and automatic routing.
+
+**Given** Work is starred, **when** saving a new assignment to Personal, **then** the saved rule targets Personal and the next new rule starts in Work. A disabled assignment with the same host and mode still requires an explicit replacement.
+
+Checks · [SET-008 optional](../tests/default-assignment.test.js) · [SET-008 backup](../tests/default-assignment.test.js) · [SET-008 automatic](../tests/default-assignment.test.js) · [SET-008 tab](../tests/default-assignment.test.js) · [trial](../tests/browser/domain_rules.py) · [check_install](../tests/browser/signed_install.py)

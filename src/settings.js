@@ -57,7 +57,7 @@ const tabDefaults = {keepOriginalTab:true, keepEmptyDestinationTabs:true};
 export const empty = () => ({version:1, ...tabDefaults, containers:[], profiles:[], assignments:[], inheritance:[]});
 
 export function validate(data, importing = false) {
-  fields(data, 'version keepOriginalTab keepEmptyDestinationTabs containers profiles assignments inheritance');
+  fields(data, 'version assignmentDefault keepOriginalTab keepEmptyDestinationTabs containers profiles assignments inheritance');
   // Upgrades and older backups may lack either preference.
   const {keepOriginalTab, keepEmptyDestinationTabs} = {...tabDefaults, ...data};
   check(typeof keepOriginalTab === 'boolean' && typeof keepEmptyDestinationTabs === 'boolean');
@@ -79,8 +79,14 @@ export function validate(data, importing = false) {
   const assignments = validateRules(data.assignments);
   for (const r of assignments) check(r.target === DEFAULT || ids.has(r.target),
     'An assignment lacks a container mapping.');
-  return {version:1, keepOriginalTab, keepEmptyDestinationTabs, containers, profiles, assignments,
+  const result={version:1, keepOriginalTab, keepEmptyDestinationTabs, containers, profiles, assignments,
     inheritance:validateRules(data.inheritance,false)};
+  if (data.assignmentDefault!=null) {
+    check(containers.some(c=>!c.missing && c.id===data.assignmentDefault),
+      'Choose an available named container for new rules.');
+    result.assignmentDefault=data.assignmentDefault;
+  }
+  return result;
 }
 
 export function reconcile(settings, identities) {
@@ -92,7 +98,9 @@ export function reconcile(settings, identities) {
   });
   for (const c of prior.values()) if (settings.assignments.some(r=>r.target===c.id) || c.profileId || c.limit)
     containers.push({...c,missing:true});
-  return validate({...settings,containers});
+  // A deleted identity may remain as a blocked rule target, never as a suggestion.
+  const assignmentDefault=containers.find(c=>!c.missing && c.id===settings.assignmentDefault)?.id;
+  return validate({...settings,containers,assignmentDefault});
 }
 
 export function backup(settings) {
@@ -107,6 +115,8 @@ export function preview(old, data) {
   const changes = ['Replace all rules and profiles. Unmapped Firefox identities and site data remain.'];
   changes.push('Keep original tab when switching containers · '+(clean.keepOriginalTab?'on':'off'));
   changes.push('Keep empty destination tabs open · '+(clean.keepEmptyDestinationTabs?'on':'off'));
+  const preferred=clean.containers.find(c=>c.id===clean.assignmentDefault);
+  changes.push('New rule default · '+(preferred ? preferred.name+' · use its chosen mapping' : 'None'));
   for (const key of ['assignments','inheritance','profiles']) {
     changes.push(key+' · '+old[key].length+' → '+clean[key].length);
     for (const row of clean[key]) {
@@ -157,7 +167,8 @@ export async function restore(old, data, mapping, identities, commit) {
     check(!collisions && !retain.some(p=>clean.profiles.some(q=>q.name.toLowerCase()===p.name.toLowerCase())),
       'A retained container uses a conflicting profile. Explicitly map that container or resolve the profile first.');
     const assignments = clean.assignments.map(r=>({...r,target:r.target===DEFAULT?DEFAULT:map.get(r.target)}));
-    const next = reconcile({...clean, assignments, containers:[...kept,...mapped],
+    const assignmentDefault=map.get(clean.assignmentDefault);
+    const next = reconcile({...clean, assignmentDefault, assignments, containers:[...kept,...mapped],
       profiles:[...retain,...clean.profiles]},await identities.query({}));
     check(mapped.every(c=>next.containers.some(x=>x.id===c.id && !x.missing)), 'Container disappeared. Review mappings.');
     await commit(next);

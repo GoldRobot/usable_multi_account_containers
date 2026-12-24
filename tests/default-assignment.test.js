@@ -81,11 +81,13 @@ test('SET-008 tab and link menu previews use the star with the original routing 
     await h.api.menus.onClicked.fire({menuItemId:'assign',linkUrl},h.tabs.get(1));
     const view=[...h.tabs.values()].at(-1);
     const menu=view.url.split('#')[1];
-    const current=await h.message('current',{menu});
+    const sender={tab:view,url:view.url};
+    const current=await h.message('current',{menu},sender);
+    assert.ok(!current.error,current.error);
     assert.equal(current.settings.assignmentDefault,'W');
     const command={kind:'assign',target:'W',mode:'domain',host:'example.org',
       useDefault:true,revision:current.revision};
-    const plan=await h.message('plan',{menu,token:current.token,command});
+    const plan=await h.message('plan',{menu,token:current.token,command},sender);
     assert.equal(plan.routes[0].target,'W');
   }
   assert.equal((await h.state()).settings.assignments.length,1);
