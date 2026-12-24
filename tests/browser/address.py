@@ -67,7 +67,15 @@ def rules(browser, lab, win, ctx, observe):
             follow(browser, source, 'b')
         else:
             submit(browser, win, dest)
-        _, end = tab_for(browser, dest, owner, foreground=not new_tab)
+        try:
+            _, end = tab_for(browser, dest, owner, foreground=not new_tab)
+        except AssertionError:
+            # Report only synthetic request paths, endpoints and container IDs.
+            recent = [(r['path'], r['endpoint']) for r in lab.hits()[start:] if r['kind'] == 'request']
+            active = browser.evaluate(browser.ui, """browser.tabs.query({active:true,currentWindow:true})
+                .then(([t])=>[t.cookieStoreId,t.status])""")
+            print('Expected', path, owner, 'active', active, 'requests', recent, file=sys.stderr)
+            raise
         if new_tab:
             require(end != source, 'Expected a separate tab for the link')
         endpoint = 'C' if owner == 'default' else owner
@@ -86,18 +94,20 @@ def rules(browser, lab, win, ctx, observe):
     new_tab()
     default = check('other', 'fresh', 'default')
     default = check('other', 'existing', 'default', default)
-    # Work starts with the limit off. The first request must use A even
-    # when the link opens in another tab or an assigned page redirects.
+    # Use the same assigned starting page for both settings. A transfer
+    # leaves the original in place, while an unrestricted click navigates it.
+    limit(True)
+    check('other', 'limited-tab', 'default', ctx, new_tab=True)
+    check('other', 'limited-click', 'default', ctx, click=True)
+    limit(False)
     check('other', 'unmatched-tab', 'A', ctx, new_tab=True)
     ctx = check('other', 'unmatched-click', 'A', ctx, click=True)
     ctx = check('other', 'unmatched-typed', 'A', ctx)
     submit(browser, win, lab.url('a', 'release-unmatched-hop'))
     _, ctx = tab_for(browser, lab.url('other', 'unmatched-hop'), 'A', foreground=True)
     expected.extend([('release-unmatched-hop', 'A'), ('unmatched-hop', 'A')])
-    ctx = check('a', 'home', 'A', ctx)
+    ctx = check('a', 'after-redirect', 'A', ctx)
     limit(True)
-    check('other', 'limited-tab', 'default', ctx, new_tab=True)
-    check('other', 'limited-click', 'default', ctx, click=True)
     ctx = check('shared', 'inherit', 'A', ctx)
     assign_shared(browser, lab)
     ctx = check('shared', 'home', 'A', ctx)
