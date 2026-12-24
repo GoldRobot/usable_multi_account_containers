@@ -1,6 +1,6 @@
 # Keep unmatched destinations in an unrestricted container
 
-**Status** · Decided on 2026-12-25
+**Status** · Decided and implemented on 2026-12-25
 
 **Requirements** · [ROUTE-003](../routing.md#route-003-automatic-priority), [ROUTE-004](../routing.md#route-004-sources-and-redirects), [ROUTE-005](../routing.md#route-005-explicit-commands) and [NET-001](../network.md#net-001-route-and-isolation)
 
@@ -25,3 +25,9 @@ Keep the existing per-container setting, including the unchecked default, saved 
 1. Reproduce the mismatch in the executable priority table, route decisions and request controller. Cover both switch states, opener identity, redirects, explicit exceptions and a missing proxy.
 2. Change the shared automatic decision and its explanation. Keep manual commands, private window exclusion, downloads without tabs and proxy checks unchanged. Update the editor, user guide and Windows checklist.
 3. Exercise real link clicks and typed addresses in disposable Firefox profiles on Linux and Windows. Check container IDs and observed network endpoints. Keep the existing download and tab transfer checks by explicitly configuring the intended routing.
+
+## Results
+
+The original 290 Node tests passed on 0.2.7. Before changing the router, the new link, tab, address and priority examples failed. After the change, `npm test` passed all 298 checks. The [Linux and Windows spec checks](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51670526918) also passed the Python browser harness and release tests. Local `npm run lint` and `python3 tools/build.py` passed.
+
+The [first Firefox run](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51670526856) stopped before clicking the test XPI. Release 0.1.7 had moved off the first page of the GitHub release list. The [click trial](../../tests/browser/release_clicks.py) now opens the selected release page directly. It still clicks the actual asset and checks both requests, focus, history, unsaved text and the remaining tabs. See the [verification branch runs](https://github.com/GoldRobot/usable_multi_account_containers/actions/workflows/firefox-release.yml?query=branch%3Averify%2Flimit-designated-sites) for the browser results. Branch runs do not sign or publish.
