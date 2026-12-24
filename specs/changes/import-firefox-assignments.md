@@ -4,15 +4,15 @@
 
 **Owner decisions** · Copy selected Firefox assignments to **Site rules → Assignments**. Never change inheritance rules. Ask separately for each conflict. Import is copy-only. Show two explicit import modes and a separate removal action. Use a green background for Firefox rows with any matching UMAC rule and yellow for rows with none. The built-in Rule Tester supplies the color and distinguishes Firefox rules from UMAC rules.
 
-**Requirements** · Proposed IMPORT-001 through IMPORT-006 touch [ROUTE-001 through ROUTE-005](../routing.md), [SET-001 and SET-003](../settings.md), [NET-001 and NET-002](../network.md) and [SYNC-001, SYNC-003, SYNC-006 and SYNC-007](../sync.md). The routing switch and any proposed exception to ROUTE-002's read-only policy require approval before implementation.
+**Requirements** · Proposed IMPORT-001 through IMPORT-004 and IMPORT-006 touch [ROUTE-001 through ROUTE-005](../routing.md), [SET-001 and SET-003](../settings.md), [NET-001 and NET-002](../network.md) and [SYNC-001, SYNC-003, SYNC-006 and SYNC-007](../sync.md). Any exception to ROUTE-002's read-only policy requires approval before implementation. IMPORT-005 is deferred to [NiceToHave](../../docs/NiceToHave.md).
 
 ## Problem and scope
 
 Firefox's native assignments are local. UMAC already reads them and displays them in Settings. Copying them into UMAC lets the user edit, back up and optionally sync these rules. Import is manual. No action runs on installation or upgrade, and subsequent Firefox changes never update an imported rule automatically.
 
-Use ordinary **Open in** assignments and keep the existing [routing order](../routing.md#route-003-automatic-priority) by default. Keep the current rule, backup and sync formats. No new priority field or assignment type.
+Use ordinary **Open in** assignments and keep the existing [routing order](../routing.md#route-003-automatic-priority). Keep the current rule, backup and sync formats. No new priority field or assignment type.
 
-**Given** the default routing settings, Firefox sends `example.org` to Work, an inheritance rule covers the site and the current tab is in Personal, **when** the user copies the rule, **then** Firefox still selects Work. If the Firefox original is later removed independently, a Personal tab stays in Personal because inheritance wins. Starting in No Container uses the imported Work assignment.
+**Given** Firefox sends `example.org` to Work, an inheritance rule covers the site and the current tab is in Personal, **when** the user copies the rule, **then** Firefox still selects Work. If the Firefox original is later removed independently, a Personal tab stays in Personal because inheritance wins. Starting in No Container uses the imported Work assignment.
 
 ### IMPORT-001 · Compare and import individual assignments
 
@@ -57,32 +57,17 @@ Compare against the mode selected by the import button. Never replace by default
 
 ### IMPORT-003 · Keep import and removal separate
 
-Both import actions read native assignments. Neither may set, update or remove native assignments, containers or site data. There is no cleanup checkbox, automatic deletion or background mirroring. Repeated imports, cancellation, failure, syncing the copies and restarting must leave the originals alone. Existing SYNC-004 behavior for a separate, explicit linked container deletion is unchanged. By default, Firefox's own assignments continue to win, including when Firefox Multi-Account Containers is disabled. A later change in Firefox does not edit the UMAC copy. Reopening the importer shows the new comparison.
+Both import actions read native assignments. Neither may set, update or remove native assignments, containers or site data. There is no cleanup checkbox, automatic deletion or background mirroring. Repeated imports, cancellation, failure, syncing the copies and restarting must leave the originals alone. Existing SYNC-004 behavior for a separate, explicit linked container deletion is unchanged. Firefox's own assignments continue to win, including when Firefox Multi-Account Containers is disabled. A later change in Firefox does not edit the UMAC copy. Reopening the importer shows the new comparison.
 
 If a parent Firefox assignment still covers a child after the child’s original is removed elsewhere, the parent can still override the imported rule. The preview should identify overlapping Firefox and inheritance rules. When predicting the winner, reuse the rule tester.
 
-**Removal proposal for review** · The separate **Remove rule** button would modify the local Firefox assignment. Confirm the hostname, scope, container and expected routing impact, including any parent that would take over. Warn when there is no UMAC copy. Recheck the exact stored entry before removal and verify the outcome afterwards. Firefox removes by hostname alone. Never delete a parent in place of a child, a UMAC rule or the container. Stop on changed data or failure. No bulk or remote removal. The option to ignore Firefox assignments requires no removal.
+**Removal proposal for review** · The separate **Remove rule** button would modify the local Firefox assignment. Confirm the hostname, scope, container and expected routing impact, including any parent that would take over. Warn when there is no UMAC copy. Recheck the exact stored entry before removal and verify the outcome afterwards. Firefox removes by hostname alone. Never delete a parent in place of a child, a UMAC rule or the container. Stop on changed data or failure. No bulk or remote removal.
 
 ### IMPORT-004 · Two computers
 
 With sync off, the copy stays local. With sync on, preview that the imported sites will be shared. Flag any previously unlinked target that would join sync under the existing [container mapping rules](../../src/shared.js). Its proxy details stay local. Keep routes with missing required proxies blocked.
 
-A local save cannot confirm receipt. Show sync errors separately. On the other computer, Firefox assignments retain priority by default. Only standard UMAC records participate in sync. Respect the existing read-only pause. No raw native records, local IDs or cleanup instructions travel with the copied rules.
-
-### IMPORT-005 · Optional switch for UMAC routing, proposed for review
-
-**Use Firefox assignments in UMAC** would start on, including after an upgrade. Keep this preference local to each installation, outside the shared configuration. Turning it off would leave all native entries visible for comparison and import. Turning it on would immediately restore priority for the current Firefox entries. Neither action would change Firefox preferences or write an assignment.
-
-| Switch | Automatic routing inside UMAC |
-| --- | --- |
-| On | Firefox assignment → applicable inheritance → UMAC assignment → No Container |
-| Off | Applicable inheritance → UMAC assignment → No Container |
-
-Keep the full list for display and use the selected policy in the [routing decision](../../src/routing.js), rule tester, popup, menus, redirects, explicit actions and [default-store download proxy selection](../../src/events.js). A named download retains its actual store's proxy. Preserve container restrictions and missing-proxy blocks. Show when ignoring a rule would change a proxy route. Never present an ignored Firefox entry as the winner. Invalidate stale previews when the switch changes.
-
-**Limit** · Only UMAC's decisions change. Firefox can independently switch tabs when [browser-driven switching](https://bugzilla.mozilla.org/show_bug.cgi?id=2099699#c10) is enabled. Other extensions can also enforce assignments. UMAC cannot guarantee browser-wide suppression. Do not repeatedly reopen tabs to fight another routing decision.
-
-**Given** Firefox assigns a site to Work and UMAC assigns it to Personal without inheritance, **when** the switch is off, **then** UMAC selects Personal and the Firefox record remains visible. Turning it back on selects Work without restoring a backup.
+A local save cannot confirm receipt. Show sync errors separately. On the other computer, Firefox assignments retain priority. Only standard UMAC records participate in sync. Respect the existing read-only pause. No raw native records, local IDs or cleanup instructions travel with the copied rules.
 
 ### IMPORT-006 · Use the built-in Rule Tester for highlighting
 
@@ -97,9 +82,9 @@ For each tested hostname, return separate structured results and label them in t
 | UMAC inheritance | Matching saved hosts, scopes and enabled states | Yes |
 | Effective route | Winning source, reason, actual target and proxy or block | No |
 
-After a successful check, a row is green if either UMAC match list contains an entry and yellow if both are empty. Report disabled, overridden and inapplicable matches separately from the active winner. A disabled rule never directs traffic. An inherited destination still requires an eligible named source. Changing the source container or ignoring Firefox assignments may change the winner without changing the row color. A tester failure shows **Unable to check** with a retry option and uses neither result color.
+After a successful check, a row is green if either UMAC match list contains an entry and yellow if both are empty. Report disabled, overridden and inapplicable matches separately from the active winner. A disabled rule never directs traffic. An inherited destination still requires an eligible named source. A change in the winning route does not by itself change the row color. A tester failure shows **Unable to check** with a retry option and uses neither result color.
 
-**Given** Firefox assigns `mail.example.org` to Work, **when** the tester also finds the UMAC domain rule `example.org` → Personal, **then** show both sources, identify Firefox as the default winner and color the row green. Removing the UMAC rule makes the row yellow even though the same Firefox assignment still wins.
+**Given** Firefox assigns `mail.example.org` to Work, **when** the tester also finds the UMAC domain rule `example.org` → Personal, **then** show both sources, identify Firefox as the winner and color the row green. Removing the UMAC rule makes the row yellow even though the same Firefox assignment still wins.
 
 Evaluate the visible rows together against a consistent settings revision. Discard stale results after edits or incoming changes. Keep this comparison in the offline tester. Do not fetch sites, perform DNS lookups, open tabs or add extra work to each navigation.
 
@@ -117,8 +102,7 @@ Evaluate the visible rows together against a consistent settings revision. Disca
 | IMPORT-003 | Work in Firefox and Personal by inheritance | Copy, navigate and restart with Mozilla's extension disabled | Firefox still selects Work. Its original scope and target are unchanged | Firefox priority trial |
 | IMPORT-003 | The original is later removed by the test harness | Navigate from Personal and from No Container | Personal inherits. No Container uses the Work assignment. Check the actual proxy | Routing and browser tests |
 | IMPORT-004 | Different local IDs and a conflicting native assignment on the other computer | Deliver a shared rule | Correct mapping. The peer's Firefox rule wins. No remote cleanup | Two-profile Firefox trial with simulated delivery |
-| IMPORT-005 (proposed) | Firefox and UMAC disagree, with browser switching and Mozilla's extension off | Toggle, navigate, test proxy and restart | Decision changes reversibly. Native entries stay identical. Also test browser switching on to document the boundary | Linux and Windows Firefox trials |
-| IMPORT-006 | Firefox is the only match | Test the hostname in both views | Firefox wins by default. The Firefox row stays yellow and says **No UMAC match** | Tester and list integration |
+| IMPORT-006 | Firefox is the only match | Test the hostname in both views | Firefox wins. The Firefox row stays yellow and says **No UMAC match** | Tester and list integration |
 | IMPORT-006 | Firefox Work and UMAC Personal both match | Compare both views and then remove only the UMAC match | Both sources identified. Green becomes yellow while the winner stays Work | Tester and list integration |
 | IMPORT-006 | A newer test finishes before an older batch | Render the list | Only the current revision sets the colors. No browser navigation or DNS requests | Background and UI tests |
 
