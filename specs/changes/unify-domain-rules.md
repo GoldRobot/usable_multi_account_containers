@@ -1,42 +1,47 @@
-# One domain rule with explicit exceptions
+# Suggest a shorter hostname and review redundant assignments
 
-**Status** · Proposed for review. Only the boundary test exercises current behavior.
+**Status** · Scope decided. Proposed behavior for review before implementation.
 
-**Requirements** · Propose SET-006 alongside [SET-001 and SET-005](../settings.md). Preserve [ROUTE-001 through ROUTE-003](../routing.md), [Firefox imports and Rule Tester](../firefox-import.md) and [sync](../sync.md).
+**Owner decision** · 2026-12-25. Select B and D. Suggest dropping the leading `www.` when creating a domain rule. On request, review **all** redundant UMAC subdomain assignments to the same container, including hosts without `www.`. Never remove a rule automatically.
 
-**Decision requested** · Offer a shorter domain when creating a rule. Require a deliberate choice before extending its coverage. Leave existing rules alone until the user reviews them.
+**Requirements** · Proposed SET-006 and SET-007. Preserve [SET-001 and SET-005](../settings.md), [host matching and priority](../routing.md), [Firefox assignments and Rule Tester](../firefox-import.md) and [sync](../sync.md).
 
-## Problem and scope
+## SET-006 · B · Suggest a shorter hostname
 
-With two enabled **Domain and subdomains** assignments to Work, `youtube.com` already covers everything under `www.youtube.com`. Removing the narrower rule keeps the same destination today. Keeping only the parent also means future edits to that parent will affect `www`.
+When creating a UMAC assignment in **Settings → Site rules → Assignments** or **Assign and reopen**, keep the original hostname in the field. For **Domain and subdomains**, show an inline action such as **Use example.org** beside `www.example.org`. Explain that this would also cover `example.org` and siblings such as `mail.example.org`, which may then use a different container and proxy.
 
-A lone `www.example.org` rule is different. Changing it to `example.org` adds the base host and siblings such as `mail.example.org`. That can change the container, cookies in use and required proxy.
+- Choosing the suggestion updates the draft and refreshes the preview. Only the normal save action commits it. Ignoring the suggestion keeps the original scope. Reopening still uses the original URL.
+- Normalize case, Unicode and the final DNS dot first. Remove one complete leading `www.` label only. Preserve all remaining labels. Suppress the suggestion for exact mode, IP addresses, single labels, public or private suffixes and any parent that cannot be checked offline.
+- When the proposed parent already has a domain assignment, show its state and destination. The suggestion must never overwrite or enable it. Leave the narrower rule available as an exception. Keep ordinary duplicate checks and manual edits unchanged.
+- Leave existing rules, Firefox imports, inheritance and proxy hostnames alone. Do not change the shared hostname matcher or add a new confirmation to imports.
 
-## Proposed behavior
+## SET-007 · D · Review redundant rules
 
-1. **Suggest a shorter rule.** In Settings and **Assign and reopen**, offer **Use example.org** next to `www.example.org` in domain mode. Show the added coverage inline. Preserve the original until selected. Remove only one complete leading `www.` label. Keep `www2`, `mail`, `m` and internal `www` labels intact. Never change the URL or the shared host normalizer, which also handles proxy endpoints.
-2. **Reuse existing assignments.** If the chosen domain already has the same enabled target, offer **Use existing rule** without creating a duplicate. Compare container IDs, even when two containers share a proxy. Show a different target, a disabled rule or an exact exception before saving. Keep the narrower assignment available as an intentional exception.
-3. **Review existing rules.** In Assignments, show **Covered by**, **Exception** or **Wider coverage** with the relevant parent. Offer **Remove redundant rules** for selected visible UMAC rows only. List the survivors before applying. Keep wider coverage as a separate individual edit. Never combine unrelated hosts such as `youtu.be` and `youtube.com`.
-4. **Keep the sources distinct.** Preserve exact hosts, inheritance, disabled rules and Firefox originals. One-click and bulk Firefox imports still copy the stored host. Offer cleanup on the resulting UMAC copy. Keep the existing Rule Tester colors. A green Firefox row alone cannot establish redundancy.
+In **Site rules → Assignments**, open **Review redundant rules** on demand. In the Both and UMAC views, review visible UMAC rows against the entire saved assignment list, including hidden parents and exceptions. Show each eligible child, the rule that would cover it and the destination. Start with nothing selected. If nothing qualifies, say so. No background scan or permanent labels in the main list.
+
+1. Consider only enabled UMAC **Domain and subdomains** assignments. Find the nearest enabled, strictly broader domain rule on a DNS label boundary. The two targets must have the same container ID. Sharing a name or proxy is insufficient. Two explicit **No Container** rules can qualify together. An implicit default is never a covering rule.
+2. Keep exact hosts, disabled rules, different destinations, inheritance and Firefox originals intact. A green Firefox row or a matching result at one URL cannot establish coverage of every descendant.
+3. Preview the entire selection together. For each selected rule, verify the nearest **surviving** domain assignment still has the same target. Show the final parent even if an intermediate parent is also selected. Use the offline Rule Tester to display before and after routing and explain any Firefox or inheritance override. Keep the current list colors.
+4. **Remove selected (N)** applies only the reviewed IDs. Explain that later edits to the surviving parent affect those hosts and that enabled Sync shares removals. Cancel or Escape writes nothing. Recheck the revision and eligibility before one verified save. On a stale review, stop and refresh. Respect read-only Sync pauses. Preserve surviving IDs, settings and filters.
 
 ## Acceptance examples
 
-| Given | Expected result | Proposed check |
+| Given | Action | Expected result |
 | --- | --- | --- |
-| Enabled `example.org` and `www.example.org` domain rules with the same target | Only the child is eligible for removal. Keep the parent ID. | Compare winners before and after |
-| Work on `example.org`, Personal on `shop.example.org`, Work on `www.shop.example.org` | Keep the child. Removing it would expose Personal. | Nearest remaining domain wins |
-| Only `www.example.org` is assigned | Preview the base and sibling changes. Cancel preserves the original. | Editor and toolbar |
-| Exact `www.example.org`, a disabled parent or a Firefox override | Never use these as evidence for automatic cleanup. | Offline tester and mixed selection |
-| The proposed parent is a public or private suffix, a single label, an IP or cannot be verified offline | Suppress the shortening suggestion. Never guess by counting dots. | Suffix and invalid input fixtures |
-| Rules change during review, including through Sync | Stop and refresh. No partial changes. | Stale batch test |
+| New domain assignment for `WWW.Example.org.` | Choose **Use example.org** | Preview wider scope. Cancel leaves no assignment. |
+| `www.example.co.uk` | Create a domain rule | Offer `example.co.uk`. Never suggest `co.uk` for `www.co.uk`. |
+| `www2.example.org`, `mail.www.example.org` or exact `www.example.org` | Create a rule | No suggestion. |
+| Only `www.example.org` exists | Review | Keep it. Creating a parent would extend coverage. |
+| `example.org`, `shop.example.org` and `api.shop.example.org` all go to Work | Select both children | Show `example.org` as the survivor for both. Remove only the two selected rules. |
+| Work on `example.org`, Personal on `shop.example.org`, Work on `www.shop.example.org` | Filter to Work and review | Keep the child. The hidden Personal parent would change its route. |
+| Firefox assigns an exact host to Work | Review a local exception beneath it | Check the underlying UMAC domains even if Firefox masks the exception. |
+| Sync changes a parent during review | Apply | Reject the stale selection without partial deletion. |
 
-## Plan and tasks
+## Plan and evidence
 
-- [x] Check [domain boundaries](../../tests/routing.test.js) against the current matcher.
-- [ ] After approval, add failing examples for suggestions, exceptions and reviewed cleanup. Check the nearest surviving enabled domain across the complete assignment list, including hidden rows. Compare the full proposed batch before saving. A matching exact host cannot prove coverage of deeper descendants.
-- [ ] Use the offline Rule Tester to show effective routes before and after. Keep this work outside request listeners. Recheck the revision and save once. Respect Sync pauses and show that accepted edits propagate when Sync is enabled.
-- [ ] Verify on Linux and Windows with disposable profiles. Check cancellation, stale reviews, backup round trips and sync. No automatic migration on install, update, import, restore or sync. No new permissions or settings format.
+- [x] Verify [the YouTube domain boundary regression](../../tests/routing.test.js) against the [0.2.3 matcher](../../src/routing.js). [Linux and Windows checks](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51630422578) passed. This covers existing behavior only.
+- [ ] Write failing tests for the two creation surfaces, suffix validation, nested exceptions, hidden parents, batch selection, cancellation and stale reviews. Start with the acceptance examples above.
+- [ ] Implement the editor suggestion and the on-demand review separately. Keep both out of network listeners. Update the current settings spec and user guide.
+- [ ] Verify on Linux and Windows in disposable Firefox profiles. Check the winning container and proxy before and after removal, Sync delivery and backup round trips. No new permissions, automatic migration or settings format changes.
 
-## Current evidence
-
-The [0.2.3 matcher](../../src/routing.js) requires equality or a dot before a matching domain suffix. The regression checks `youtube.com`, real subdomains and lookalikes with and without a redundant `www` rule. No cleanup or editor behavior is implemented.
+No rules have been changed. A removed child can be recreated as an explicit assignment if independent control is needed again.
