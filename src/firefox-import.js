@@ -98,8 +98,10 @@ export function firefoxImport({model,identities,engine,shared,save,sync}) {
     if (batch) return {token,items};
     if (mode==='remove') {
       const remaining=model.associations.filter(a=>a.site!==site);
-      const after=engine.offline({url:'https://'+p.host+'/',sourceId:DEFAULT},remaining);
-      return {...p,token,after};
+      const input={url:'https://'+p.host+'/',sourceId:DEFAULT};
+      const before=engine.offline(input);
+      const after=engine.offline(input,remaining);
+      return {...p,token,before,after};
     }
     return {...p,token};
   }

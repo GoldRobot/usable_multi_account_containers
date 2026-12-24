@@ -10,10 +10,11 @@ export function removal(settings,entry,p) {
   controls.push(div("warning","Remove this Firefox assignment on this computer only. UMAC rules stay saved. A backup cannot restore the Firefox original."));
   if (!p.hasCopy) controls.push(strong("No enabled UMAC copy for this host and container."));
   if (p.narrower) controls.push(strong("Your exact copy does not cover subdomains."));
-  controls.push(strong("Opening from No Container after removal"), result(settings,p.after,false));
+  controls.push(strong("Opening from No Container before removal"), result(settings,p.before,false),
+    strong("Opening from No Container after removal"), result(settings,p.after,false));
   if (route.native) controls.push(note("The Firefox assignment for " + route.native.site + " still takes priority."));
   else if (route.inheritance) controls.push(note("In a named container, inheritance keeps this site in that container."));
-  if (entry.includeSubdomains) controls.push(note("This also removes Firefox coverage for subdomains. Test individual subdomains separately."));
+  if (entry.includeSubdomains) controls.push(note("Descendants will follow the remaining rules. Check any exceptions separately."));
   return {title:"Remove Firefox rule?",controls,confirm:"Remove rule",cancel:"Cancel"};
 }
 

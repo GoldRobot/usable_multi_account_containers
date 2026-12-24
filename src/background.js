@@ -8,7 +8,7 @@ import {transfers} from './transfers.js';
 import {sharing} from './sync.js';
 import {equal} from './shared.js';
 import {firefoxImport} from './firefox-import.js';
-import {assignmentDraft,cleanupPlan} from './domain-rules.js';
+import {assignmentDraft,cleanupPlan,firefoxReview,wwwPlan} from './domain-rules.js';
 
 const b=browser, identities=b.contextualIdentities;
 const model={settings:null,revision:0,associations:null,paused:true};
@@ -279,22 +279,29 @@ async function domainCommand(m) {
     return state();
   }
   if (m.op==='cleanupApply') {
-    const {next}=cleanupPlan(s,pending.visible,pending.selected);
+    const {next}=pending.plan(s,pending.visible,pending.selected);
     await save(next,{readBack:true});
     return state();
   }
-  const {visible,selected,revision}=m;
-  const {items,next}=cleanupPlan(s,visible,selected);
-  if (!selected.length) return {items};
+  const {visible,selected,revision,sites=[],kind='redundant'}=m;
+  if (kind!=='www' && kind!=='redundant') throw Error('Unknown review.');
+  const plan=kind==='www'?wwwPlan:cleanupPlan;
+  const {items,next}=plan(s,visible,selected);
+  if (!selected.length) {
+    const firefox=kind==='redundant' && sites.length ? firefoxReview(s,model.associations,sites) : [];
+    return {items,firefox};
+  }
   const ids=new Set(selected);
   for (const item of items) {
     if (!ids.has(item.id)) continue;
-    const input={url:'https://'+item.host+'/',sourceId:'firefox-default'};
+    // A rename changes coverage at the parent. A removal affects the child.
+    const host=item.action==='rename'?item.parent:item.host;
+    const input={url:'https://'+host+'/',sourceId:'firefox-default'};
     item.before=engine.offline(input).routes[0];
     item.after=engine.offline(input,model.associations,next).routes[0];
   }
   const token=crypto.randomUUID();
-  cleanup={token,revision,visible,selected};
+  cleanup={token,revision,visible,selected,plan};
   return {items,token};
 }
 

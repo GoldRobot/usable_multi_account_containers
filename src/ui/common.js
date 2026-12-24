@@ -1,5 +1,5 @@
 import {modes, nameOf, profileOf, routeDetails} from "./model.js";
-import {defaultRuleMode} from "../routing.js";
+import {defaultRuleMode,hostOf} from "../routing.js";
 
 export const $ = selector => document.querySelector(selector);
 export function el(tag, attrs, ...children) {
@@ -30,11 +30,19 @@ export const select = (name, options, value, attrs={}) => {
   return node;
 };
 
-export function ruleMode(host, saved) {
-  const mode = select("mode",modes,saved ?? defaultRuleMode(host.value),{"aria-label":"Match type"});
+export function ruleMode(host, saved, assignment=true) {
+  function initial() {
+    const raw=host.value.trim();
+    if (assignment && /^https?:\/\//i.test(raw)) {
+      try { return defaultRuleMode(hostOf(raw)); }
+      catch { return "domain"; }
+    }
+    return defaultRuleMode(raw);
+  }
+  const mode = select("mode",modes,saved ?? initial(),{"aria-label":"Match type"});
   if (saved === undefined) {
     // Follow the hostname only until the user chooses the scope explicitly.
-    const update = () => { mode.value = defaultRuleMode(host.value); };
+    const update = () => { mode.value = initial(); };
     host.addEventListener("input",update);
     mode.addEventListener("input",()=>host.removeEventListener("input",update),{once:true});
   }

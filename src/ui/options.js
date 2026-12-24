@@ -1,4 +1,5 @@
 import {network} from "../network.js";
+import {assignmentInput} from "../domain-rules.js";
 import {assignmentPreview,cleanupReview} from "./domain-rules.js";
 import {syncPanel} from "./sync.js";
 import {firefoxRows,conflicts,removal,importSummary} from "./firefox-import.js";
@@ -140,20 +141,27 @@ function tabPreference(name,id,label,description) {
     el("p",{class:"note",id:id+"-description"},description));
 }
 
-async function reviewRedundant(table) {
+async function reviewAssignments(table,www=false) {
   if (busy || dialog.open) return;
   const body=table.querySelector("tbody");
   const visible=[...table.querySelectorAll("[data-umac-id]")].map(r=>r.dataset.umacId);
+  const sites=www?[]:[...table.querySelectorAll("[data-firefox-site]")].map(r=>r.dataset.firefoxSite);
+  const kind=www?"www":"redundant";
   busy=true;
   try {
-    const {items}=await call("cleanupPreview",{revision:state.revision,visible,selected:[]});
+    const {items,firefox}=await call("cleanupPreview",{revision:state.revision,kind,visible,sites,selected:[]});
     if (!table.isConnected || dialog.open || body!==table.querySelector("tbody")) return;
-    if (!items.length) return status("No redundant rules in the visible UMAC assignments.");
-    const review=cleanupReview(state,visible,items);
-    const form=edit("cleanup-review","Review redundant rules",review.controls,
-      "Remove selected (0)",async()=>{
-        await change("cleanupApply",{token:review.take()},"Selected assignments removed. Covering rules kept.");
-      },"danger-fill");
+    if (!items.length && !firefox.length) return status(www?"No visible UMAC assignments start with www.":
+      "No redundant rules or matching Firefox and UMAC destinations in this view.");
+    const review=cleanupReview(state,visible,items,kind,firefox,site=>{
+      dialog.close();
+      reviewFirefox(body,[site],"remove");
+    });
+    const form=edit(www?"www-review":"cleanup-review",www?"Clean up www.":"Review redundant rules",
+      review.controls,www?"Apply selected (0)":"Remove selected (0)",async()=>{
+        await change("cleanupApply",{token:review.take()},www?"Selected www. changes saved.":
+          "Selected UMAC assignments removed. Covering rules kept.");
+      },www?"primary":"danger-fill");
     review.bind(form);
     dialog.addEventListener("close",refresh,{once:true});
   } catch (e) { status(e.message,true); }
@@ -186,9 +194,11 @@ function rules() {
   const remove = button("",() => deleteRules(new Set(selection)),"danger",{id:"delete-umac"});
   const imports = assigning ? ["exact","domain"].map(mode=>button("",
     ()=>reviewFirefox(table.querySelector("tbody"),[...sites],mode,true),"",{"data-import-mode":mode})) : [];
-  const review=assigning && source!=="firefox" ? button("Review redundant rules",
-    ()=>reviewRedundant(table),"",{id:"review-redundant",disabled:state.sync.readOnly}) : null;
-  const bulk = div("row bulk",count,modify,remove,...imports,review);
+  const review=assigning ? button("Review redundant rules",
+    ()=>reviewAssignments(table),"",{id:"review-redundant",disabled:state.sync.readOnly}) : null;
+  const clean=assigning && source!=="firefox" ? button("Clean up www.",
+    ()=>reviewAssignments(table,true),"",{id:"clean-www",disabled:state.sync.readOnly}) : null;
+  const bulk = div("row bulk",count,modify,remove,...imports,review,clean);
   const readOnly=state.sync.readOnly;
   const update = () => {
     const local=selection.size, native=sites.size;
@@ -284,13 +294,14 @@ function editRule(old) {
     choices.push([old.target,nameOf(settings,old.target)]);
   }
   const enabled = check("enabled","Enabled",old?.enabled ?? true);
-  const host = input("host",old?.host,{placeholder:"example.com"});
-  const mode=ruleMode(host,old?.mode);
+  const host = input("host",old?.host,{placeholder:assigning?"example.com or https://www.example.com/":"example.com"});
+  const mode=ruleMode(host,old?.mode,assigning);
   const creating=assigning && !old;
   const form=edit("rule-editor",(old ? "Edit " : "Add ") + (assigning ? "assignment" : "inheritance rule"),[
     field("Hostname",host),
-    creating ? assignmentPreview(settings,host,mode) : null,
-    note("Enter a host only. Use exact matching for IP addresses and single-label hosts."),
+    assigning ? assignmentPreview(settings,host,mode,!!old) : null,
+    note((assigning ? "Enter a hostname or paste an HTTP or HTTPS address. " : "Enter a host only. ")+
+      "Use exact matching for IP addresses and single-label hosts."),
     field("Match",mode),
     ...(assigning ? [field("Open in",select("target",[["","Choose a container"],...choices],old ? old.target : settings.assignmentDefault,{required:true}))] : []),
     enabled
@@ -298,9 +309,10 @@ function editRule(old) {
     const rule = {id:old?.id ?? crypto.randomUUID(),host:fields.host.trim(),mode:fields.mode,enabled:!!fields.enabled};
     if (assigning) rule.target = fields.target;
     if (creating) return change("addAssignment",{rule});
+    if (assigning) rule.host=assignmentInput(rule.host).host;
     return save({[list]:old ? settings[list].map(r=>r.id===old.id ? rule : r) : [...settings[list],rule]});
   });
-  if (creating) form.oninput=()=>{form.querySelector("[type=submit]").disabled=!host.validity.valid;};
+  if (assigning) form.oninput=()=>{form.querySelector("[type=submit]").disabled=!host.validity.valid;};
 }
 
 function editMany(ids) {

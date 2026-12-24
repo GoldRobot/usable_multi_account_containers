@@ -1,9 +1,9 @@
 import {assignmentDraft} from "../domain-rules.js";
-import {el, div, note, strong, call} from "./common.js";
-import {destination, profileOf} from "./model.js";
+import {el, div, note, strong, button, call} from "./common.js";
+import {destination, profileOf, modeName, firefoxScope} from "./model.js";
 
 // Keep the input native so editing, selection and screen readers use the original text.
-export function assignmentPreview(settings, input, mode) {
+export function assignmentPreview(settings, input, mode, editing=false) {
   const box=el("div",{id:"assignment-preview","aria-live":"polite","aria-atomic":"true"});
   input.setAttribute("aria-describedby",box.id);
   function paint() {
@@ -12,14 +12,13 @@ export function assignmentPreview(settings, input, mode) {
     input.setCustomValidity("");
     if (box.hidden) return;
     try {
-      const {host,stripped}=assignmentDraft(settings,input.value.trim(),mode.value);
-      box.className=stripped?"shorter":"note";
-      if (stripped) {
-        box.append(el("div",{"aria-hidden":"true"},el("s",{},"www."),strong(host)),
-          note("Will save "+host+" and all its subdomains."));
-      } else {
-        box.textContent="Will save "+host+(mode.value==="domain"?" and all its subdomains.":" only.");
-      }
+      const {host,prefix,suffix}=assignmentDraft(settings,input.value.trim(),mode.value,editing);
+      const message="Will save "+host+(mode.value==="domain"?" and all its subdomains.":" only.");
+      box.className=prefix?"shorter":"note";
+      if (prefix) {
+        box.append(el("div",{"aria-hidden":"true",dir:"ltr"},el("s",{},prefix),strong(host),
+          suffix?el("s",{},suffix):null),note(message));
+      } else box.textContent=message;
     } catch (e) {
       input.setCustomValidity(e.message);
       box.className="blocked";
@@ -33,49 +32,109 @@ export function assignmentPreview(settings, input, mode) {
 }
 
 function routeText(settings,r) {
-  const owner=r.native?"Firefox":r.rule?.mode==="exact"?"Exact host":"Domain";
+  const owner=r.native?"Firefox":r.rule?.mode==="exact"?"Exact host":r.rule?"Domain":"Unassigned";
   const network=r.blocked?"Blocked · "+r.blocked:profileOf(settings,r.profileId);
   return owner+" → "+destination(settings,r.target)+" · "+network;
 }
 
+// Native rows never join the UMAC checkbox selection. Each choice opens the
+// existing single-site removal confirmation with a fresh before/after comparison.
+function firefoxSection(settings,items,review) {
+  const section=div("stack small",strong("Firefox · "+items.length),
+    note("Review one removal at a time on this computer. Firefox rules take priority over UMAC and inheritance."));
+  for (const item of items) {
+    const {host,site,target,parent,local}=item;
+    section.append(div("cleanup-item",div("row spread",strong(host),
+      button("Review removal…",()=>review(site),"",{"data-native-review":site,"aria-label":"Review removal of "+host+" from Firefox"})),
+    note(firefoxScope(item)+" → "+destination(settings,target)),
+    parent?div("detail","Covered by Firefox · ",strong(parent)," and its subdomains"):null,
+    local?div("detail","Also covered by UMAC · ",strong(local.host)," · "+modeName(local.mode)):null,
+    local && !parent ? note("Same destination at this hostname. Removing Firefox priority can change the route.") : null,
+    local && item.includeSubdomains ? note("The UMAC comparison covers this hostname only. Check subdomains separately.") : null));
+  }
+  return section;
+}
+
+function localItem(settings,item,box,parent,routes) {
+  const {action,host,target,reason,conflict}=item;
+  const name=destination(settings,target);
+  const card=div("cleanup-item");
+  if (action) card.dataset.action=action;
+  if (reason) {
+    card.append(strong(host+" → "+name),
+      note("Skip · "+reason+(conflict?" · "+destination(settings,conflict):"")));
+  } else {
+    const rename=action==="rename";
+    const title=rename?el("span",{class:"shorter"},el("s",{},"www."),strong(item.parent)):strong(host);
+    const label=rename?"Rename to ":action==="remove"?"Remove · covered by ":"Covered by ";
+    card.append(el("label",{class:"check"},box,title),
+      div("detail",label,parent," → ",name),routes);
+  }
+  return card;
+}
+
 // Recompute the final surviving parent when a selection also removes a parent.
 // Keep the checkboxes in place during replies so focus and keyboard input survive.
-export function cleanupReview(state,visible,items) {
+export function cleanupReview(state,visible,items,kind,firefox,reviewSite) {
   const {revision,settings}=state;
-  const list=div("cleanup-list");
-  const controls=div("stack small",
-    note("Selected sites will follow their remaining parent, including future edits. Routes below start in No Container."),
-    state.sync.enabled?div("warning","Firefox Sync will share these removals."):null,list);
+  const www=kind==="www";
+  const list=div("cleanup-list stack small");
+  const controls=div("stack small",list);
   const rows=new Map();
   let generation=0,token;
+  const all=www?el("input",{type:"checkbox",id:"www-all"}):null;
+  if (items.length) {
+    list.append(strong("UMAC · "+items.length),
+      www?div("warning","Renaming extends coverage to the parent and its other subdomains. This can change their container and proxy."):
+        note("Selected sites will follow their remaining parent, including future edits."),
+      note("Route previews start in No Container."),
+      ...(state.sync.enabled?[div("warning","Firefox Sync will share the selected UMAC changes.")]:[]));
+    if (all) list.append(el("label",{class:"check"},all,"Select all eligible rules"));
+  }
   for (const item of items) {
+    if (item.action==="skip") {
+      list.append(localItem(settings,item));
+      continue;
+    }
     const box=el("input",{type:"checkbox","data-child":item.host});
     const parent=el("span",{"data-parent":item.parent},item.parent);
     const routes=div("stack small");
-    const row=div("cleanup-item",el("label",{class:"check"},box,strong(item.host)),
-      div("detail","Covered by ",parent," → ",destination(settings,item.target)),routes);
+    list.append(localItem(settings,item,box,parent,routes));
     rows.set(item.id,{box,parent,routes});
-    list.append(row);
+  }
+  if (all) all.disabled=!rows.size;
+  if (firefox.length) {
+    if (rows.size) list.append(note("Clear the UMAC selection to review a Firefox removal."));
+    list.append(firefoxSection(settings,firefox,reviewSite));
   }
   function bind(form) {
     const submit=form.querySelector("[type=submit]");
     const status=form.querySelector("#edit-error");
     submit.disabled=true;
-    list.onchange=async()=>{
+    submit.hidden=!rows.size;
+    list.onchange=async event=>{
+      if (event.target===all) for (const row of rows.values()) row.box.checked=all.checked;
       const seq=++generation;
       const selected=[...rows].filter(([,r])=>r.box.checked).map(([id])=>id);
+      if (all) {
+        all.checked=selected.length===rows.size;
+        all.indeterminate=!!selected.length && !all.checked;
+      }
+      for (const btn of list.querySelectorAll("[data-native-review]")) btn.disabled=!!selected.length;
       token=null;
       submit.disabled=true;
-      submit.textContent="Remove selected ("+selected.length+")";
+      submit.textContent=(www?"Apply selected (":"Remove selected (")+selected.length+")";
       status.hidden=true;
       for (const row of rows.values()) row.routes.replaceChildren();
       try {
-        const response=await call("cleanupPreview",{revision,visible,selected});
+        const response=await call("cleanupPreview",{revision,kind,visible,selected});
         if (seq!==generation || !form.isConnected) return;
         for (const item of response.items) {
+          if (item.action==="skip") continue;
           const {parent,routes}=rows.get(item.id);
           parent.textContent=parent.dataset.parent=item.parent;
           if (!item.before) continue;
+          if (item.action==="rename") routes.append(strong("At "+item.parent));
           routes.append(note("Before · "+routeText(settings,item.before)),
             note("After · "+routeText(settings,item.after)));
           if (item.before.inheritance && !item.before.native)

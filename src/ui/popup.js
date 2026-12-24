@@ -70,7 +70,7 @@ function reopen(current, host) {
   return div("stack",
     current.kind==="assign" ? null : once.length ? div("row actions",onceTarget,one) : note("No named container currently permits Reopen once."),
     current.kind==="once" || current.readOnly ? null : el("details",{class:"section",open:current.kind==="assign"},el("summary",{},"Assign and reopen"),
-      div("stack",field("Hostname",assignHost),draft,mode,target,
+      div("stack",field("Hostname or HTTP(S) address",assignHost),draft,mode,target,
         note("Stronger rules stay in place. Entering an existing host and mode directly replaces that rule."),
         preview,assign)));
 }
