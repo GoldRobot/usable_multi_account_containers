@@ -2,7 +2,7 @@
 
 **Status** · Proposed design and implementation plan for review. Baseline [0.2.0](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.0).
 
-**Owner decisions** · Copy selected Firefox assignments to **Site rules → Assignments**. Never change inheritance rules. Ask separately for each conflict. Import is copy-only. Show two explicit import modes, a separate removal action and green highlighting whenever any UMAC rule covers the Firefox hostname. The built-in Rule Tester supplies the color and distinguishes Firefox rules from UMAC rules.
+**Owner decisions** · Copy selected Firefox assignments to **Site rules → Assignments**. Never change inheritance rules. Ask separately for each conflict. Import is copy-only. Show two explicit import modes and a separate removal action. Use a green background for Firefox rows with any matching UMAC rule and yellow for rows with none. The built-in Rule Tester supplies the color and distinguishes Firefox rules from UMAC rules.
 
 **Requirements** · Proposed IMPORT-001 through IMPORT-006 touch [ROUTE-001 through ROUTE-005](../routing.md), [SET-001 and SET-003](../settings.md), [NET-001 and NET-002](../network.md) and [SYNC-001, SYNC-003, SYNC-006 and SYNC-007](../sync.md). The routing switch and any proposed exception to ROUTE-002's read-only policy require approval before implementation.
 
@@ -26,17 +26,17 @@ Show the Firefox assignments in **Site rules → Assignments**. Query actual sto
 
 The clicked button chooses the UMAC scope independently of the Firefox scope. An exact-only Firefox entry can be copied as a broader rule without changing the original. Never strip a subdomain from the stored hostname. Importing `mail.example.org` in domain mode cannot match `example.org` or `shop.example.org`. Disable the subdomain action for IP addresses and single-label hosts. Show the reason.
 
-Turn a Firefox row **green** and show **In UMAC** if **any saved UMAC rule matches the row's hostname**. Otherwise use a neutral background and **No UMAC match**. Read only the UMAC matches reported by the built-in Rule Tester (IMPORT-006). Check both Assignments and Inheritance. A rule can match regardless of its target container, enabled state or whether it wins a routing decision. Show the matching rule's list, hostname, scope and enabled state, plus the target for assignments. Label a different container or a disabled rule explicitly.
+Turn a Firefox row **green** and show **In UMAC** if **any saved UMAC rule matches the row's hostname**. When the tester finds no matching UMAC rule, use a **yellow** background and show **No UMAC match**. Read only the UMAC matches reported by the built-in Rule Tester (IMPORT-006). Check both Assignments and Inheritance. A rule can match regardless of its target container, enabled state or whether it wins a routing decision. Show the matching rule's list, hostname, scope and enabled state, plus the target for assignments. Label a different container or a disabled rule explicitly.
 
 Use [UMAC's hostname matching rules](../routing.md#route-001-host-matching) after normalization. An exact rule covers only its own host. A domain rule covers its host and descendants at any depth, with a dot separating each label. Compare the Firefox row's actual hostname against the UMAC rule's scope. An entry for a child never covers its parent or siblings.
 
 | Saved UMAC rule | Firefox row | Background |
 | --- | --- | --- |
 | Domain and subdomains on `example.org` | `example.org`, `mail.example.org`, `a.mail.example.org` | Green |
-| Domain and subdomains on `example.org` | `otherexample.org`, `example.org.evil.test` | Neutral |
+| Domain and subdomains on `example.org` | `otherexample.org`, `example.org.evil.test` | Yellow |
 | Exact host on `example.org` | `example.org` | Green |
-| Exact host on `example.org` | `mail.example.org` | Neutral |
-| Domain and subdomains on `mail.example.org` | `example.org`, `shop.example.org` | Neutral |
+| Exact host on `example.org` | `mail.example.org` | Yellow |
+| Domain and subdomains on `mail.example.org` | `example.org`, `shop.example.org` | Yellow |
 
 Each example assumes the listed UMAC rule is the only one saved. Refresh the indicator after edits, imports, removals and incoming sync changes. Green means a hostname match. It does not imply identical routing, a duplicate import or permission to remove anything. Both import actions remain available for valid scopes.
 
@@ -97,9 +97,9 @@ For each tested hostname, return separate structured results and label them in t
 | UMAC inheritance | Matching saved hosts, scopes and enabled states | Yes |
 | Effective route | Winning source, reason, actual target and proxy or block | No |
 
-A row is green exactly when at least one of the two UMAC match lists contains an entry. Report disabled, overridden and inapplicable matches separately from the active winner. A disabled rule never directs traffic. An inherited destination still requires an eligible named source. Changing the source container or ignoring Firefox assignments may change the winner without changing the row color. A tester failure shows **Unable to check** and offers retry.
+After a successful check, a row is green if either UMAC match list contains an entry and yellow if both are empty. Report disabled, overridden and inapplicable matches separately from the active winner. A disabled rule never directs traffic. An inherited destination still requires an eligible named source. Changing the source container or ignoring Firefox assignments may change the winner without changing the row color. A tester failure shows **Unable to check** with a retry option and uses neither result color.
 
-**Given** Firefox assigns `mail.example.org` to Work, **when** the tester also finds the UMAC domain rule `example.org` → Personal, **then** show both sources, identify Firefox as the default winner and color the row green. Removing the UMAC rule makes the row neutral even though the same Firefox assignment still wins.
+**Given** Firefox assigns `mail.example.org` to Work, **when** the tester also finds the UMAC domain rule `example.org` → Personal, **then** show both sources, identify Firefox as the default winner and color the row green. Removing the UMAC rule makes the row yellow even though the same Firefox assignment still wins.
 
 Evaluate the visible rows together against a consistent settings revision. Discard stale results after edits or incoming changes. Keep this comparison in the offline tester. Do not fetch sites, perform DNS lookups, open tabs or add extra work to each navigation.
 
@@ -108,9 +108,9 @@ Evaluate the visible rows together against a consistent settings revision. Disca
 | ID | Given | When | Then | Planned check |
 | --- | --- | --- | --- | --- |
 | IMPORT-001 | Firefox assigns only `mail.example.org` to Work | Try both import modes | Exact covers only the host. Domain mode adds its descendants. No sibling matches | UI and unit tests |
-| IMPORT-001 | One matching rule and one missing | Compare and import | Green and neutral rows have distinct text. The imported row refreshes immediately | Settings UI |
+| IMPORT-001 | One matching rule and one missing | Compare and import | Green and yellow rows have distinct text. A successful import turns the yellow row green immediately | Settings UI |
 | IMPORT-001 | Only a parent domain rule exists | Compare the base, deep descendants and similar suffixes, then change it to exact | Only the base and true descendants start green. Only the base stays green | Host matching and Settings UI |
-| IMPORT-001 | Matching inheritance, disabled or different-target rule | Compare the row, then remove the last matching rule | Green with the match details, then neutral | Settings UI |
+| IMPORT-001 | Matching inheritance, disabled or different-target rule | Compare the row, then remove the last matching rule | Green with the match details, then yellow | Settings UI |
 | IMPORT-002 | A parent makes a Firefox child row green | Import the child as an exact assignment | Add the child without replacing the parent or changing inheritance | Background tests |
 | IMPORT-002 | Two target conflicts and an existing inheritance rule | Replace one row, skip another, repeat import | Only the chosen assignment changes. Inheritance is identical. No duplicate is created | Background tests |
 | IMPORT-002 | A Firefox assignment changed after preview or saving fails | Confirm | No Firefox deletion. Report the stale decision or write error | Failure injection |
@@ -118,8 +118,8 @@ Evaluate the visible rows together against a consistent settings revision. Disca
 | IMPORT-003 | The original is later removed by the test harness | Navigate from Personal and from No Container | Personal inherits. No Container uses the Work assignment. Check the actual proxy | Routing and browser tests |
 | IMPORT-004 | Different local IDs and a conflicting native assignment on the other computer | Deliver a shared rule | Correct mapping. The peer's Firefox rule wins. No remote cleanup | Two-profile Firefox trial with simulated delivery |
 | IMPORT-005 (proposed) | Firefox and UMAC disagree, with browser switching and Mozilla's extension off | Toggle, navigate, test proxy and restart | Decision changes reversibly. Native entries stay identical. Also test browser switching on to document the boundary | Linux and Windows Firefox trials |
-| IMPORT-006 | Firefox is the only match | Test the hostname in both views | Firefox wins by default. The Firefox row stays neutral and says **No UMAC match** | Tester and list integration |
-| IMPORT-006 | Firefox Work and UMAC Personal both match | Compare both views and then remove only the UMAC match | Both sources identified. Green becomes neutral while the winner stays Work | Tester and list integration |
+| IMPORT-006 | Firefox is the only match | Test the hostname in both views | Firefox wins by default. The Firefox row stays yellow and says **No UMAC match** | Tester and list integration |
+| IMPORT-006 | Firefox Work and UMAC Personal both match | Compare both views and then remove only the UMAC match | Both sources identified. Green becomes yellow while the winner stays Work | Tester and list integration |
 | IMPORT-006 | A newer test finishes before an older batch | Render the list | Only the current revision sets the colors. No browser navigation or DNS requests | Background and UI tests |
 
 ## Plan and tasks
