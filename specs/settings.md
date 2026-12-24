@@ -46,15 +46,17 @@ Checks · [SET-005 interleave](../tests/ui.test.js) · [unified_table](../tests/
 
 ## SET-006 New domain assignments
 
+Accept a bare hostname or a full HTTP(S) URL in the assignment editor and Assign and reopen. Extract the normalized hostname before choosing the initial mode and validating the rule. Show discarded components struck through without repeating query or fragment details. Reject malformed addresses and credentials. Only the hostname enters settings, backups and Sync. Edits keep the full hostname.
+
 In Add assignment and Assign and reopen, remove one leading `www.` from a new domain rule after hostname normalization. Show the grey struck prefix, final name and coverage while typing, pasting and prefilling. Keep the editable input and original URL intact. Check the same draft before saving. Block shortening to an invalid, private, public or unverified suffix and prevent collisions with existing domain assignments. Preserve exact hosts, edits, imports, inheritance, backups and synchronized rules. See the [decision](changes/unify-domain-rules.md) and [offline data](../docs/domain-rules.md).
 
 **Given** `www.example.org`, **when** the user switches from domain to exact and back, **then** the saved name changes from `example.org` to `www.example.org` and back in the preview. Saving stores `example.org` once.
 
-Checks · [SET-006 Settings](../tests/domain-rules.test.js) · [SET-006 unsafe](../tests/domain-rules.test.js) · [SET-006 Assign](../tests/domain-rules.test.js) · [trial](../tests/browser/domain_rules.py)
+Checks · [SET-006 pasted](../tests/domain-rules.test.js) · [SET-006 URL input](../tests/domain-rules.test.js) · [SET-006 toolbar](../tests/domain-rules.test.js) · [SET-006 edited](../tests/domain-rules.test.js) · [SET-006 Settings](../tests/domain-rules.test.js) · [SET-006 unsafe](../tests/domain-rules.test.js) · [SET-006 Assign](../tests/domain-rules.test.js) · [trial](../tests/browser/domain_rules.py)
 
 ## SET-007 Reviewed removal of redundant assignments
 
-Review visible UMAC assignments on demand against the full list. Only an enabled domain covered by the nearest broader enabled domain with the same container ID is eligible. Keep exact, disabled, Firefox and inheritance rules intact. Show each surviving parent and preview selected routes in the offline tester. Explain sync and future parent edits. Recheck the revision and the full selection, then make one verified write. Cancel, stale data and read-only sync cannot apply a selection.
+Offer review in all three source views. Group visible UMAC candidates separately from [Firefox coverage](firefox-import.md#import-008-review-firefox-coverage). Check each source against its full list. Only an enabled domain covered by the nearest broader enabled domain with the same container ID is eligible. Keep exact, disabled, Firefox and inheritance rules outside the UMAC batch. Show each surviving parent and preview selected routes in the offline tester. Explain sync and future parent edits. Recheck the revision and the full selection, then make one verified write. Cancel, stale data and read-only sync cannot apply a selection.
 
 **Given** a parent, child and grandchild assigned to Work, **when** both narrower rules are selected, **then** show Work on the surviving parent for both. If the child points to Personal instead, neither rule is redundant.
 
@@ -62,10 +64,20 @@ Checks · [SET-007 review](../tests/domain-rules.test.js) · [SET-007 selected](
 
 ## SET-008 Default for new rules
 
-Choose one available named container with the star in Containers. Selecting another moves the star. Pressing the filled star clears it. Start without a default, including on upgrade. Preserve the identity across renames and restarts. A removal clears it even when an existing rule retains the missing target. Backups use the reviewed identity mapping, with no default in older files. See [sharing](sync.md#sync-008-default-container) and [the approved behavior](changes/default-assignment.md).
+Choose one available named container with the star in Containers. Selecting another moves the star. Pressing the filled star clears it. Start without a default on a fresh install or upgrade from before 0.2.5. Preserve an existing choice during updates. Preserve the identity across renames and restarts. A removal clears it even when an existing rule retains the missing target. Backups use the reviewed identity mapping, with no default in older files. See [sharing](sync.md#sync-008-default-container) and [the approved behavior](changes/default-assignment.md).
 
 Prefill new assignments and the toolbar, tab and link **Assign and reopen** previews. Keep the selection editable and require an explicit save. Recheck the revision and target. Never replace or enable an existing rule through a preselection. Preserve the www guard, existing edits, bulk choices, Firefox copies, inheritance, New tab, Reopen once and automatic routing.
 
 **Given** Work is starred, **when** saving a new assignment to Personal, **then** the saved rule targets Personal and the next new rule starts in Work. A disabled assignment with the same host and mode still requires an explicit replacement.
 
 Checks · [SET-008 optional](../tests/default-assignment.test.js) · [SET-008 backup](../tests/default-assignment.test.js) · [SET-008 automatic](../tests/default-assignment.test.js) · [SET-008 tab](../tests/default-assignment.test.js) · [SET-008 a stronger](../tests/default-assignment.test.js) · [trial](../tests/browser/domain_rules.py) · [check_install](../tests/browser/signed_install.py)
+
+## SET-009 Clean up www.
+
+In Both and UMAC views, review visible saved assignments beginning with one complete `www.` label. Use the same offline suffix guard as SET-006. For an enabled domain with no domain rule at the shortened host, offer to rename it in place. If that parent has an enabled domain rule with the same target ID, offer to remove the redundant child. Show skip reasons for exact or disabled rules, disabled or conflicting parents and unsafe suffixes. Keep imports unchanged until explicitly reviewed. Preserve Firefox originals, inheritance and all unrelated settings.
+
+Start unchecked. Allow individual choices and Select all eligible rules. Preview the combined result, including surviving parents, routes and the wider coverage from each rename. Confirm only the reviewed IDs. Validate the revision, permissions to write and the entire selection again before one verified save. Share confirmed UMAC edits under normal Sync rules. Cancel, Escape, stale reviews or a read-only pause cannot apply a batch. No migration on install, update, restore or Sync delivery. See the [decision and verification plan](changes/assignment-cleanup.md).
+
+**Given** a Work rule for `www.example.org` and no rule for `example.org`, **when** applying its rename, **then** the same ID targets Work on `example.org` and its subdomains. An existing Personal domain at the parent blocks this change even if hidden.
+
+Checks · [SET-009 classify](../tests/domain-rules.test.js) · [SET-009 rename](../tests/domain-rules.test.js) · [SET-009 nested](../tests/domain-rules.test.js) · [SET-009 all selections](../tests/domain-rules.test.js) · [SET-009 stale](../tests/domain-rules.test.js) · [SET-009 Sync](../tests/domain-rules.test.js) · [trial](../tests/browser/domain_rules.py) · [paired](../tests/browser/domain_rules.py)

@@ -9,7 +9,7 @@ on:
       tag:
         description: Candidate version tag (tests only by default)
         required: true
-        default: v0.2.5
+        default: v0.2.6
         type: string
       publish_existing_tag:
         description: Publish this version after all checks pass
@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.2.5' }}
+  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.2.6' }}
 
 jobs:
   verify:
@@ -93,7 +93,7 @@ jobs:
         run: |
           python -u tests/browser/popup_loading.py --firefox "$FIREFOX" --addon dist/candidate/src
           python -u tests/browser/page_failure.py --firefox "$FIREFOX" --addon "dist/candidate/umac-${TAG#v}.xpi"
-      - name: Test default selection, domain previews, cleanup, backup and peer delivery
+      - name: Test URL entry, defaults, www cleanup, proxy changes, backup and peer delivery
         shell: bash
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
@@ -219,7 +219,7 @@ jobs:
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
         run: python -u tests/browser/popup_loading.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
-      - name: Check the default, Sync, domain previews and cleanup on the signed installation
+      - name: Check URL entry, the default, both UMAC reviews and Sync in the signed installation
         shell: bash
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
@@ -269,7 +269,16 @@ jobs:
         run: |
           python tests/browser/address.py --firefox "$FIREFOX" --local-dns --rules \
             --upgrade-from previous.xpi --addon "signed/umac-${TAG#v}.xpi"
-
+      - name: Set up Firefox Nightly for native subdomain coverage
+        uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
+        id: nightly
+        with:
+          firefox-version: latest-nightly
+      - name: Verify native parent scope and individual review with the signed extension
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.nightly.outputs.firefox-path }}
+        run: python -u tests/browser/firefox_import.py --case subdomains --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
 
   priority:
     needs: sign
@@ -314,7 +323,17 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "target=$TAG" >> "$GITHUB_OUTPUT"
           notes="Experimental. Download the signed XPI and install it from about:addons. See docs/acceptance.md before relying on proxy isolation."
-          if [[ "$TAG" == v0.2.5 ]]; then
+          if [[ "$TAG" == v0.2.6 ]]; then
+            notes="Paste an HTTP or HTTPS address into the assignment editor or **Assign and reopen**. The preview shows the saved hostname. A new domain rule for https://www.nexusmods.com/ saves nexusmods.com. Exact mode keeps www.
+
+          In **Site rules → Assignments**, **Review redundant rules** now includes Firefox. It distinguishes a covering Firefox parent from a matching UMAC destination. Firefox removals still require individual confirmation and apply on this computer only.
+
+          Use **Clean up www.** to review existing UMAC domain rules. Renaming a rule can change the container and proxy for sibling hosts. Select the changes you want. Enabled Sync shares confirmed UMAC changes.
+
+          No automatic migration or new permissions. To check for updates, use **about:addons → gear → Check for Updates**.
+
+          $notes"
+          elif [[ "$TAG" == v0.2.5 ]]; then
             notes="In **Settings → Containers**, click the star next to a container to preselect it for new site assignments and **Assign and reopen**. Click its star again to clear it. You can choose a different target for any rule.
 
           Existing assignments and routing for unassigned sites stay unchanged. Upgrades start with no default. Firefox Sync shares your choice between linked containers. Update both computers to 0.2.5 for this feature.

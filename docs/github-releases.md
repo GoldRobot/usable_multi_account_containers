@@ -4,6 +4,14 @@ The GitHub repository is public. Anyone can download the XPI. Mozilla signs the 
 
 Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
 
+## Updating to 0.2.6
+
+Check for updates from the gear menu in **about:addons**. Your saved rules and default container stay unchanged. No new permissions or settings migration are required.
+
+Open [Site rules → Assignments](../README.md#domain-assignments-and-cleanup) to paste an HTTP(S) address, review redundant rules from either source, or select existing UMAC rules to shorten with **Clean up www.**. Review the wider coverage before applying a rename. Firefox removals require individual confirmation and stay on this computer.
+
+The live update trials start from signed 0.2.5 with a stored `www.` domain. The enabled case has a starred container and the inactive case has no star. Both must retain their original settings and signed package after restart.
+
 ## Updating to 0.2.5
 
 Choose **about:addons → gear → Check for Updates** on each computer. Open **Settings → Containers** and click a star to choose the [default for new rules](../README.md#default-container-for-new-rules). Existing rules and ordinary navigation stay unchanged. Firefox Sync shares the starred container by its portable identity. Both computers need 0.2.5 to use the preference.

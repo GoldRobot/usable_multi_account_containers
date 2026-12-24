@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Navigation} from '../src/navigation.js';
-import {DEFAULT, decide} from '../src/routing.js';
+import {DEFAULT, decide, validateRules, winner} from '../src/routing.js';
+import {assignmentDraft,wwwPlan} from '../src/domain-rules.js';
 import {boot,disk,rule,readPublished,work,records,snapshot} from './helpers/sync.js';
 
 const domain=(host,target='W',id=host)=>({...rule(host,target,id),mode:'domain'});
@@ -305,4 +306,37 @@ test('SET-009 Sync shares confirmed www changes only and pauses read-only cleanu
   assert.ok((await h.state()).sync.readOnly);
   assert.ok((await apply(h,current.token)).error);
   assert.ok((await www(h)).error);
+});
+
+test('SET-006 edited URL retains www and discarded query details stay out of the preview',()=>{
+  const s={containers:[{id:'P',name:'Personal'}],assignments:[domain('example.org','P')]};
+  const url='https://www.example.org:8080/a?token=hidden#private';
+  const edit=assignmentDraft(s,url,'domain',true);
+  assert.equal(edit.host,'www.example.org');
+  assert.equal(edit.prefix,'https://');
+  assert.equal(edit.suffix,':8080/a?…#…');
+  assert.doesNotMatch(JSON.stringify(edit),/hidden|private/);
+  assert.throws(()=>assignmentDraft(s,url,'domain'),/already/);
+});
+
+test('SET-009 all selections in four-level www chains preserve existing domain destinations',()=>{
+  const hosts=['example.org','www.example.org','www.www.example.org','www.www.www.example.org'];
+  // Each position can be absent, disabled, Work or Personal.
+  for (let mask=0;mask<256;mask++) {
+    const assignments=hosts.flatMap((host,i)=>{
+      const state=(mask>>(2*i))&3;
+      return state===0?[]:[state===1?disabled(domain(host)):domain(host,state===2?'W':'P')];
+    });
+    const base=wwwPlan({assignments},hosts,[]);
+    const eligible=base.items.filter(i=>i.action!=='skip').map(i=>i.id);
+    for (let bits=0;bits<2**eligible.length;bits++) {
+      const selected=eligible.filter((_,i)=>bits&(1<<i));
+      const {next}=wwwPlan({assignments},hosts,selected);
+      assert.deepEqual(validateRules(next.assignments),next.assignments);
+      for (const r of assignments) {
+        if (!selected.includes(r.id)) assert.deepEqual(next.assignments.find(n=>n.id===r.id),r);
+        if (r.enabled) assert.equal(winner(next.assignments,r.host)?.target,r.target);
+      }
+    }
+  }
 });

@@ -1,6 +1,6 @@
 # Paste URLs and review Firefox and www assignments
 
-**Status** · Approved for 0.2.6
+**Status** · Implemented for 0.2.6
 
 **Owner decision** · 2026-12-25. Support full HTTP(S) addresses, include Firefox assignments in redundant rule review and introduce a separate, optional **Clean up www.** review for saved UMAC rules.
 
@@ -37,3 +37,12 @@ Evaluate visible candidates against hidden rules too. A Firefox original require
 ## Recovery and limits
 
 No new permissions, stored fields or upgrade migration. Export a backup before a batch. Restore it with reviewed mappings to recover local rules. Firefox originals are outside that backup. Firefox removal is individually verified but the API cannot make checking and deleting atomic. Browser Sync trials relay records between disposable profiles without a live Mozilla account.
+
+## Results
+
+- The unchanged 0.2.5 suite passed 275 tests. Eleven new Node examples failed before implementation. The signed 0.2.5 [editor baseline](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51647154564) reproduced the missing URL preview and cleanup button on both platforms. The [Firefox review baseline](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51647554972) reproduced the missing action on Linux stable and both Nightly platforms. Windows stable timed out starting the restarted baseline browser.
+- Firefox 162.0.2 does not accept a subdomain flag on a native assignment. The initial fixture failed on both systems. Test a real exact parent on stable and a real subdomain parent with Firefox Nightly 164.0a1. The [six import trials](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51647927433) passed on Ubuntu 24.04 and Windows Server 2025, including separate UMAC coverage, cancellation and individual removal.
+- [Domain checks](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51647927421) passed on both systems. The URL preview kept the input editable and the popup reopened the original address through proxy A. Cancel preserved settings. A selected rename changed a sibling from proxy A to B. The second profile received the rename and deletion with its own local identity. [Toolbar regression checks](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51647927529) and [unit checks](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51647927436) passed.
+- Additional checks exercise editing a URL, deselecting all, mixed browser and UMAC actions, and every eligible selection across 256 four-level www chains. Release verification repeats both editor and native trials with the signed extension. Automatic update trials check that an old www rule and a starred or unset default survive restart.
+
+Local recheck · `npm test` passed 289 tests. The browser and release Python suites passed 4 and 6 tests. `npm run lint` reported no add-on errors, warnings or notices. `python3 tools/build.py` succeeded and two `python3 tools/release.py build v0.2.6` runs produced identical unsigned archives.

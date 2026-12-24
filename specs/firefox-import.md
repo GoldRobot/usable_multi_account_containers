@@ -53,3 +53,13 @@ Use a single-use token and recheck the revision, Firefox records, live identitie
 **Given** one new site, an identical enabled copy and two conflicts, **when** replacing one and skipping the other, **then** one verified write adds one rule, replaces one, keeps one unchanged and skips one. Both Firefox originals and UMAC inheritance stay intact.
 
 Checks · [IMPORT-007 free additions](../tests/firefox-import.test.js) · [IMPORT-007 subdomain batch](../tests/firefox-import.test.js) · [IMPORT-007 forbid bulk removal](../tests/firefox-import.test.js) · [IMPORT-007 quota failure](../tests/firefox-import.test.js) · [one_click](../tests/browser/firefox_import.py) · [unified_table](../tests/browser/firefox_import.py)
+
+## IMPORT-008 Review Firefox coverage
+
+In Both and Firefox, include visible Firefox entries in Review redundant rules. Only the nearest strictly broader Firefox domain that covers subdomains and targets the same live container can establish redundancy. Check hidden parents and exceptions. Never infer subdomain scope for an exact or unspecified record. Ignore invalid, ambiguous and unavailable identities. Firefox 162 exposes exact sites. The subdomain trial requires a build that supports the scope flag.
+
+Show **Also covered by UMAC** separately when the winning enabled UMAC assignment at the hostname targets the same identity. Explain that this comparison applies at the hostname and that inheritance can change routing after removal. Keep Firefox entries out of local batches. Use [individual removal](#import-003-local-removal) with before and after route previews, fresh checks and local verification. See the [decision](changes/assignment-cleanup.md).
+
+**Given** a Firefox Work parent covering subdomains and an exact Firefox Work child, **when** reviewing only the visible child, **then** show the hidden parent. Confirming removal removes only the child. With an exact parent, show only any independent UMAC coverage.
+
+Checks · [IMPORT-008 nearest](../tests/firefox-import.test.js) · [IMPORT-008 local](../tests/firefox-import.test.js) · [IMPORT-008 checked](../tests/firefox-import.test.js) · [IMPORT-008 ambiguous](../tests/firefox-import.test.js) · [review_firefox](../tests/browser/firefox_import.py) · [subdomain_trial](../tests/browser/firefox_import.py)

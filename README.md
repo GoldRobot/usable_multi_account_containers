@@ -43,12 +43,12 @@ Lint fetches the pinned web-ext tool through npx if absent. The builder checks t
 2. Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `src/manifest.json` or the unsigned XPI. This installation disappears on restart. Do not disable Firefox signature enforcement.
 3. Open **Settings → Site rules → Assignments**. Use **Both**, **UMAC** or **Firefox** to filter the list. Each installation remembers its own choice. Firefox assignments appear alongside UMAC rules by default. They keep working when Firefox Multi-Account Containers is disabled. Check the winning container’s proxy before using a site. You can leave the originals in place.
 4. In **Containers**, select an existing identity or create one. **Appearance** updates the native name, icon and color. **Routing** controls the limit and network route. There is no operation to delete an existing Firefox identity or clear its site data.
-5. Under **Site rules** add assignments or global inheritance entries. Enter a bare host. New rules and **Assign and reopen** default to **Domain and subdomains**. IP addresses and single labels use **Exact host**. Editing an existing rule preserves its match mode. Search, filter and select UMAC rows to edit, enable, disable or delete them in bulk. Review the confirmation before deleting a rule.
+5. Under **Site rules** add assignments or global inheritance entries. Enter a hostname. Assignments also accept full HTTP and HTTPS addresses. New rules and **Assign and reopen** default to **Domain and subdomains**. IP addresses and single labels use **Exact host**. Editing an existing rule preserves its match mode. Search, filter and select UMAC rows to edit, enable, disable or delete them in bulk. Review the confirmation before deleting a rule.
 6. Use **Rule tester** before navigating. It lists Firefox, UMAC assignment and UMAC inheritance matches separately, including inactive and disabled rules. It shows the winning route, network consequences and permitted one-time choices without contacting the destination.
 
 ## Default container for new rules
 
-In **Settings → Containers**, click ☆ beside one container. The filled star ★ marks the **Default for new rules**. Click a different star to move it or the filled star to clear it. New installations and upgrades start with no star.
+In **Settings → Containers**, click ☆ beside one container. The filled star ★ marks the **Default for new rules**. Click a different star to move it or the filled star to clear it. A new installation or an upgrade from a version before 0.2.5 starts without a star. Later updates keep your choice.
 
 For example, star Work and open **Add rule** or **Assign and reopen**. Work is already selected. Check the preview and save, or pick Personal for this rule. The next new rule still starts in Work. Unassigned sites keep their usual route. Reopen once, new tabs, edits, bulk actions and Firefox imports keep their previous behavior.
 
@@ -56,9 +56,35 @@ Renaming a container keeps the star. Removing it clears the star. If the identit
 
 ## Domain assignments and cleanup
 
-When adding a **Domain and subdomains** assignment in Settings or **Assign and reopen**, `www.example.org` saves as `example.org`. The struck-through prefix and preview show what will be saved. This also covers sibling hosts such as `mail.example.org`. Use **Exact host** for just `www.example.org`. The address you open stays intact. A conflicting parent or unsafe suffix blocks shortening. Existing assignments, edits, Firefox imports and inheritance keep their hostnames.
+In **Site rules → Assignments** or **Assign and reopen**, enter a hostname or paste an HTTP or HTTPS address. The preview strikes through what will be removed. You can still edit the full input. Only the hostname is saved. The address you reopen keeps its original path, query and fragment.
 
-In **Site rules → Assignments**, choose **Both** or **UMAC** and open **Review redundant rules**. The review includes visible subdomains already covered by the same container. It checks hidden rules too. For example, Work on `example.org` cannot cover Work on `api.shop.example.org` if `shop.example.org` uses Personal. Check the surviving parent and the routes, then choose **Remove selected**. Nothing is selected initially. Future changes to the parent will affect these sites. Enabled Sync shares the removals.
+| Input | New domain assignment | Exact host |
+| --- | --- | --- |
+| `https://www.nexusmods.com/` | `nexusmods.com` | `www.nexusmods.com` |
+| `http://www.shop.example.org:8080/a?b#c` | `shop.example.org` | `www.shop.example.org` |
+| `api.example.org` | `api.example.org` | `api.example.org` |
+
+A new **Domain and subdomains** assignment drops one leading `www.` and covers the parent and sibling hosts. An unsafe suffix or an existing domain rule for that parent blocks shortening. Addresses containing credentials are rejected. Editing an assignment accepts URLs and keeps the full hostname, including `www.`. Inheritance and proxy fields still expect bare hosts.
+
+### Review redundant rules
+
+Choose **Both**, **UMAC** or **Firefox** and click **Review redundant rules**. The review shows visible candidates and checks hidden parents and exceptions too.
+
+- **UMAC** lists enabled domain assignments whose nearest broader domain goes to the same container. Work on `example.org` cannot cover Work on `api.shop.example.org` if `shop.example.org` uses Personal. Select the redundant rules, check which parents survive, then click **Remove selected**. Future changes to those parents affect the sites.
+- **Covered by Firefox** means the nearest Firefox parent covers subdomains and uses the same container. An exact parent never qualifies. Firefox 162 reports only exact assignments.
+- **Also covered by UMAC** means the winning enabled UMAC assignment for this hostname targets the same container. Removing the Firefox rule can still expose inheritance or different rules on subdomains. Choose **Review removal…** to compare the routes. Confirm Firefox removals individually on this computer. They stay local and cannot be restored from a UMAC backup.
+
+### Clean up www.
+
+In **Both** or **UMAC**, click **Clean up www.** to review existing assignments. Nothing is selected initially. Select individual changes or **Select all eligible rules**, check the previews, then choose **Apply selected**.
+
+| Action | Effect |
+| --- | --- |
+| Rename | When the parent has no domain rule, remove one leading `www.`. This can change the container and proxy for the parent and sibling hosts. Check the preview at the parent and test specific subdomains separately. |
+| Remove | When the parent already has an enabled domain rule for the same destination, keep that parent and remove the child. |
+| Skip | Keep exact or disabled rules, unsafe suffixes and rules with disabled or conflicting parents. |
+
+The two reviews leave Firefox originals out of UMAC batches. Neither runs automatically. Export a backup before a large change. Enabled Firefox Sync shares confirmed UMAC changes.
 
 ## Copy Firefox assignments
 
