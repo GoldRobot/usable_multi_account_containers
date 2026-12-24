@@ -43,6 +43,10 @@ class Browser:
     def tabs(self):
         return self.call("browsingContext.getTree", maxDepth=0)["contexts"]
 
+    def initial_context(self):
+        tabs = self.tabs()
+        return tabs[0].get("context") if tabs else None
+
     def new(self):
         return self.call("browsingContext.create", type="tab")["context"]
 
@@ -198,8 +202,11 @@ def browser_process(firefox, profile, addon_uuid, *, lab=None, headed=False, res
             caps = driver.call("session.new", capabilities={})["capabilities"]
             if lab:
                 lab.record("runner", "firefox", version=caps["browserVersion"], os=caps["platformName"])
-            tabs = driver.tabs()
-            if not tabs or not tabs[0].get("context"):
+            if restart and os.name == "nt":
+                # BiDi can connect before the first Windows tab has an ID.
+                # Keep the original process, session and profile for every restart check.
+                until(driver.initial_context, "initial WebDriver context after restart", 15)
+            elif not driver.initial_context():
                 require(attempt < launches, "Firefox returned no initial WebDriver context ID")
                 print(f"Windows launch {attempt} returned no context ID. Restarting before tests.",
                       file=sys.stderr)
