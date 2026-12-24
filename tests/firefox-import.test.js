@@ -537,6 +537,36 @@ test('IMPORT-008 local coverage is separate from redundant Firefox rules and exp
   assert.deepEqual(snapshot(h),before);
 });
 
+test('IMPORT-008 repeated review refreshes both groups and never replays a previous selection',async()=>{
+  const sites=[native(),native('docs.example.org')];
+  const parent=domain('example.org','W','parent');
+  const h=await fixture({sites,assignments:[parent,domain(host,'W','child')]});
+  const original=await h.state();
+  const mixed=await reviewSites(h,undefined,['child']);
+  assert.equal(mixed.firefox[0].local.host,host);
+  assert.deepEqual(mixed.items.map(i=>i.id),['child']);
+
+  const local=await h.options('cleanupPreview',{revision:original.revision,visible:['child'],selected:['child']});
+  const saved=await h.options('cleanupApply',{token:local.token});
+  assert.deepEqual(saved.settings.assignments,[parent]);
+  assert.deepEqual(saved.associations,sites);
+  const refreshed=await reviewSites(h);
+  assert.deepEqual(refreshed.items,[]);
+  assert.deepEqual(refreshed.firefox.map(i=>i.local.host),[parent.host,parent.host]);
+  assert.ok((await h.options('cleanupApply',{token:local.token})).error);
+
+  const first=await preview(h,'remove');
+  await confirm(h,first,'remove');
+  assert.deepEqual((await reviewSites(h)).firefox.map(i=>i.site),[sites[1].site]);
+  assert.ok((await apply(h,first,'remove')).error);
+  const second=await preview(h,'remove',sites[1].site);
+  await confirm(h,second,'skip');
+  assert.ok((await apply(h,second,'remove')).error);
+  assert.deepEqual(h.writes,[['removeSiteAssociation',{site:host}]]);
+  assert.deepEqual((await h.state()).associations,[sites[1]]);
+  assert.deepEqual((await h.state()).settings,saved.settings);
+});
+
 test('IMPORT-008 checked Firefox removal stays individual, rejects stale parent and preserves UMAC',async()=>{
   const sites=[native('example.org','W',true),native()];
   const h=await fixture({sites,assignments:[domain('example.org','P','base')]});

@@ -157,7 +157,7 @@ function reviewRemovals(initial) {
 
   function failed(error, savedMessage="") {
     confirmation=null;
-    const form=edit("cleanup-review",title,[], "Refresh",()=>reload(),"primary","Close");
+    const form=edit("cleanup-review",title,[],"Refresh",()=>reload(),"primary","Close");
     status([savedMessage,error.message].filter(Boolean).join(" "),true,form.querySelector("#edit-error"));
     form.querySelector("[type=submit]").focus();
   }
@@ -223,9 +223,18 @@ function reviewRemovals(initial) {
     event.preventDefault();
     reload("nativeApply",{token:confirmation,choice:"skip"});
   }
+  // Firefox can send a non-cancelable dialog cancel event on Escape. Handle the
+  // key first so it follows the same path as Cancel, one level per key press.
+  function escape(event) {
+    if (!dialog.open || event.key!=="Escape" || event.isComposing) return;
+    event.preventDefault();
+    if (!busy && !event.repeat) dialog.requestClose();
+  }
   show(initial);
+  document.addEventListener("keydown",escape);
   dialog.addEventListener("cancel",cancel);
   dialog.addEventListener("close",()=>{
+    document.removeEventListener("keydown",escape);
     dialog.removeEventListener("cancel",cancel);
     if (confirmation) call("nativeApply",{token:confirmation,choice:"skip"}).catch(()=>{});
     $("#review-redundant")?.focus({preventScroll:true});

@@ -151,7 +151,7 @@ export function cleanupReview(state,visible,items,kind,firefox,reviewSite,onErro
       for (const row of rows.values()) row.routes.replaceChildren();
       try {
         const response=await call("cleanupPreview",{revision,kind,visible,selected});
-        if (seq!==generation || !form.isConnected) return;
+        if (seq!==generation || !form.isConnected || form.inert) return;
         for (const item of response.items) {
           if (item.action==="skip") continue;
           const {parent,routes}=rows.get(item.id);
@@ -166,7 +166,7 @@ export function cleanupReview(state,visible,items,kind,firefox,reviewSite,onErro
         token=response.token;
         submit.disabled=!token;
       } catch (e) {
-        if (seq!==generation || !form.isConnected) return;
+        if (seq!==generation || !form.isConnected || form.inert) return;
         if (onError) return onError(e);
         status.hidden=false;
         status.textContent=e.message;
