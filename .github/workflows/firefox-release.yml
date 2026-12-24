@@ -9,7 +9,7 @@ on:
       tag:
         description: Candidate version tag (tests only by default)
         required: true
-        default: v0.2.3
+        default: v0.2.4
         type: string
       publish_existing_tag:
         description: Publish this version after all checks pass
@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.2.3' }}
+  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.2.4' }}
 
 jobs:
   verify:
@@ -93,6 +93,11 @@ jobs:
         run: |
           python -u tests/browser/popup_loading.py --firefox "$FIREFOX" --addon dist/candidate/src
           python -u tests/browser/page_failure.py --firefox "$FIREFOX" --addon "dist/candidate/umac-${TAG#v}.xpi"
+      - name: Test domain previews, cleanup, backup and peer delivery
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: python -u tests/browser/domain_rules.py --firefox "$FIREFOX" --addon dist/candidate/src
       - name: Check sync with disposable Firefox profiles before signing
         shell: bash
         env:
@@ -214,6 +219,11 @@ jobs:
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
         run: python -u tests/browser/popup_loading.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
+      - name: Check domain previews and cleanup on the signed installation
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: python -u tests/browser/domain_rules.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
       - name: Check signed downloads and middle-clicks on assigned bookmarks
         shell: bash
         env:
@@ -304,7 +314,15 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "target=$TAG" >> "$GITHUB_OUTPUT"
           notes="Experimental. Download the signed XPI and install it from about:addons. See docs/acceptance.md before relying on proxy isolation."
-          if [[ "$TAG" == v0.2.3 ]]; then
+          if [[ "$TAG" == v0.2.4 ]]; then
+            notes="**Domain and subdomains** now removes one leading www. when you add a UMAC assignment or use **Assign and reopen**. The preview shows the saved hostname before you commit. The rule covers the parent and sibling hosts. Choose **Exact host** for just the address you entered.
+
+          Open **Site rules → Assignments → Review redundant rules** to inspect subdomain rules already covered by the same container. Check the surviving parent and select the rules to remove. Sync shares those removals when enabled.
+
+          Existing assignments, Firefox originals, imports and inheritance keep their hostnames. No migration or additional permissions are required. To check for updates, use **about:addons → gear → Check for Updates**.
+
+          $notes"
+          elif [[ "$TAG" == v0.2.3 ]]; then
             notes="Fixed a false proxy error when opening background links on sites with service workers. UMAC checks the proxy Firefox reports, even when events arrive in a different order. A required proxy still blocks fallback to Firefox’s global proxy or a direct connection.
 
           The toolbar shows loading progress and preserves your draft when the same page finishes loading. On eligible failed page requests it shows Firefox’s error and offers **Retry** in the same tab. UMAC never retries automatically.

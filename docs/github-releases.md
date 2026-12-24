@@ -4,6 +4,12 @@ The GitHub repository is public. Anyone can download the XPI. Mozilla signs the 
 
 Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
 
+## Updating to 0.2.4
+
+Use **about:addons → gear → Check for Updates**. Your saved rules, Firefox imports and permissions stay unchanged. New domain assignments in Settings and **Assign and reopen** drop one leading `www.` and show the result as you type. See [Domain assignments and cleanup](../README.md#domain-assignments-and-cleanup). Cleanup only removes rules you select. Enabled Sync shares those removals.
+
+The release checks exercise the preview, actual route after reopening, a filtered review, cancellation, backup restore and two disposable Firefox profiles with simulated delivery. They run before signing and again with the signed extension. The four live upgrade checks start from 0.2.3.
+
 ## Updating to 0.2.3
 
 Firefox checks the GitHub feed automatically. To check now, use **about:addons → gear → Check for Updates**. Your rules, proxy settings and permissions stay the same.

@@ -1,10 +1,10 @@
 # Strip the leading www label from new domain assignments and review redundant rules
 
-**Status** · Approved on 2026-12-25. [Implementation and verification plan](unify-domain-rules-plan.md).
+**Status** · Implemented and verified on Ubuntu and Windows after approval on 2026-12-25. [Implementation and verification plan](unify-domain-rules-plan.md).
 
 **Owner decision** · 2026-12-25. Select B and D. Always drop one leading `www.` when creating a UMAC **Domain and subdomains** assignment. Show the change while typing. There is no opt-out for that mode. On request, review **all** redundant UMAC subdomain assignments to the same container, including hosts without `www.`. Never remove a rule automatically.
 
-**Requirements** · Proposed SET-006 and SET-007. Preserve [SET-001 and SET-005](../settings.md), [host matching and priority](../routing.md), [Firefox assignments and Rule Tester](../firefox-import.md) and [sync](../sync.md).
+**Requirements** · [SET-006 and SET-007](../settings.md#set-006-new-domain-assignments). Preserve [SET-001 and SET-005](../settings.md), [host matching and priority](../routing.md), [Firefox assignments and Rule Tester](../firefox-import.md) and [sync](../sync.md).
 
 ## SET-006 · B · Show the hostname that will be saved
 
@@ -46,8 +46,8 @@ In **Site rules → Assignments**, open **Review redundant rules** on demand. In
 ## Plan and evidence
 
 - [x] Verify [the YouTube domain boundary regression](../../tests/routing.test.js) against the [0.2.3 matcher](../../src/routing.js). [Linux and Windows checks](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51630422578) passed. This covers existing behavior only.
-- [ ] Write failing tests for live previews in both forms, mode switches, parent conflicts, suffix validation, nested exceptions, hidden parents, batch selection, cancellation and stale reviews. Start with the acceptance examples above.
-- [ ] Implement the live preview and automatic stripping together. Implement the on-demand review separately. Keep both out of network listeners. Update the current settings spec and user guide.
-- [ ] Verify on Linux and Windows in disposable Firefox profiles. Check the winning container and proxy before and after removal, Sync delivery and backup round trips. No new permissions, automatic migration or settings format changes.
+- [x] Write failing tests for live previews in both forms, mode switches, parent conflicts, suffix validation, nested exceptions, hidden parents, batch selection, cancellation and stale reviews. Start with the acceptance examples above.
+- [x] Implement the live preview and automatic stripping together. Implement the on-demand review separately. Keep both out of network listeners. Update the current settings spec and user guide.
+- [x] Verify on Linux and Windows in disposable Firefox profiles. Check the winning container and proxy before and after removal, Sync delivery and backup round trips. No new permissions, automatic migration or settings format changes.
 
 Existing rules keep their original scope. A saved `www.example.org` domain rule covers descendants such as `a.www.example.org`. An exact rule for that host would cover only `www.example.org`.
