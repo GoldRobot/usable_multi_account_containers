@@ -8,7 +8,7 @@ Accept bare hosts. Normalize case, Unicode equivalents and a trailing DNS dot. M
 
 **Given** a Work rule for `example.org` and an exact No Container exception for the base host, **when** opening `news.example.org`, **then** Work wins. Neither rule matches `otherexample.org`.
 
-Checks · [New rules default to subdomains](../tests/routing.test.js) · [Exact No Container overrides](../tests/routing.test.js) · [Disabled normalized duplicates](../tests/routing.test.js) · [IDN, case and terminal separator](../tests/routing.test.js)
+Checks · [New rules default to subdomains](../tests/routing.test.js) · [ROUTE-001 youtube.com](../tests/routing.test.js) · [Exact No Container overrides](../tests/routing.test.js) · [Disabled normalized duplicates](../tests/routing.test.js) · [IDN, case and terminal separator](../tests/routing.test.js)
 
 ## ROUTE-002 Firefox assignments
 

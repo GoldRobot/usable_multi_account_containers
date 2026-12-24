@@ -73,6 +73,26 @@ for (const [label, host, mode, positive, negative] of matching) {
   });
 }
 
+test('ROUTE-001 youtube.com covers www.youtube.com but never asdyoutube.com with or without a www rule', () => {
+  const settings = policy();
+  const parent = rule('youtube.com', W, 'domain');
+  const child = rule('www.youtube.com', W, 'domain');
+  for (const list of [[parent, child], [parent]]) {
+    settings.assignments = validateRules(list);
+    const route = host => decide(settings, {url: url(host), sourceId: DEFAULT}).routes[0];
+    for (const host of ['youtube.com', 'www.youtube.com', 'music.youtube.com', 'm.www.youtube.com']) {
+      const {target, profileId} = route(host);
+      assert.equal(target, W, host);
+      assert.equal(profileId, 'A', host);
+    }
+    for (const host of ['asdyoutube.com', 'www.asdyoutube.com', 'youtube.com.example.org']) {
+      const {rule: match, target} = route(host);
+      assert.equal(match, null, host);
+      assert.equal(target, DEFAULT, host);
+    }
+  }
+});
+
 test('Exact No Container overrides the most specific enabled domain only on the base host', () => {
   const rules = validateRules([
     rule('example.com', W, 'domain'), rule('shop.example.com', P, 'domain'),
