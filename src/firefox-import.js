@@ -3,6 +3,12 @@ import {equal} from './shared.js';
 
 const changed='Firefox or local settings changed. Refresh the list and review again.';
 
+function sameEntries(current,expected) {
+  const sites=new Map(current.map(a=>[a.site,a]));
+  return current.length===expected.length && sites.size===current.length &&
+    expected.every(a=>equal(a,sites.get(a.site)));
+}
+
 function storedEntry(entries,site) {
   const host=normalizeHost(site);
   const matching=entries.filter(a=>{
@@ -41,13 +47,14 @@ export function firefoxImport({model,identities,engine,shared,save,sync}) {
     shared.writable();
     if (revision!==model.revision || model.paused) throw Error(changed);
     const entry=storedEntry(model.associations,site);
-    const [containers,current]=await Promise.all([
-      identities.query({}),identities.querySiteAssociations({})
-    ]);
-    const live=containers.find(c=>c.cookieStoreId===entry.cookieStoreId);
-    const saved=model.settings.containers.find(c=>c.id===entry.cookieStoreId);
-    if (!live || !saved || live.name!==saved.name || model.paused ||
-        !equal(current,model.associations)) throw Error(changed);
+    // The fallback route may depend on a different identity. Check the
+    // displayed identities too, then read the native records last.
+    const live=new Map((await identities.query({})).map(c=>[c.cookieStoreId,c]));
+    const saved=model.settings.containers.filter(c=>!c.missing);
+    if (live.size!==saved.length || saved.some(c=>live.get(c.id)?.name!==c.name))
+      throw Error(changed);
+    const current=await identities.querySiteAssociations({});
+    if (model.paused || !sameEntries(current,model.associations)) throw Error(changed);
     return entry;
   }
 
@@ -77,6 +84,7 @@ export function firefoxImport({model,identities,engine,shared,save,sync}) {
     if (mode==='remove') {
       // Firefox only accepts a hostname. No conditional or atomic delete is
       // available. Check the observed result even when the API rejects.
+      const remaining=model.associations.filter(a=>a!==entry);
       model.paused=true;
       try {
         await identities.removeSiteAssociation({site});
@@ -85,7 +93,7 @@ export function firefoxImport({model,identities,engine,shared,save,sync}) {
       } finally {
         await sync();
       }
-      if (model.paused || model.associations.some(a=>a.site===site))
+      if (model.paused || !sameEntries(model.associations,remaining))
         throw Error('Could not verify removal in Firefox. Refresh and check this site.');
       return;
     }
@@ -93,7 +101,7 @@ export function firefoxImport({model,identities,engine,shared,save,sync}) {
     const s=model.settings;
     const rule={id:p.old?.id ?? crypto.randomUUID(),host:p.host,mode,target:p.target,enabled:true};
     const assignments=p.old?s.assignments.map(r=>r.id===p.old.id?rule:r):[...s.assignments,rule];
-    await save({...s,assignments},()=>true,{readBack:true});
+    await save({...s,assignments},{readBack:true});
   }
   return {preview,apply};
 }

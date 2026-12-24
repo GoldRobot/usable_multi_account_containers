@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {named, targets, DEFAULT, profileOf, profileFromFields, searchRules, patchRules,
-        routeDetails, credentialNeeded, users} from "../src/ui/model.js";
+        routeDetails, comparison, credentialNeeded, users} from "../src/ui/model.js";
 
 const endpoint = {name:"Two",host:"proxy.test",port:9876,auth:"password",type:"socks5",proxyDNS:true};
 const s = {
@@ -64,4 +64,23 @@ test("Rule tester shows the inherited target and the local assignment it superse
   assert.match(text,/Saved local rule · Domain and subdomains · b.example.org → Study/);
   assert.match(text,/Inheritance · Domain and subdomains · b.example.org/);
   assert.doesNotMatch(text,/skipped/);
+});
+
+test("IMPORT-006 one comparison labels inactive matches and ignores Firefox for the badge",()=>{
+  const firefox={site:"a.example.org",cookieStoreId:"B",includeSubdomains:true};
+  const route={target:"B",native:firefox,reason:"Firefox assignment takes priority."};
+  const matches={firefox,assignments:[],inheritance:[]};
+  assert.deepEqual(comparison(s,matches,route),{present:false,lines:[]});
+  assert.ok(routeDetails(s,route,matches).includes("No UMAC match"));
+  matches.assignments.push(s.assignments[0]);
+  const assignment=comparison(s,matches,route);
+  assert.ok(assignment.present);
+  assert.match(assignment.lines[0],/UMAC assignment.*a\.example\.org.*Exact host.*Work.*Different container.*Disabled/);
+  matches.inheritance.push({id:"3",mode:"domain",host:"example.org",enabled:true});
+  const details=routeDetails(s,route,matches);
+  assert.deepEqual(details.slice(2),comparison(s,matches,route).lines);
+  assert.match(details[1],/Firefox.*Domain and subdomains.*Study.*in use/);
+  assert.match(details[3],/UMAC inheritance.*Enabled.*inactive/);
+  matches.assignments=[];
+  assert.ok(comparison(s,matches,route).present);
 });

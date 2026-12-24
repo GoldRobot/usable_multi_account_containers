@@ -1,4 +1,5 @@
 import {canExpand,normalizeHost,DEFAULT} from "../routing.js";
+import {network} from "../network.js";
 import {el,div,row,strong,note,button,call,result} from "./common.js";
 import {comparison,modeName,firefoxScope,destination,profileOf} from "./model.js";
 
@@ -10,7 +11,7 @@ function reviewText(settings,entry,p) {
     controls.push(div("warning","Remove this Firefox assignment on this computer only. UMAC rules stay saved. A backup cannot restore the Firefox original."));
     if (!p.hasCopy) controls.push(strong("No enabled UMAC copy for this host and container."));
     if (p.narrower) controls.push(strong("Your exact copy does not cover subdomains."));
-    controls.push(strong("After removal from No Container"), result(settings,p.after,false));
+    controls.push(strong("Opening from No Container after removal"), result(settings,p.after,false));
     if (route.native) controls.push(note("The Firefox assignment for " + route.native.site + " still takes priority."));
     else if (route.inheritance) controls.push(note("In a named container, inheritance keeps this site in that container."));
     if (entry.includeSubdomains) controls.push(note("This also removes Firefox coverage for subdomains. Test individual subdomains separately."));
@@ -20,12 +21,14 @@ function reviewText(settings,entry,p) {
   if (p.old) controls.push(note("Current UMAC assignment · " + modeName(p.old.mode) + " → " +
     destination(settings,p.old.target) + (p.old.enabled ? " · Enabled" : " · Disabled")));
   const profile = settings.containers.find(c=>c.id===p.target).profileId;
+  const {blocked} = network(settings,p.target);
   controls.push(strong("UMAC · " + modeName(p.mode) + " → " + name),
     note("Network · " + profileOf(settings,profile)),
     note("Firefox keeps its original assignment and priority. Inheritance rules stay unchanged."));
+  if (blocked) controls.push(div("blocked","Blocked · " + blocked));
   if (p.mode === "domain" && !entry.includeSubdomains)
     controls.push(div("warning","This copy also covers subdomains of " + p.host + "."));
-  if (p.willSync) controls.push(div("warning","Firefox Sync will share this UMAC rule." +
+  if (p.willSync) controls.push(div("warning","This rule will join Firefox Sync. Delivery depends on Firefox." +
     (p.willLink ? " This also links " + name + " to sync. Its proxy connection details stay local." : "")));
   const confirm = {add:"Import",same:"Done",replace:"Replace",enable:"Replace and enable"}[p.action];
   return {title:replace ? "Replace this UMAC assignment?" : p.action==="same" ? "Already copied" : "Import Firefox rule?",
@@ -36,7 +39,7 @@ export function firefoxList(state,review,refresh) {
   const {settings,revision,associations} = state;
   if (!associations.length) return null;
   const panel = el("section",{class:"stack small","aria-labelledby":"firefox-title"},
-    el("h2",{id:"firefox-title"},"Firefox assignments · " + associations.length),
+    el("h2",{id:"firefox-title",tabIndex:-1},"Firefox assignments · " + associations.length),
     note("Firefox takes priority. Green means a saved UMAC rule matches this hostname, even if disabled or assigned elsewhere. Yellow means no UMAC match."));
   const checks = [];
   for (const entry of associations) {

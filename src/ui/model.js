@@ -27,7 +27,7 @@ export function comparison(s, matches, route) {
   const {firefox, assignments, inheritance} = matches;
   const lines = [];
   function describe(rule, assignment) {
-    const active = assignment ? !route.native && !route.inherited && route.rule?.id === rule.id &&
+    const active = assignment ? !matches.manual && !route.native && !route.inherited && route.rule?.id === rule.id &&
       route.target === rule.target : route.inherited && route.inheritance?.id === rule.id;
     const state = !rule.enabled ? "Disabled" : active ? "Enabled · in use" : "Enabled · inactive";
     let text = (assignment ? "UMAC assignment" : "UMAC inheritance") +

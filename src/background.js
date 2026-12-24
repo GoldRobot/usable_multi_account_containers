@@ -45,7 +45,7 @@ function activate(settings) {
 }
 const shared=sharing(b,model,queue,activate);
 const importer=firefoxImport({model,identities,engine,shared,save,sync});
-async function save(settings,verify=()=>true,{readBack=false}={}) {
+async function save(settings,{verify=()=>true,readBack=false}={}) {
   shared.writable();
   const next=validate(settings);
   if (!verify()) throw Error('The destination changed. Review it again.');
@@ -55,6 +55,8 @@ async function save(settings,verify=()=>true,{readBack=false}={}) {
     if (readBack) {
       const stored=await b.storage.local.get('settings').catch(()=>null);
       if (!equal(stored?.settings,next)) {
+        if (equal(stored?.settings,model.settings))
+          throw Error('The assignment was not saved. Check local storage and try again.');
         fatal='Routing stopped. Could not verify the saved settings. Restart the extension and review the rules.';
         throw Error(fatal);
       }
@@ -180,7 +182,7 @@ async function execute(m,tracker=nav) {
   const prefix=assigned?'Assignment saved. ':'';
   if (assigned) {
     const before=model.settings.assignments;
-    await save(p.settings,()=>tracker.get(id,token));
+    await save(p.settings,{verify:()=>tracker.get(id,token)});
     undo.set(id,{revision:model.revision,before});
   }
   const result=p.decision.routes[0];

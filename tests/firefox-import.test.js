@@ -358,3 +358,32 @@ test('IMPORT-004 a missing proxy on the imported route blocks default-store down
   assert.ok(!h.start({...request,cookieStoreId:'P',requestId:'named'}).cancel);
   assert.equal(h.d.local.settings.containers.find(c=>c.id==='W').profileId,office.id);
 });
+
+test('IMPORT-002 an unverified local write never publishes an assignment or reports success',async()=>{
+  const h=await fixture({data:disk()});
+  const p=await preview(h);
+  const old=structuredClone(h.d.local);
+  h.api.storage.local.set=async()=>{};
+  assert.ok((await apply(h,p,'confirm')).error);
+  assert.deepEqual(h.d.local,old);
+  assert.deepEqual(h.d.writes,[]);
+  assert.deepEqual(h.writes,[]);
+});
+
+test('IMPORT-003 a covering parent never authorizes removal through a child or the popup',async()=>{
+  const parent=native('example.org','W',true);
+  const h=await fixture({sites:[parent],assignments:[rule(parent.site,'W')]});
+  const {revision}=await h.state();
+  const decision=await tester(h);
+  const batch=await h.options('test',{inputs:[input(host)],revision});
+  assert.deepEqual(batch.results,[decision]);
+  assert.equal(decision.matches.firefox.site,parent.site);
+  assert.ok((await h.options('nativePreview',{revision,mode:'remove',site:host})).error);
+  assert.ok((await h.message('nativePreview',{revision,mode:'remove',site:parent.site})).error);
+  const p=await preview(h,'remove',parent.site);
+  assert.ok(p.narrower,'Warn that the exact copy omits descendants');
+  assert.ok((await h.message('nativeApply',{token:p.token,choice:'remove'})).error);
+  assert.ok((await apply(h,p,'confirm')).error);
+  assert.deepEqual(h.writes,[]);
+  assert.deepEqual(h.d.associations,[parent]);
+});

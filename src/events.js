@@ -16,9 +16,10 @@ export function controller(model, effects) {
   // the existing winner-only path, including the same proxy assessment.
   function offline(input, associations=model.associations) {
     const s=model.settings;
-    const decision=assess(s,decide(s,input,associations ?? []),associations);
+    const decision=decide(s,input,associations ?? []);
     const firefox=decision.routes[0].native ?? null;
-    return {...decision, matches:{firefox,...savedMatches(s,hostOf(input.url))}};
+    const manual=!firefox && decision.allowed.includes(input.manual);
+    return {...assess(s,decision,associations),matches:{firefox,manual,...savedMatches(s,hostOf(input.url))}};
   }
   function batch(inputs,revision) {
     if (revision!==model.revision) throw Error('Settings changed. Check the list again.');

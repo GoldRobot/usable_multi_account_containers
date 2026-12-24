@@ -207,7 +207,9 @@ function rules() {
       "Keep the page and its Back history. Turn off to close it once the new page opens. Downloads keep the original page either way."),
     tabPreference("keepEmptyDestinationTabs","keep-empty-destination-tabs","Keep empty destination tabs open",
       "Keep a blank destination after a download or blocked installation. Turn off to close unused background tabs. The active tab always stays open."),
-    row(switchList("assignments","Assignments"),switchList("inheritance","Inheritance")),
+    row(switchList("assignments","Assignments"),switchList("inheritance","Inheritance"),
+      assigning && state.associations.length ? button("Firefox assignments · "+state.associations.length,
+        ()=>$("#firefox-title").focus()) : null),
     note(assigning ? "Choose a named container or an explicit No Container exception." :
       "Keep the named source container for matching destinations, including links, redirects and typed addresses. Without a named source, the local assignment or No Container applies."),
     toolbar,bulk,table,assigning ? firefoxList(state,reviewFirefox,refresh) : null);
