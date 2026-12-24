@@ -1,6 +1,6 @@
 # Strip the leading www label from new domain assignments and review redundant rules
 
-**Status** · Scope decided. Proposed behavior for review before implementation.
+**Status** · Approved on 2026-12-25. [Implementation and verification plan](unify-domain-rules-plan.md).
 
 **Owner decision** · 2026-12-25. Select B and D. Always drop one leading `www.` when creating a UMAC **Domain and subdomains** assignment. Show the change while typing. There is no opt-out for that mode. On request, review **all** redundant UMAC subdomain assignments to the same container, including hosts without `www.`. Never remove a rule automatically.
 

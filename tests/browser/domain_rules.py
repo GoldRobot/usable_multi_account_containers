@@ -1,0 +1,155 @@
+"""SET-006/007. Exercise the real assignment editor, toolbar and cleanup in disposable profiles."""
+import argparse
+import json
+from pathlib import Path
+
+from firefox import manifest_for, session
+from firefox_priority import verify_addon
+from lab import Lab, require, until
+from scenarios import configure, tab_for
+from settings_sync import state, ui
+from signed_install import browser_window, install, ID
+
+
+def trial(b, lab, args):
+    win = browser_window(b)
+    if args.addon.is_dir():
+        b.install(args.addon)
+    else:
+        install(b, win, args.addon)
+        b.ui = b.new()
+        b.go(b.ui, b.extension + 'ui/options.html')
+    verify_addon(b, win, ID, manifest_for(args.addon)['version'], True, args.addon.is_dir())
+    configure(b, lab, args)
+    a, other = b.stores['A'], b.stores['B']
+
+    def js(code):
+        return ui(b, '(()=>{const $=s=>document.querySelector(s);' + code + '})()')
+
+    def wait(expr):
+        return until(lambda: js('return !!(' + expr + ')'), expr, 8)
+
+    def click(selector):
+        wait(f'$({json.dumps(selector)})')
+        js(f'$({json.dumps(selector)}).click()')
+
+    def fill(selector, value):
+        js(f'const n=$({json.dumps(selector)});n.value={json.dumps(value)};'
+           'n.dispatchEvent(new Event("input",{bubbles:true}))')
+
+    def settings():
+        b.go(b.ui, b.extension+'ui/options.html?rules='+str(state(b)['revision'])+'#rules')
+        wait("$('#new-rule') && document.body.dataset.revision==="+json.dumps(str(state(b)['revision'])))
+
+    settings()
+    click('#new-rule')
+    fill('dialog [name=host]', 'WWW.Example.org.')
+    fill('dialog [name=target]', a)
+    checks = js("""return [!!$('#assignment-preview s'), !!$('#review-redundant')]""")
+    print('CONTROL: stripped prefix and redundant review available', checks, flush=True)
+    require(all(checks), 'Missing live www preview or on-demand review')
+    require(js("""const input=$('dialog [name=host]'), p=$('#assignment-preview'), s=p.querySelector('s');
+        return input.value==='WWW.Example.org.' && input.getAttribute('aria-describedby')===p.id &&
+        s.textContent==='www.' && getComputedStyle(s).textDecorationLine.includes('line-through') &&
+        getComputedStyle(s).color!==getComputedStyle(p.querySelector('strong')).color &&
+        p.innerText.includes('example.org') && p.textContent.includes('subdomains')"""), 'Live accessible preview')
+    fill('dialog [name=mode]', 'exact')
+    wait("!$('#assignment-preview s') && $('#assignment-preview').innerText.includes('www.example.org')")
+    fill('dialog [name=mode]', 'domain')
+    fill('dialog [name=host]', 'www.co.uk')
+    wait("$('#assignment-preview').innerText.includes('suffix') && $('dialog [type=submit]').disabled")
+    fill('dialog [name=host]', 'www.www.example.org')
+    click('dialog [type=submit]')
+    wait("!$('dialog').open")
+    require(state(b)['settings']['assignments'][-1]['host'] == 'www.example.org', 'Exactly one strip')
+    click('#new-rule')
+    fill('dialog [name=host]', 'www.www.example.org')
+    wait("$('#assignment-preview').textContent.includes('already') && $('dialog [type=submit]').disabled")
+    js("$('dialog').close()")
+    print('PASS: unchanged input, accessible prefix, exact switch, blocked suffix, one strip and collision')
+
+    def open_site(label, path, owner):
+        url = lab.url(label, path)
+        ui(b, 'browser.tabs.create({active:true,cookieStoreId:%s,url:%s}).then(t=>t.id)' %
+           (json.dumps(b.stores[owner] if owner else 'firefox-default'), json.dumps(url)))
+        if owner:
+            tab_for(b, url, owner, foreground=True)
+            require([e['endpoint'] for e in lab.hits(path=path)] == [owner], 'Unexpected route '+path)
+        return url
+
+    url = open_site('www', 'prefilled', None)
+    until(lambda: lab.hits(path='prefilled'), 'initial page')
+    until(lambda: ui(b, 'browser.tabs.query({active:true,currentWindow:true}).then(([t])=>t.status==="complete" && t.url===%s)' %
+                     json.dumps(url)), 'active www tab')
+    ui(b, 'browser.browserAction.openPopup().then(()=>true)')
+
+    def popup(code):
+        return ui(b, """(()=>{const p=browser.extension.getViews({type:'popup'})[0];
+            if (!p) return null;const $=s=>p.document.querySelector(s);%s})()""" % code)
+
+    until(lambda: popup("return $('#assignment-preview s')?.textContent==='www.'"), 'prefilled toolbar')
+    popup("""$('details').open=true;const n=$('details [name=target]');n.value=%s;
+        n.dispatchEvent(new p.Event('input',{bubbles:true}))""" % json.dumps(a))
+    until(lambda: popup("return !$('#assign').disabled"), 'ready to assign')
+    popup("$('#assign').click()")
+    tab_for(b, url, 'A', foreground=True)
+    require(state(b)['settings']['assignments'][-1]['host']==lab.hosts['parent'], 'Popup stored original hostname')
+    require([e['endpoint'] for e in lab.hits(path='prefilled')] == ['direct','A'], 'Original URL via proxy A')
+    print('PASS: toolbar preview saved the parent and reopened the original URL via A')
+
+    def rule(host, target):
+        return dict(id=host, host=host, target=target, mode='domain', enabled=True)
+
+    before=state(b)
+    s=before['settings']
+    parent=lab.hosts['parent']
+    media='media.'+parent
+    child=lab.hosts['child']
+    s['assignments'].extend([rule(media,a),rule(child,a),rule('shop.'+parent,other),
+                             rule('www.shop.'+parent,a),rule(lab.hosts['www'],a)])
+    b.message(op='save',revision=before['revision'],settings=s)
+    open_site('child','before-cleanup','A')
+    settings()
+    b.call('browsingContext.activate',context=b.ui)
+    fill('[name=search]', 'media.')
+    click('#review-redundant')
+    wait("$('#cleanup-review')")
+    require(js("return document.querySelectorAll('dialog [data-child]').length") == 2, 'Filtered review')
+    wait("$('dialog [type=submit]').disabled")
+    js("$('dialog button[type=button]').click()")
+    wait("!$('dialog').open")
+    require(state(b)['settings']['assignments']==s['assignments'],'Cancel modified assignments')
+    click('#review-redundant')
+    wait("$('#cleanup-review')")
+    for host in (child,media):
+        click('dialog [data-child="'+host+'"]')
+    wait("!$('dialog [type=submit]').disabled && $('dialog [type=submit]').textContent.includes('2')")
+    require(js("""return [...document.querySelectorAll('dialog [data-parent]')].every(e=>e.dataset.parent===%s)
+        && document.querySelectorAll('dialog [data-parent]').length===2 && $('dialog').innerText.includes('Test A')""" %
+               json.dumps(parent)), 'Surviving parent and route preview')
+    click('dialog [type=submit]')
+    wait("!$('dialog').open")
+    expected=[r for r in s['assignments'] if r['host'] not in (child,media)]
+    require(state(b)['settings']['assignments']==expected, 'Changed hidden row, survivor or exception')
+    require(js("return $('[name=search]').value")== 'media.', 'Filter lost')
+    backup=b.message(op='export')['backup']
+    require(backup['assignments']==expected,'Backup differs')
+    b.message(op='preview',backup=backup)
+    open_site('child','after-cleanup','A')
+    print('PASS: cancellation, filtered chain, final survivor, preserved IDs, backup and one GET on A before and after')
+
+
+if __name__ == '__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--firefox',required=True,type=Path)
+    parser.add_argument('--addon',default=Path('src'),type=Path)
+    args=parser.parse_args()
+    args.addon,args.firefox=args.addon.resolve(),args.firefox.resolve()
+    args.case,args.protocol='domain-rules','http'
+    args.doh=args.normal=args.default_c=args.headed=False
+    args.no_speculation=True
+    with Lab() as lab:
+        base='demo-'+lab.id+'.example.org'
+        lab.hosts.update(parent=base,www='www.'+base,child='api.media.'+base)
+        with session(lab,args) as browser:
+            trial(browser,lab,args)
