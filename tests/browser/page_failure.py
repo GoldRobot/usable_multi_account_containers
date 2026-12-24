@@ -37,7 +37,8 @@ def mozilla_container(b, win, lab, addon):
 
 def trial(b, lab, args):
     win = browser_window(b)
-    print('Firefox', b.evaluate(win, 'Services.appinfo.version'))
+    print('Firefox', b.evaluate(win, 'Services.appinfo.version'), 'browser route',
+          'proxy C' if args.default_c else 'direct', 'with', 'MAC' if args.mozilla else 'UMAC')
     if args.mozilla:
         store = mozilla_container(b, win, lab, args.addon)
     else:
@@ -65,10 +66,10 @@ def trial(b, lab, args):
     def badge(tab):
         return ui('browser.browserAction.getBadgeText({tabId:%s})' % tab)
 
-    def loaded(tab, path):
+    def loaded(tab, path, endpoint='A'):
         return ui("""browser.tabs.get(%s).then(t=>t.status==='complete' &&
-            t.url===%s && t.cookieStoreId===%s && t.title==='A')""" %
-                  (tab, json.dumps(lab.url('a', path)), json.dumps(store)))
+            t.url===%s && t.cookieStoreId===%s && t.title===%s)""" %
+                  (tab, json.dumps(lab.url('a', path)), json.dumps(store), json.dumps(endpoint)))
 
     def popup(expr):
         return ui("""(()=>{
@@ -89,6 +90,7 @@ def trial(b, lab, args):
             {urls:['<all_urls>'],types:['main_frame']});
         return true;
     })()""")
+
     def report(tab, path):
         print('CONTROL:', path, 'server hits', hit(path), 'top-level request IDs',
               ui('window.attempts[%s]' % tab), 'error', error(tab))
@@ -98,12 +100,15 @@ def trial(b, lab, args):
     until(lambda: loaded(single, 'transient') or error(single), 'transient drop')
     report(single, 'transient')
     require(hit('transient') and set(hit('transient')) == {'A'}, 'Container did not use A')
+    if not args.mozilla:
+        require(not state(single).get('notice') and not badge(single), 'Warning after successful recovery')
+    default = 'C' if args.default_c else 'direct'
     lab.drop_paths.update(['drop-one', 'drop-two'])
     paths = ['ok-one', 'drop-one', 'ok-two', 'drop-two', 'ok-three', 'ok-four']
     tabs = {path:new(path) for path in paths}
     for path, tab in tabs.items():
         if path in lab.drop_paths:
-            until(lambda: error(tab) or (args.mozilla and 'C' in hit(path)), 'Firefox outcome for '+path)
+            until(lambda: error(tab) or (args.mozilla and loaded(tab, path, default)), 'Firefox outcome for '+path)
         else:
             until(lambda: loaded(tab, path), 'page loaded on A for '+path)
             if not args.mozilla:
@@ -122,7 +127,7 @@ def trial(b, lab, args):
         report(tab, 'drop-one')
         lab.stop_proxy('A')
         offline = new('proxy-offline')
-        until(lambda: error(offline) or hit('proxy-offline'), 'MAC with offline proxy A')
+        until(lambda: error(offline) or loaded(offline, 'proxy-offline', default), 'MAC with offline proxy A')
         report(offline, 'proxy-offline')
         return
     current = state(tab)
@@ -170,7 +175,8 @@ if __name__ == '__main__':
     parser.add_argument('--mozilla', action='store_true', help='Compare signed Multi-Account Containers')
     args = parser.parse_args()
     args.addon, args.firefox = args.addon.resolve(), args.firefox.resolve()
-    args.case, args.protocol, args.default_c = 'failures', 'http', True
+    args.case, args.protocol = 'failures', 'http'
     args.doh = args.normal = args.no_speculation = args.headed = False
-    with Lab() as lab, session(lab, args) as browser:
-        trial(browser, lab, args)
+    for args.default_c in (True, False):
+        with Lab() as lab, session(lab, args) as browser:
+            trial(browser, lab, args)

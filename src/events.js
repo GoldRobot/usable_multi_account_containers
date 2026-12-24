@@ -1,6 +1,6 @@
 import {DEFAULT, decide, hostOf, normalizeHost, savedMatches} from './routing.js';
 import {Navigation} from './navigation.js';
-import {network, assess, proxyFor, quarantine} from './network.js';
+import {network, assess, proxyFor, quarantine, requestFailure} from './network.js';
 
 export function web(url) {
   try { hostOf(url); return url; } catch { return null; }
@@ -36,6 +36,10 @@ export function controller(model, effects) {
   function arm(id,input,target) {
     nav.arm(id,input,target);
     armed.set(id,model.revision);
+  }
+  function disarm(id) {
+    nav.disarm(id);
+    armed.delete(id);
   }
   const channelEpoch = d => d.tabId===-1
     ? 'umac-background-'+model.epoch+'-'+d.cookieStoreId : model.epoch;
@@ -122,7 +126,7 @@ export function controller(model, effects) {
       if (d.tabId===-1) x.proxySeen=true;
       return {};
     }
-    if (x.error && d.tabId>=0) effects.notify(d.tabId,x.error);
+    if (x.error && d.tabId>=0) effects.notify(d.tabId,x.error,true);
     if (x.record && !x.handled && !x.error) {
       x.handled = x.record.method==='GET';
       if (!x.handled) effects.notify(d.tabId,'Cannot transfer this form. Resubmit in the intended container.');
@@ -131,7 +135,9 @@ export function controller(model, effects) {
     return {cancel:true};
   }
   function cancel(d) {
-    effects.notify(d.tabId,'Proxy identity could not be verified. Close the tab and check the profile.');
+    const x=requests.get(d.requestId);
+    if (x) x.refused=true;
+    effects.notify(d.tabId,'Proxy identity could not be verified. Close the tab and check the profile.',true);
     return {cancel:true};
   }
   function matches(x,d) {
@@ -178,19 +184,22 @@ export function controller(model, effects) {
       x.tabId===d.tabId && x.actual===d.cookieStoreId && same(x.url,d.url) &&
       p && p.id===x.profile?.id && d.challenger?.host===p.host.replace(/^\[|\]$/g,'') &&
       d.challenger?.port===p.port && d.scheme?.toLowerCase()==='basic';
+    if (x) x.refused=true;
     effects.notify(d.tabId, verified ? 'Proxy refused the login. Check the Basic credentials. No retry.' :
-      'Unexpected proxy challenge. Verify the endpoint and authentication mode.');
+      'Unexpected proxy challenge. Verify the endpoint and authentication mode.',true);
     return {cancel:true};
   }
   function end(d,ok) {
     if (d.incognito) return;
     const old = requests.get(d.requestId);
-    if (!old || !same(old.url,d.url)) return;
+    if (!old || old.tabId!==d.tabId || !same(old.url,d.url)) return;
     requests.delete(d.requestId);
     if (!old.record || old.handled) return; // The replacement owns this token until resolved.
-    const current = nav.finish(d.tabId,d.requestId,ok,old.record.token);
-    if (current && !ok && !old.error && old.profile && d.error!=='NS_BINDING_ABORTED')
-      effects.notify(d.tabId,'Request failed. Check proxy reachability, authentication and DNS. No alternate route was requested.');
+    const failed=!ok && !old.deny && !old.refused && d.error!=='NS_BINDING_ABORTED';
+    const failure=failed ? {profileId:old.profile?.id ?? null,revision:old.revision} : null;
+    if (!nav.finish(d.tabId,d.requestId,ok,old.record.token,failure)) return;
+    if (failed) effects.notify(d.tabId,requestFailure(d.error),true);
+    if (ok && !old.deny && !old.refused) effects.recovered?.(d.tabId);
   }
   function redirect(d) {
     if (d.incognito || d.type!=='main_frame') return;
@@ -221,5 +230,5 @@ export function controller(model, effects) {
     openers.delete(id);
     for (const [k,v] of requests) if (v.tabId===id) requests.delete(k);
   }
-  return {nav,test,offline,batch,arm,proxy,before,headers,auth,end,redirect,created,remember,close};
+  return {nav,test,offline,batch,arm,disarm,proxy,before,headers,auth,end,redirect,created,remember,close};
 }

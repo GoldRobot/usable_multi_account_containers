@@ -35,6 +35,7 @@ function checkInput(input, target) {
 // Only an explicit command may open the URL of an already displayed page.
 // An observed request with no method must never get the same exception.
 export function canReopen(record) {
+  if (record.failure) return false;
   return record.method === 'GET' ||
     (record.fromTab === true && !record.pending && record.method === 'UNKNOWN');
 }
@@ -72,20 +73,30 @@ export class Navigation {
     return this.begin(tabId, requestId, input, old.target, method ?? old.method);
   }
 
-  finish(tabId, requestId, success, token) {
+  finish(tabId, requestId, success, token, failure) {
     const record = this.get(tabId, token);
     if (!record?.pending || record.requestId !== requestId) return false;
-    if (success) record.pending = false;
+    if (!success && failure && record.method==='GET') {
+      // Invalidate any preview from the live request. Only Retry may use
+      // the failed address, which stays in this tab's in-memory record.
+      record.token = ++this.#serial;
+      record.pending = false;
+      record.failure = failure;
+    } else if (success) record.pending = false;
     else this.clear(tabId);
     return true;
   }
 
   clear(tabId) {
     this.#records.delete(tabId);
+    this.disarm(tabId);
+  }
+
+  disarm(tabId) {
     this.#overrides.delete(tabId);
   }
 
-  // Arm before updating a fresh blank tab. Never reuse an override for a
+  // Arm before updating a fresh blank tab or retrying. Never reuse an override for a
   // second attempt, another navigation or a different method.
   arm(tabId, input, target) {
     this.#overrides.delete(tabId);

@@ -52,7 +52,7 @@ export function menus(b, api) {
     if (record && tab.url!==item.source) throw Error('The source has changed. Open the link menu again.');
     if (message.op==='current') {
       const current=await api.current(tabId);
-      if (record) Object.assign(current,{token:record.token,url:record.input.url,pending:false,blocked:null,freshGet:false,
+      if (record) Object.assign(current,{token:record.token,url:record.input.url,pending:false,blocked:null,freshGet:false,canRetry:false,
         allowed:api.engine.test(record.input).allowed});
       return {...current,kind};
     }

@@ -36,6 +36,16 @@ Exclude private windows from routing, proxy selection and tracking. Guard interc
 
 Checks · [Private windows never move](../tests/background.test.js) · [A missing proxy API](../tests/background.test.js) · [Speculative, unattributed](../tests/network.test.js)
 
+## NET-005 Page failures and retry
+
+Show a failed top-level request's recognizable Firefox error code and explain it without attributing the problem to a particular server. Keep UMAC policy and proxy login warnings specific. Do not copy URLs or arbitrary error text into the toolbar title. A successful current page request clears only that tab's network warning and badge. Ignore ordinary cancellations, superseded requests and embedded resources.
+
+Remember a failed GET destination in memory for its tab, even if Firefox displays no page. Offer **Retry** only for that same request, container and settings revision. Recheck Firefox assignments and network requirements when starting the request. Invalidate previous previews, prevent duplicate submissions and discard the destination on another navigation or tab closure. Never replay a form, an unknown method, a private request or a policy denial. Do not add automatic retries or alternate routes. Firefox may attempt a connection more than once.
+
+**Given** parallel links to one host through proxy A, **when** two connections keep failing and the user retries one successfully, **then** the same tab loads through A, its warning clears and the other failed tab still offers its own retry. If A is offline, neither attempt may reach the destination through the browser's default route.
+
+Checks · [NET-005 one failed page](../tests/request-failure.test.js) · [NET-005 only a successful](../tests/request-failure.test.js) · [NET-005 aborted loads](../tests/request-failure.test.js) · [NET-005 a required proxy](../tests/request-failure.test.js) · [NET-005 diagnostic codes](../tests/request-failure.test.js) · [trial](../tests/browser/page_failure.py)
+
 ## Limits of the evidence
 
 Existing streams, startup before registration, hidden channels and system DNS are outside a blanket isolation guarantee. Browser-owned downloads can skip the header hook needed for HTTP Basic and fail. Plain HTTP Basic exposes credentials on the network. A colored tab, an error page or an empty proxy log cannot establish isolation. Use the [instrumented lab](../docs/lab.md) and report the [remaining gaps](../docs/acceptance.md).

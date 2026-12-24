@@ -73,7 +73,9 @@ function render(current) {
     nodes.push(el("strong",{id:"destination","aria-live":"polite"},
       current.pending ? el("span",{id:"connecting"},"Connecting to ") : null,host),div("url",url));
     if (current.freshGet) nodes.push(note("UMAC didn’t see the original request. Reopening uses a fresh GET for this URL without resubmitting a form."));
-    if (blocked) nodes.push(div("warning",blocked));
+    if (current.canRetry && !menu) nodes.push(note(blocked),
+      button("Retry",()=>execute("retry",{token,revision:current.revision}),"primary",{id:"retry"}));
+    else if (blocked) nodes.push(div("warning",blocked));
     else if (named(settings).length) nodes.push(reopen(current,host));
   } else if (current.unconfirmed === "loading") {
     nodes.push(strong("Waiting for Firefox…"),
@@ -101,7 +103,7 @@ async function monitor() {
       const current = await call("current",{tabId,menu});
       const {revision,token,url,unconfirmed,notice,canUndo,currentId,blocked,allowed} = current;
       // Completing the same request must not reset the assignment form.
-      const next = JSON.stringify([revision,token,url,unconfirmed,notice,canUndo,currentId,blocked,allowed,current.freshGet,current.syncWarning,current.readOnly]);
+      const next = JSON.stringify([revision,token,url,unconfirmed,notice,canUndo,currentId,blocked,allowed,current.canRetry,current.freshGet,current.syncWarning,current.readOnly]);
       if (!busy && next !== key) {
         if (key) status(url && $("#destination") ? "The destination or settings changed. Review before reopening." : "");
         render(current);

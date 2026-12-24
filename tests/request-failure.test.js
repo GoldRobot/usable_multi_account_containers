@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {setup} from './helpers/background.js';
+import {setup,event} from './helpers/background.js';
 
 async function fixture() {
-  const h=await setup();
+  const h=await setup({configure:({api})=>{api.contextualIdentities.onSiteAssociationChanged=event();}});
   const {tabs,api,eventData,message,start}=h;
   const {revision,settings}=await message('state');
   settings.profiles.push({id:'lab',name:'Lab',type:'socks5',host:'127.0.0.1',port:9876,auth:'none',proxyDNS:true});
@@ -123,7 +123,7 @@ test('NET-005 a required proxy cannot silently change or disappear before or dur
     if (change==='identity') tabs.get(1).cookieStoreId='W';
     else if (change==='firefox') {
       api.contextualIdentities.querySiteAssociations=async()=>[{site:'login.example.org',cookieStoreId:'W'}];
-      api.contextualIdentities.onUpdated.fire({});
+      api.contextualIdentities.onSiteAssociationChanged.fire({});
       await message('state');
     } else {
       const {settings,revision}=await message('state');

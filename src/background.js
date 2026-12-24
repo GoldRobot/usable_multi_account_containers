@@ -19,9 +19,9 @@ function queue(fn) {
   tail=operation.catch(()=>{});
   return operation;
 }
-function notify(tabId,message) {
+function notify(tabId,message,network=false) {
   if (tabId<0) return;
-  if (message) notices.set(tabId,message);
+  if (message) notices.set(tabId,{message,network});
   else notices.delete(tabId);
   b.browserAction.setBadgeText({tabId,text:message?'!':''}).catch(()=>{});
   b.browserAction.setTitle({tabId,title:message || 'Usable Multi-Account Containers'}).catch(()=>{});
@@ -34,9 +34,13 @@ function route({tabId,record,decision,revision}) {
     await replace(record,record.input,decision.routes[0].target,{automatic:true});
   }).catch(()=>notify(tabId,'Routing stopped. Check container and network settings, then retry.'));
 }
-const engine=controller(model,{route,notify,visit:record=>moves.visit(record)});
+function recovered(id) {
+  if (notices.get(id)?.network) notify(id,'');
+}
+const engine=controller(model,{route,notify,recovered,visit:record=>moves.visit(record)});
 const {nav}=engine;
-const moves=transfers({tabs:b.tabs,nav,queue,notice:id=>notices.get(id),notify});
+const moves=transfers({tabs:b.tabs,nav,queue,notice:id=>notices.get(id),
+  notify:(id,warning)=>notify(id,warning.message,warning.network)});
 Object.assign(guard,engine,{fault:id=>notify(id,'Routing stopped. Review settings and permissions.')});
 
 function activate(settings) {
@@ -161,6 +165,33 @@ async function replace(record,input,target,{link=false,retry=false,automatic=fal
     throw Error('Could not reopen safely. Original tab preserved.');
   } finally { locks.delete(id); }
 }
+function canRetry(tab,record) {
+  const failure=record?.failure;
+  if (!failure || failure.retrying || record.method!=='GET' || model.paused ||
+      failure.revision!==model.revision || record.target!==tab.cookieStoreId) return false;
+  const [route]=engine.test(record.input).routes;
+  return !route.blocked && route.target===record.target && route.profileId===failure.profileId;
+}
+async function retry({tabId,token,revision}) {
+  const tab=await normalTab(tabId);
+  const record=nav.get(tabId,token);
+  if (token==null || revision!==model.revision || !canRetry(tab,record))
+    throw Error('This request or its route changed. Review the tab before trying again.');
+  // Use only the observed GET. The event handler checks the route and
+  // revision again as Firefox actually opens the network channel.
+  record.failure.retrying=true;
+  try {
+    engine.arm(tabId,record.input,record.target);
+    await b.tabs.update(tabId,{url:record.input.url});
+    return {message:'Retry started.'};
+  } catch {
+    if (nav.get(tabId,token)) {
+      engine.disarm(tabId);
+      record.failure.retrying=false;
+    }
+    throw Error('Firefox could not start the retry. Check the tab and try again.');
+  }
+}
 async function current(tabId) {
   const tab=await normalTab(tabId);
   let record=nav.get(tabId);
@@ -170,6 +201,11 @@ async function current(tabId) {
     record.fromTab=true;
   }
   const input=record?.input;
+  const retryable=canRetry(tab,record);
+  const blocked=record?.failure
+    ? retryable ? 'Retry in this tab using the same container and network route.'
+      : record.failure.retrying ? 'Retrying…' : 'The route changed. Review the settings before trying again.'
+    : record && !canReopen(record) ? 'Cannot replay this request safely. Navigate in the intended container.' : null;
   // The address bar can contain unsubmitted text or show a different URL
   // from the displayed document. Tab state is a display hint only.
   const unconfirmed=record ? undefined : tab.status==='loading' ? 'loading' :
@@ -177,8 +213,8 @@ async function current(tabId) {
   return {settings:backup(model.settings),revision:model.revision,token:record?.token,currentId:tab.cookieStoreId,
     unconfirmed,freshGet:!!record?.fromTab,
     readOnly:shared.locked(),syncWarning:shared.summary().warning,
-    pending:!!record?.pending,url:input?.url,notice:notices.get(tabId),canUndo:undo.get(tabId)?.revision===model.revision,
-    blocked:record && !canReopen(record)?'Cannot replay this request safely. Navigate in the intended container.':null,
+    pending:!!record?.pending,url:input?.url,notice:notices.get(tabId)?.message,canUndo:undo.get(tabId)?.revision===model.revision,
+    blocked,canRetry:retryable,
     allowed:input?engine.test({...input,manual:undefined}).allowed:[]};
 }
 function plan({tabId,token,command},tracker=nav) {
@@ -260,6 +296,7 @@ async function dispatch(m,sender) {
       return state();
     case 'test': return Array.isArray(m.inputs) ? engine.batch(m.inputs,m.revision) : engine.offline(m.input);
     case 'current': return current(m.tabId);
+    case 'retry': return retry(m);
     case 'plan':
       await normalTab(m.tabId);
       return plan(m).decision;
@@ -299,6 +336,12 @@ for (const ev of [identities.onCreated,identities.onUpdated,identities.onRemoved
 b.tabs.onCreated.addListener(tab=>{engine.created(tab);moves.created(tab);});
 b.tabs.onUpdated.addListener((id,change,tab)=>{
   checkExisting(id,tab);
+  const record=nav.get(id);
+  if (record?.failure && change.url && change.url.split('#')[0]!==record.input.url.split('#')[0] &&
+      !change.url.startsWith('about:neterror?') && !change.url.startsWith('about:certerror?')) {
+    nav.clear(id);
+    engine.disarm(id);
+  }
   moves.updated(id,change,tab);
 },{properties:['url','status','pinned']});
 b.tabs.onActivated.addListener(moves.activated);

@@ -1,5 +1,29 @@
 import {DEFAULT} from './routing.js';
 
+// Firefox supplies a platform-specific string. Only diagnostic identifiers
+// belong in a badge title, never an exception, URL or proxy credentials.
+const errors = {
+  NS_ERROR_NET_RESET:'The connection was reset.',
+  NS_ERROR_NET_INTERRUPT:'The connection was interrupted.',
+  NS_ERROR_NET_TIMEOUT:'The request timed out.',
+  NS_ERROR_NET_PARTIAL_TRANSFER:'The connection closed before the response finished.',
+  NS_ERROR_UNKNOWN_HOST:'Firefox could not resolve the site name.',
+  NS_ERROR_UNKNOWN_PROXY_HOST:'Firefox could not resolve the proxy name.',
+  NS_ERROR_PROXY_CONNECTION_REFUSED:'The proxy refused the connection.',
+  NS_ERROR_CONNECTION_REFUSED:'The connection was refused.',
+  NS_ERROR_OFFLINE:'Firefox is offline.',
+  NS_ERROR_NET_INADEQUATE_SECURITY:'The server’s security settings are incompatible with Firefox.',
+  NS_ERROR_REDIRECT_LOOP:'Firefox stopped a redirect loop.',
+  NS_ERROR_BLOCKED_BY_POLICY:'A browser policy blocked this request.'
+};
+export function requestFailure(code) {
+  if (typeof code!=='string' || !/^(?:[A-Z][A-Z0-9_]{1,95}|0x[0-9a-fA-F]{1,8})$/.test(code))
+    return 'The page request failed. Firefox supplied no recognizable error code.';
+  const reason=errors[code] ?? (/^(?:SSL_|SEC_|MOZILLA_PKIX_)/.test(code)
+    ? 'Firefox reported a secure connection or certificate error.' : 'The page request failed.');
+  return reason+' ('+code+')';
+}
+
 // proxy.onRequest has no cancel response. Pair an inert endpoint (no
 // destination DNS, no default fallback) with blocking onBeforeRequest.
 export const quarantine = () => [{type:'socks', host:'127.0.0.1', port:1,
