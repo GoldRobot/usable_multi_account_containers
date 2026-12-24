@@ -15,7 +15,9 @@ def trial(b, lab, addon):
     win = browser_window(b)
     print('Firefox', b.evaluate(win, 'Services.appinfo.version'))
     old = b.initial_context()
-    b.go(old, lab.url('stall', 'stall'), 'none')
+    # Even wait=none can wait on a process switch for the very first navigation.
+    # Return from BiDi before starting a request that deliberately never replies.
+    b.evaluate(old, "(setTimeout(()=>location.assign(%s),0),true)" % json.dumps(lab.url('stall', 'stall')))
     until(lambda: 'stall' in lab.active, 'load that predates UMAC')
     if addon.is_dir():
         b.install(addon)
