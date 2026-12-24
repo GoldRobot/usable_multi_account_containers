@@ -343,7 +343,7 @@ function containers() {
     const problem = network(settings,c.id).blocked;
     if (problem) details.append(div("blocked","Blocked · " + problem));
     const actions = c.missing ? div("blocked","Reassign affected rules in Site rules.") :
-      row(button("Appearance",()=>identity(c)),button("Routing",()=>container(c),"",{"data-edit":""}),
+      row(button("Appearance",()=>identity(c),"",{"data-appearance":""}),button("Routing",()=>container(c),"",{"data-edit":""}),
           button("New tab",()=>open(c.id),"selected"));
     panel.append(el("section",{class:"card row spread","data-container":c.id},details,actions));
   }

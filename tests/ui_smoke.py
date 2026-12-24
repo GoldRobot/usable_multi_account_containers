@@ -60,12 +60,21 @@ def smoke(b, lab):
              "el=>[el.dataset.container,el.querySelector('strong').textContent])")
     test_id = next(i for i, name in ids if name == "UI case")
     other_id = next(i for i, name in ids if name != "UI case")
-    click(f'[data-container="{test_id}"] button')
+    card = f'[data-container="{test_id}"]'
+    click(card + ' [data-default]')
+    wait(f"$('{card} [data-default][aria-pressed=true]')")
+    click(card + ' [data-appearance]')
     wait("$('#identity-editor')")
     fill("name", "UI test")
     submit()
     wait("document.body.innerText.includes('UI test')")
-    print("PASS  Create and rename a native container")
+    wait(f"$('{card} [data-default][aria-pressed=true]')?.title.includes('UI test')")
+    require(b.message(op="state")["settings"].get("assignmentDefault") == test_id,
+            "Renaming a starred container lost its identity")
+    click(card + ' [data-default]')
+    wait(f"$('{card} [data-default][aria-pressed=false]')")
+    require(not b.message(op="state")["settings"].get("assignmentDefault"), "Star did not clear")
+    print("PASS  Create and rename a native container while preserving the default, then clear it")
 
     click('a[href="#rules"]')
     for host, target, duplicate in [

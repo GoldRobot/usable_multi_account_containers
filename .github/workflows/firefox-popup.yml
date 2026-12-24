@@ -2,9 +2,10 @@ name: Firefox toolbar popup
 
 on:
   push:
-    branches: ['fix/popup-loading-status', master]
+    branches: ['fix/popup-loading-status', 'spec/default-assignment', master]
     paths:
       - 'src/**'
+      - 'tests/ui_smoke.py'
       - 'tests/browser/popup_loading.py'
       - 'tests/browser/page_failure.py'
       - 'tests/browser/worker_navigation.py'
