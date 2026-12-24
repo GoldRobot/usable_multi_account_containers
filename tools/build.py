@@ -11,7 +11,7 @@ assert manifest['browser_specific_settings']['gecko']['id'] == 'usable-multi-acc
 assert manifest['incognito'] == 'not_allowed'
 paths = set('''manifest.json background.html guard.js background.js settings.js menus.js events.js
 routing.js network.js navigation.js transfers.js sync.js shared.js sync-store.js sync-apply.js ui/sync.js
-firefox-import.js ui/firefox-import.js
+firefox-import.js ui/firefox-import.js domain-rules.js suffixes.js ui/domain-rules.js
 ui/options.html ui/options.js ui/model.js ui/common.js
 ui/popup.html ui/popup.js ui/style.css ui/mark.svg'''.split())
 assert paths == {p.relative_to(src).as_posix() for p in src.rglob('*') if p.is_file()}

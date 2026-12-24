@@ -43,3 +43,19 @@ Select only visible rows. Label counts and operations by source. Reset selection
 **Given** a mixed selection, **when** switching to Firefox and selecting all again, **then** only visible Firefox sites can supply copies. Reopening Settings keeps the filter on this installation. The other computer still uses its own view.
 
 Checks · [SET-005 interleave](../tests/ui.test.js) · [unified_table](../tests/browser/firefox_import.py) · [native_trial](../tests/browser/firefox_import.py) · [pair_trial](../tests/browser/firefox_import.py) · [check_install](../tests/browser/signed_install.py)
+
+## SET-006 New domain assignments
+
+In Add assignment and Assign and reopen, remove one leading `www.` from a new domain rule after hostname normalization. Show the grey struck prefix, final name and coverage while typing, pasting and prefilling. Keep the editable input and original URL intact. Check the same draft before saving. Block shortening to an invalid, private, public or unverified suffix and prevent collisions with existing domain assignments. Preserve exact hosts, edits, imports, inheritance, backups and synchronized rules. See the [decision](changes/unify-domain-rules.md) and [offline data](../docs/domain-rules.md).
+
+**Given** `www.example.org`, **when** the user switches from domain to exact and back, **then** the saved name changes from `example.org` to `www.example.org` and back in the preview. Saving stores `example.org` once.
+
+Checks · [SET-006 Settings](../tests/domain-rules.test.js) · [SET-006 unsafe](../tests/domain-rules.test.js) · [SET-006 Assign](../tests/domain-rules.test.js) · [trial](../tests/browser/domain_rules.py)
+
+## SET-007 Reviewed removal of redundant assignments
+
+Review visible UMAC assignments on demand against the full list. Only an enabled domain covered by the nearest broader enabled domain with the same container ID is eligible. Keep exact, disabled, Firefox and inheritance rules intact. Show each surviving parent and preview selected routes in the offline tester. Explain sync and future parent edits. Recheck the revision and the full selection, then make one verified write. Cancel, stale data and read-only sync cannot apply a selection.
+
+**Given** a parent, child and grandchild assigned to Work, **when** both narrower rules are selected, **then** show Work on the surviving parent for both. If the child points to Personal instead, neither rule is redundant.
+
+Checks · [SET-007 review](../tests/domain-rules.test.js) · [SET-007 selected](../tests/domain-rules.test.js) · [SET-007 stale](../tests/domain-rules.test.js) · [SET-007 cleanup](../tests/domain-rules.test.js) · [trial](../tests/browser/domain_rules.py) · [paired](../tests/browser/domain_rules.py)

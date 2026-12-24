@@ -8,6 +8,7 @@ import {transfers} from './transfers.js';
 import {sharing} from './sync.js';
 import {equal} from './shared.js';
 import {firefoxImport} from './firefox-import.js';
+import {assignmentDraft,cleanupPlan} from './domain-rules.js';
 
 const b=browser, identities=b.contextualIdentities;
 const model={settings:null,revision:0,associations:null,paused:true};
@@ -256,10 +257,49 @@ async function execute(m,tracker=nav) {
     throw Error(prefix+e.message+(assigned?' Use Undo in the toolbar.':''));
   }
 }
+let cleanup;
+async function domainCommand(m) {
+  shared.writable();
+  const pending=cleanup;
+  cleanup=null;
+  const s=model.settings;
+  if (model.paused || (m.op==='cleanupApply' ?
+      !pending || pending.token!==m.token || pending.revision!==model.revision :
+      m.revision!==model.revision)) throw Error('Settings changed. Refresh and review again.');
+  if (m.op==='addAssignment') {
+    const {host}=assignmentDraft(s,m.rule.host,m.rule.mode);
+    await save({...s,assignments:[...s.assignments,{...m.rule,host}]},{readBack:true});
+    return state();
+  }
+  if (m.op==='cleanupApply') {
+    const {next}=cleanupPlan(s,pending.visible,pending.selected);
+    await save(next,{readBack:true});
+    return state();
+  }
+  const {visible,selected,revision}=m;
+  const {items,next}=cleanupPlan(s,visible,selected);
+  if (!selected.length) return {items};
+  const ids=new Set(selected);
+  for (const item of items) {
+    if (!ids.has(item.id)) continue;
+    const input={url:'https://'+item.host+'/',sourceId:'firefox-default'};
+    item.before=engine.offline(input).routes[0];
+    item.after=engine.offline(input,model.associations,next).routes[0];
+  }
+  const token=crypto.randomUUID();
+  cleanup={token,revision,visible,selected};
+  return {items,token};
+}
+
 async function dispatch(m,sender) {
   if (m.op==='state') return state();
   if (fatal || !model.settings) throw Error(fatal || 'Settings unavailable.');
   if (m.op?.startsWith('sync')) return await shared.command(m)??state();
+  if (['addAssignment','cleanupPreview','cleanupApply'].includes(m.op)) {
+    if (sender.url.split(/[?#]/)[0]!==b.runtime.getURL('ui/options.html'))
+      throw Error('Review assignments in Settings.');
+    return domainCommand(m);
+  }
   if (m.op==='nativePreview' || m.op==='nativeApply') {
     if (sender.url.split(/[?#]/)[0]!==b.runtime.getURL('ui/options.html'))
       throw Error('Review Firefox assignments in Settings.');

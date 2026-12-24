@@ -1,6 +1,7 @@
 import {$, el, div, row, strong, note, button, field, input, select, ruleMode, call, status, result} from "./common.js";
 import {named, nameOf} from "./model.js";
 import {hostOf} from "../routing.js";
+import {assignmentPreview} from "./domain-rules.js";
 
 const content = $("#content");
 const menu=location.hash.slice(1);
@@ -25,6 +26,7 @@ function reopen(current, host) {
   const one = button("Reopen once",()=>execute("execute",{token,command:{kind:"once",target:onceTarget.value}}),"primary",{id:"once"});
   const assignHost = input("host",host,{"aria-label":"Assignment hostname"});
   const mode = ruleMode(assignHost);
+  const draft = assignmentPreview(settings,assignHost,mode);
   const target = select("target",[["","Choose a container"],...containerChoices],"",{"aria-label":"Assignment target"});
   const preview = el("div",{"aria-live":"polite",class:"preview"});
   let planned;
@@ -37,7 +39,7 @@ function reopen(current, host) {
     assign.disabled = true;
     const seq = ++generation;
     preview.replaceChildren();
-    if (!target.value || !assignHost.value) return;
+    if (!target.value || !assignHost.value || !assignHost.validity.valid) return;
     const command = {kind:"assign",target:target.value,mode:mode.value,host:assignHost.value.trim()};
     try {
       const decision = await call("plan",{tabId,menu,token,command});
@@ -53,8 +55,8 @@ function reopen(current, host) {
   return div("stack",
     current.kind==="assign" ? null : once.length ? div("row actions",onceTarget,one) : note("No named container currently permits Reopen once."),
     current.kind==="once" || current.readOnly ? null : el("details",{class:"section",open:current.kind==="assign"},el("summary",{},"Assign and reopen"),
-      div("stack",field("Hostname",assignHost),mode,target,
-        note("A matching rule with the same host and mode will be replaced. Stronger rules stay in place."),
+      div("stack",field("Hostname",assignHost),draft,mode,target,
+        note("Stronger rules stay in place. Entering an existing host and mode directly replaces that rule."),
         preview,assign)));
 }
 

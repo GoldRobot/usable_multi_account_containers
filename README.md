@@ -46,6 +46,12 @@ Lint fetches the pinned web-ext tool through npx if absent. The builder checks t
 5. Under **Site rules** add assignments or global inheritance entries. Enter a bare host. New rules and **Assign and reopen** default to **Domain and subdomains**. IP addresses and single labels use **Exact host**. Editing an existing rule preserves its match mode. Search, filter and select UMAC rows to edit, enable, disable or delete them in bulk. Review the confirmation before deleting a rule.
 6. Use **Rule tester** before navigating. It lists Firefox, UMAC assignment and UMAC inheritance matches separately, including inactive and disabled rules. It shows the winning route, network consequences and permitted one-time choices without contacting the destination.
 
+## Domain assignments and cleanup
+
+When adding a **Domain and subdomains** assignment in Settings or **Assign and reopen**, `www.example.org` saves as `example.org`. The struck-through prefix and preview show what will be saved. This also covers sibling hosts such as `mail.example.org`. Use **Exact host** for just `www.example.org`. The address you open stays intact. A conflicting parent or unsafe suffix blocks shortening. Existing assignments, edits, Firefox imports and inheritance keep their hostnames.
+
+In **Site rules → Assignments**, choose **Both** or **UMAC** and open **Review redundant rules**. The review includes visible subdomains already covered by the same container. It checks hidden rules too. For example, Work on `example.org` cannot cover Work on `api.shop.example.org` if `shop.example.org` uses Personal. Check the surviving parent and the routes, then choose **Remove selected**. Nothing is selected initially. Future changes to the parent will affect these sites. Enabled Sync shares the removals.
+
 ## Copy Firefox assignments
 
 Each Firefox row shows the stored host, its scope and its container. The background comes from the same offline Rule tester.

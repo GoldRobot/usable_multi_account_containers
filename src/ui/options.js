@@ -1,4 +1,5 @@
 import {network} from "../network.js";
+import {assignmentPreview,cleanupReview} from "./domain-rules.js";
 import {syncPanel} from "./sync.js";
 import {firefoxRows,conflicts,removal,importSummary} from "./firefox-import.js";
 import {$, el, div, row, strong, note, button, field, input, check, select, ruleMode, call, status, result} from "./common.js";
@@ -88,6 +89,7 @@ function edit(id, title, controls, label, action, cls="primary", cancelLabel="Ca
   };
   dialog.replaceChildren(form);
   dialog.showModal();
+  return form;
 }
 dialog.oncancel = e => { if (busy) e.preventDefault(); };
 dialog.onclose = () => { if (!dialog.open) dialog.replaceChildren(); };
@@ -138,6 +140,26 @@ function tabPreference(name,id,label,description) {
     el("p",{class:"note",id:id+"-description"},description));
 }
 
+async function reviewRedundant(table) {
+  if (busy || dialog.open) return;
+  const body=table.querySelector("tbody");
+  const visible=[...table.querySelectorAll("[data-umac-id]")].map(r=>r.dataset.umacId);
+  busy=true;
+  try {
+    const {items}=await call("cleanupPreview",{revision:state.revision,visible,selected:[]});
+    if (!table.isConnected || dialog.open || body!==table.querySelector("tbody")) return;
+    if (!items.length) return status("No redundant rules in the visible UMAC assignments.");
+    const review=cleanupReview(state,visible,items);
+    const form=edit("cleanup-review","Review redundant rules",review.controls,
+      "Remove selected (0)",async()=>{
+        await change("cleanupApply",{token:review.take()},"Selected assignments removed. Covering rules kept.");
+      },"danger-fill");
+    review.bind(form);
+    dialog.addEventListener("close",refresh,{once:true});
+  } catch (e) { status(e.message,true); }
+  finally { busy=false; }
+}
+
 function rules() {
   const assigning = list === "assignments";
   const total = id => settings[id].length + (id==="assignments" ? state.associations.length : 0);
@@ -164,7 +186,9 @@ function rules() {
   const remove = button("",() => deleteRules(new Set(selection)),"danger",{id:"delete-umac"});
   const imports = assigning ? ["exact","domain"].map(mode=>button("",
     ()=>reviewFirefox(table.querySelector("tbody"),[...sites],mode,true),"",{"data-import-mode":mode})) : [];
-  const bulk = div("row bulk",count,modify,remove,...imports);
+  const review=assigning && source!=="firefox" ? button("Review redundant rules",
+    ()=>reviewRedundant(table),"",{id:"review-redundant",disabled:state.sync.readOnly}) : null;
+  const bulk = div("row bulk",count,modify,remove,...imports,review);
   const readOnly=state.sync.readOnly;
   const update = () => {
     const local=selection.size, native=sites.size;
@@ -261,17 +285,22 @@ function editRule(old) {
   }
   const enabled = check("enabled","Enabled",old?.enabled ?? true);
   const host = input("host",old?.host,{placeholder:"example.com"});
-  edit("rule-editor",(old ? "Edit " : "Add ") + (assigning ? "assignment" : "inheritance rule"),[
+  const mode=ruleMode(host,old?.mode);
+  const creating=assigning && !old;
+  const form=edit("rule-editor",(old ? "Edit " : "Add ") + (assigning ? "assignment" : "inheritance rule"),[
     field("Hostname",host),
+    creating ? assignmentPreview(settings,host,mode) : null,
     note("Enter a host only. Use exact matching for IP addresses and single-label hosts."),
-    field("Match",ruleMode(host,old?.mode)),
+    field("Match",mode),
     ...(assigning ? [field("Open in",select("target",[["","Choose a container"],...choices],old?.target,{required:true}))] : []),
     enabled
   ],"Save rule", fields => {
     const rule = {id:old?.id ?? crypto.randomUUID(),host:fields.host.trim(),mode:fields.mode,enabled:!!fields.enabled};
     if (assigning) rule.target = fields.target;
+    if (creating) return change("addAssignment",{rule});
     return save({[list]:old ? settings[list].map(r=>r.id===old.id ? rule : r) : [...settings[list],rule]});
   });
+  if (creating) form.oninput=()=>{form.querySelector("[type=submit]").disabled=!host.validity.valid;};
 }
 
 function editMany(ids) {

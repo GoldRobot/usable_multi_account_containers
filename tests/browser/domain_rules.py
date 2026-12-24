@@ -7,8 +7,9 @@ from firefox import manifest_for, session
 from firefox_priority import verify_addon
 from lab import Lab, require, until
 from scenarios import configure, tab_for
-from settings_sync import state, ui
+from settings_sync import state, ui, prepare, WORK, OTHER
 from signed_install import browser_window, install, ID
+from sync_pair import join, transfer
 
 
 def trial(b, lab, args):
@@ -110,7 +111,8 @@ def trial(b, lab, args):
     b.message(op='save',revision=before['revision'],settings=s)
     open_site('child','before-cleanup','A')
     settings()
-    b.call('browsingContext.activate',context=b.ui)
+    ui(b, 'browser.tabs.getCurrent().then(t=>browser.tabs.update(t.id,{active:true})).then(()=>true)')
+    wait('!document.hidden')
     fill('[name=search]', 'media.')
     click('#review-redundant')
     wait("$('#cleanup-review')")
@@ -135,8 +137,35 @@ def trial(b, lab, args):
     backup=b.message(op='export')['backup']
     require(backup['assignments']==expected,'Backup differs')
     b.message(op='preview',backup=backup)
+    b.message(op='restore',backup=backup,revision=state(b)['revision'],
+              mapping={c['id']:c['id'] for c in backup['containers']})
+    require(state(b)['settings']['assignments']==expected, 'Restore rewrote an existing domain')
     open_site('child','after-cleanup','A')
     print('PASS: cancellation, filtered chain, final survivor, preserved IDs, backup and one GET on A before and after')
+
+
+def paired(args):
+    with Lab() as first, session(first,args) as a, Lab() as second, session(second,args) as b:
+        left, _, _ = prepare(a,browser_window(a),args,[WORK,OTHER],{})
+        right, _, _ = prepare(b,browser_window(b),args,[OTHER,WORK],{})
+        require(left[WORK]!=right[WORK], 'Need different local container IDs')
+        author=join(a,'upload')
+        seq=transfer(a,b,author)
+        join(b,'download')
+        child=dict(id='child',host='media.example.org',target=left[WORK],enabled=True,mode='domain')
+        parent=dict(child,id='parent',host='www.example.org')
+        for rule in (child,parent):
+            a.message(op='addAssignment',rule=rule,revision=state(a)['revision'])
+        seq=transfer(a,b,author,seq)
+        until(lambda: len(state(b)['settings']['assignments'])==2, 'two delivered assignments')
+        plan=a.message(op='cleanupPreview',visible=['child','parent'],selected=['child'],
+                       revision=state(a)['revision'])
+        a.message(op='cleanupApply',token=plan['token'])
+        transfer(a,b,author,seq)
+        until(lambda: len(state(b)['settings']['assignments'])==1, 'accepted cleanup delivered')
+        survivor,=state(b)['settings']['assignments']
+        require(survivor==dict(parent,host='example.org',target=right[WORK]),'Unexpected peer rule')
+        print('PASS: two profiles received the shortened rule and selected removal with local IDs')
 
 
 if __name__ == '__main__':
@@ -153,3 +182,4 @@ if __name__ == '__main__':
         lab.hosts.update(parent=base,www='www.'+base,child='api.media.'+base)
         with session(lab,args) as browser:
             trial(browser,lab,args)
+    paired(args)

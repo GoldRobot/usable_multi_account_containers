@@ -1,4 +1,5 @@
 import {DEFAULT, decide, hostOf, normalizeHost, validateRules, winner} from './routing.js';
+import {assignmentDraft} from './domain-rules.js';
 
 function requireNamed(settings, target) {
   if (!target || target === DEFAULT || target === 'firefox-private' ||
@@ -133,7 +134,7 @@ export class Navigation {
       input.manual = target;
     } else if (kind === 'assign') {
       const current = hostOf(input.url);
-      const name = normalizeHost(host ?? current);
+      const {host:name} = assignmentDraft(settings,host ?? current,mode);
       if (!winner([{host: name, mode, enabled: true}], current)) {
         throw new Error('Choose a rule covering the current destination.');
       }

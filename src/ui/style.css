@@ -80,6 +80,15 @@ nav a[aria-current] { color:var(--accent); background:var(--tint) }
 .local { border-top:1px solid var(--line); padding:1rem .75rem }
 .heading { display:grid; gap:.7rem; margin-bottom:.75rem }
 .note { color:var(--soft); font-size:.91em; font-weight:400 }
+#assignment-preview { overflow-wrap:anywhere; margin-top:-.25rem }
+.shorter { padding:.55rem .8rem; border-inline-start:3px solid var(--accent); background:var(--tint); border-radius:4px }
+.shorter s { color:var(--soft); text-decoration-thickness:2px }
+.shorter strong { color:var(--accent) }
+.cleanup-list { max-height:48vh; overflow:auto }
+.cleanup-item { padding:.7rem .35rem; border-top:1px solid var(--line); overflow-wrap:anywhere }
+.cleanup-item > :is(.detail,.stack) { margin-inline-start:1.65rem; margin-top:.22rem }
+.cleanup-item [data-parent] { color:var(--accent); font-weight:600 }
+.cleanup-item:has(input:checked) { background:var(--tint) }
 .detail { font-size:.94em }
 .stack { display:grid; grid-template-columns:minmax(0,1fr); gap:1rem }
 .stack.small { gap:.4rem }

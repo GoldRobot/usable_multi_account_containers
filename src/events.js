@@ -14,8 +14,7 @@ export function controller(model, effects) {
     assess(s,decision,model.associations);
   // Only explicit tester requests collect every saved match. Navigation takes
   // the existing winner-only path, including the same proxy assessment.
-  function offline(input, associations=model.associations) {
-    const s=model.settings;
+  function offline(input, associations=model.associations, s=model.settings) {
     const decision=decide(s,input,associations ?? []);
     const firefox=decision.routes[0].native ?? null;
     const manual=!firefox && decision.allowed.includes(input.manual);
