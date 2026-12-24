@@ -4,6 +4,8 @@
 
 Keep assignment and inheritance lists separate. Make bulk edits affect only visible selected rows. The tester must use the navigation decision logic offline and explain the winning rule, any overridden local assignment, the network route and permitted choices. Hide credentials. Only available named targets are eligible for reopen commands. The assignment editor also supports No Container.
 
+Show [all matching sources](firefox-import.md#import-006-offline-rule-tester) separately, including disabled and overridden rules. Use the same offline result for highlighting the Firefox list. Copying an assignment preserves its Firefox original and the entire inheritance list.
+
 **Given** Firefox overrides a local Work assignment, **when** testing the address, **then** show the Firefox winner and the saved Work rule without contacting the destination.
 
 Checks · [Rule tester identifies](../tests/ui.test.js) · [Offline decision emits](../tests/routing.test.js) · [Bulk editing changes](../tests/ui.test.js) · [Reopen choices exclude](../tests/ui.test.js)

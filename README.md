@@ -41,10 +41,28 @@ Lint fetches the pinned web-ext tool through npx if absent. The builder checks t
 
 1. Make a separate Firefox test profile using `about:profiles`. Disable other container managers there. Keep your everyday profile closed during controlled network tests.
 2. Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `src/manifest.json` or the unsigned XPI. This installation disappears on restart. Do not disable Firefox signature enforcement.
-3. Open **Settings** and expand **Review Firefox site associations** if available. Firefox keeps these assignments even when Firefox Multi-Account Containers is disabled. The extension reads them without changing them. Check the winning container’s proxy before using a site. You do not need to turn on browser-managed switching or migrate the entries.
+3. Open **Settings → Site rules → Assignments**. If Firefox has stored assignments, choose **Firefox assignments** to jump to them. They keep working when Firefox Multi-Account Containers is disabled. Check the winning container’s proxy before using a site. You can leave the originals in place.
 4. In **Containers**, select an existing identity or create one. **Appearance** updates the native name, icon and color. **Routing** controls the limit and network route. There is no operation to delete an existing Firefox identity or clear its site data.
 5. Under **Site rules** add assignments or global inheritance entries. Enter a bare host. New rules and **Assign and reopen** default to **Domain and subdomains**. IP addresses and single labels use **Exact host**. Editing an existing rule preserves its match mode. Search, filter and select rows to edit, enable, disable or delete them in bulk. Review the confirmation before deleting a rule.
-6. Use **Rule tester** before navigating. It runs the same decision code in memory and shows the winning rule, selected route, network consequences and permitted one-time choices. It makes no destination requests.
+6. Use **Rule tester** before navigating. It lists Firefox, UMAC assignment and UMAC inheritance matches separately, including inactive and disabled rules. It shows the winning route, network consequences and permitted one-time choices without contacting the destination.
+
+## Copy Firefox assignments
+
+Each Firefox row shows the stored host, its scope and its container. The background comes from the same offline Rule tester.
+
+| Indicator | Meaning |
+| --- | --- |
+| Green · **In UMAC** | At least one saved assignment or inheritance rule matches this hostname. Check the details for disabled rules and different containers. |
+| Yellow · **No UMAC match** | Neither UMAC list matches the hostname. Firefox can still direct it to a container. |
+| **Unable to check** | The tester could not check this snapshot. Choose **Retry**. |
+
+For example, a domain rule on `example.org` turns `deep.mail.example.org` green and leaves `otherexample.org` yellow. An exact rule on `example.org` only matches that host. Green alone does not mean you have a copy.
+
+1. Choose **Import as exact rule** to copy just the displayed host, or **Import as subdomain rule** to include its descendants. Copying `mail.example.org` never includes its parent or siblings. IP addresses and single labels only support exact mode.
+2. Review the container, coverage and sync effects. A conflicting assignment with the same host and mode offers **Replace** or **Skip**. A disabled assignment offers **Replace and enable** or **Skip**. Repeating an identical copy leaves one rule.
+3. The copy is an ordinary UMAC assignment. Firefox keeps its original and its priority. Inheritance stays unchanged. With sync on, the copy can reach the other computer, which keeps its own Firefox assignments. Check **Firefox Sync** for pending changes or errors.
+
+**Remove rule** on a Firefox row is a separate, local action. Review the predicted route before confirming. A parent Firefox rule can take over, or inheritance can keep a named tab in its current container. The UMAC copy and container stay in place. UMAC backups cannot restore a removed Firefox assignment. If Firefox reports an uncertain result, check the current list before trying again.
 
 ## How routing works
 

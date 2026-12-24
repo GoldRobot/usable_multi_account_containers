@@ -14,7 +14,7 @@ Checks · [New rules default to subdomains](../tests/routing.test.js) · [Exact 
 
 Never include native associations in [shared settings](sync.md). Firefox drops associations for a container when an explicit linked deletion removes that container.
 
-Read Firefox's site associations without changing them. Prefer a direct match, then the longest parent covering subdomains. A matching Firefox assignment wins over inheritance, local rules and manual choices, including after Firefox Multi-Account Containers is disabled. Preserve the local rules underneath it.
+Routing, testing and copying leave Firefox's assignments unchanged. Only a separate [confirmed local removal](firefox-import.md#import-003-local-removal) may delete an individual assignment. Prefer a direct match, then the longest parent covering subdomains. A matching Firefox assignment wins over inheritance, local rules and manual choices, including after Firefox Multi-Account Containers is disabled. Preserve the local rules underneath it.
 
 **Given** Firefox assigns a site to Work and the extension assigns it to Personal, **when** Mozilla's extension is disabled and Firefox restarts, **then** Work still wins. Removing the association restores Personal if no inheritance applies.
 

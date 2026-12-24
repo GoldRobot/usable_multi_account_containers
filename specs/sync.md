@@ -6,6 +6,8 @@ See the [approved change](changes/firefox-settings-sync.md) and [implementation 
 
 Enable separately on each computer. Default off on install and upgrade. Send only site rules, portable container identity and appearance, restrictions, proxy names and links, and the two tab preferences. Keep local IDs, Firefox site assignments, proxy endpoints, authentication, browser data, recovery copies and the switch local. Turning the switch off retains both configurations. Firefox controls delivery.
 
+A [copied Firefox assignment](firefox-import.md#import-004-sync) follows the existing rule format. Review a new container link before copying. The native assignment and any separate local removal stay on the originating computer.
+
 **Given** an existing proxy login, **when** a rule is shared, **then** the other computer receives the rule and profile name without any connection details or login.
 
 Checks · [SYNC-001 0.1.9](../tests/sync.test.js) · [SYNC-001 publish only portable](../tests/sync.test.js) · [SYNC-001 opting out](../tests/sync.test.js) · [transfer](../tests/browser/sync_pair.py)

@@ -1,6 +1,6 @@
 # Firefox assignment import · implementation plan and regression tests
 
-**Stage** · Tests before implementation, 24 December 2026. The [approved change](import-firefox-assignments.md) governs behavior. The message names and UI hooks below are proposed engineering choices used by the tests. The optional switch, IMPORT-005, stays in [NiceToHave](../../docs/NiceToHave.md). Firefox retains priority.
+**Stage** · Implemented on the feature branch. See the [approved change](import-firefox-assignments.md) and [current requirements](../firefox-import.md). The optional switch, IMPORT-005, stays in [NiceToHave](../../docs/NiceToHave.md). Firefox retains priority.
 
 ## Implementation order
 
@@ -36,11 +36,11 @@
 Run `npm test` with Node 24, or isolate the new tests with `node --test tests/firefox-import.test.js`. For browser trials install `websockets==16.0` in a Python 3.12 environment. The [browser workflow](../../.github/workflows/firefox-import.yml) runs independently of [Spec checks](../../.github/workflows/specs.yml). It checks the SHA-256 of the public signed 0.2.0 XPI when the extension source tree matches that release. A changed source tree uses the unpacked candidate instead.
 
 ```sh
-python3 tests/browser/firefox_import.py --case native --firefox /path/to/firefox --addon /path/to/umac-0.2.0.xpi --mac /path/to/mac-8.4.1.xpi
-python3 tests/browser/firefox_import.py --case pair --firefox /path/to/firefox --addon /path/to/umac-0.2.0.xpi
+python3 tests/browser/firefox_import.py --case native --firefox /path/to/firefox --addon src --mac /path/to/mac-8.4.1.xpi
+python3 tests/browser/firefox_import.py --case pair --firefox /path/to/firefox --addon src
 ```
 
-All actions use fresh disposable profiles, synthetic data and controlled lab endpoints. The native trial explicitly disables browser-driven switching and uses Mozilla's actual extension to create an assignment, then disables it. The two trials run independently, so a failed assertion in one cannot suppress the other.
+To reproduce the baseline failures, replace `src` with the signed 0.2.0 XPI path. All actions use fresh disposable profiles, synthetic data and controlled lab endpoints. The native trial explicitly disables browser-driven switching and uses Mozilla's actual extension to create an assignment, then disables it. The two trials run independently, so a failed assertion in one cannot suppress the other.
 
 ## Baseline evidence
 
@@ -55,4 +55,19 @@ All 195 existing Node tests and the new Firefox priority control passed on each 
 
 The browser controls verified the actual proxy and tab, default and named downloads, and preservation of the original assignments after restart. With four stored hosts, the tester lacked separate sources and the list lacked the shared batch, buttons and colors. The paired profiles kept different Firefox targets for the same site. Delivery used a simulated relay of real sync keys. An earlier setup timeout was excluded. The harness now opens a fresh Settings document after creating the native entries.
 
-**Remaining verification** · Successful copies, conflict handling, later color changes, removal and sync of a copied rule still require implementation. Start with IMPORT-006 and rerun the same assertions unchanged.
+**Baseline limit** · The missing commands prevented tests of successful copies, conflict handling, later color changes, removal and sync of a copied rule from reaching those steps on 0.2.0.
+
+## Implementation evidence
+
+The [candidate source](https://github.com/GoldRobot/usable_multi_account_containers/commit/9f5b59f67f5c79f862ddaacf15b900e6f9cd7e96) and [expanded browser tests](https://github.com/GoldRobot/usable_multi_account_containers/commit/b5ba486ca79462e36a0ed51dd9bcd7faa8433bbf) use the same extension tree, `f3d73672f2ef22ec3d4f2e58bd8e6288aa83772e`. All 24 original failures now pass. Additional checks cover failed save verification, parent assignments, restricting removal to Settings and displaying inactive matches.
+
+| Platform | Node 24 and Python 3.12 | Firefox 162.0.2 with Mozilla's extension disabled | Two Firefox profiles |
+| --- | --- | --- | --- |
+| Ubuntu 24.04 | [223 + 10 passed](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51574101659/job/159399715922) | [Passed](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51574101617/job/159399715953) | [Passed](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51574101617/job/159399715384) |
+| Windows Server 2025 | [223 + 10 passed](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51574101659/job/159399716350) | [Passed](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51574101617/job/159399715657) | [Passed](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51574101617/job/159399715980) |
+
+Both native trials observed a single tester batch for four entries, separate source labels, real row colors, retry after a failed check and rejection of an older response. They exercised both scopes, a deep child and lookalike, Skip and Replace, cancellation, and refusal after Firefox changed the target during confirmation. Original assignments survived copying and restart. After confirmed removal the actual tab, lab endpoint and downloaded bytes verified the expected routes. The receiving profile mapped the copy by UUID and kept its own Firefox winner.
+
+**Limits** · The import trials installed the development source temporarily in disposable profiles. They relayed extension sync keys without a Mozilla account. They cannot establish live delivery timing. Firefox exposes separate read and remove operations. UMAC checks immediately before and after removal, but another component could still change the record between those calls. No new permissions or backup and sync format changes are needed.
+
+The [verification-only workflow](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51573774692) passed on [Linux](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51573774692/job/159398604821) and [Windows](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51573774692/job/159398605203). It checked both GitHub release-link clicks, downloads, routing, proxy behavior, Settings, menu actions and sync. The two HTTPS proxy trials ran on Linux only. The workflow used its default version label for an unsigned test build. Signing, signed installation, publication and update checks were skipped by design. Local `npm test`, `npm run lint`, `python3 tools/build.py` and both Python unit suites also passed.

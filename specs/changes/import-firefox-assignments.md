@@ -1,6 +1,6 @@
 # Copy Firefox site assignments into UMAC
 
-**Status** · Approved on 24 December 2026. [Implementation plan and regression tests](import-firefox-assignments-plan.md) against [0.2.0](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.0). Implementation pending.
+**Status** · Approved on 24 December 2026 and implemented on the feature branch. See the [current requirements](../firefox-import.md), [implementation plan and test results](import-firefox-assignments-plan.md) and [0.2.0 baseline](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.0).
 
 **Owner decisions** · Copy selected Firefox assignments to **Site rules → Assignments**. Never change inheritance rules. Ask separately for each conflict. Import is copy-only. Show two explicit import modes and a separate removal action. Use a green background for Firefox rows with any matching UMAC rule and yellow for rows with none. The built-in Rule Tester supplies the color and distinguishes Firefox rules from UMAC rules.
 
@@ -110,12 +110,12 @@ Evaluate the visible rows together against a consistent settings revision. Disca
 
 - [x] Approve the behavior. Keep the topic specs aligned with the running version until implementation.
 - [x] Write failing [background tests](../../tests/firefox-import.test.js) and [Firefox trials](../../tests/browser/firefox_import.py) using the existing priority and two-profile harnesses. Preserve existing precedence tests.
-- [ ] Extend the built-in Rule Tester with separate Firefox and UMAC matches. Test parity between the [interactive results](../../tests/ui.test.js) and the colors before connecting the import buttons.
-- [ ] Build the preview and conflict comparison as pure functions. Add background review and apply commands, then the Settings UI. Add no per-navigation queries or new permissions.
-- [ ] Assert zero native writes in the import path. Cover changed records, overlapping scopes, sync conflicts and network consequences. Update current specs and user guidance.
-- [ ] Run Node, Python and Firefox checks on Linux and Windows via GitHub Actions. Create assignments with Firefox Multi-Account Containers, disable it, copy, restart and verify the original assignments, actual container and proxy. Verify removal separately using synthetic assignments only, including cancel and stale confirmation. Include default-store and named downloads.
-- [ ] Record results and limitations. Merge and release are separate decisions.
+- [x] Extend the built-in Rule Tester with separate Firefox and UMAC matches. Test parity between the [interactive results](../../tests/ui.test.js) and the list colors.
+- [x] Build the preview and conflict comparison as pure functions. Add background review and apply commands, then the Settings UI. Add no per-navigation queries or new permissions.
+- [x] Assert zero native writes in the import path. Cover changed records, overlapping scopes, sync conflicts and network consequences. Update current specs and user guidance.
+- [x] Run Node, Python and Firefox checks on Linux and Windows via GitHub Actions. Create assignments with Firefox Multi-Account Containers, disable it, copy, restart and verify the original assignments, actual container and proxy. Verify removal separately using synthetic assignments only, including cancel and stale confirmation. Include default-store and named downloads.
+- [x] Record results and limitations. Merge and release are separate decisions.
 
 ## Results
 
-See the [plan and baseline evidence](import-firefox-assignments-plan.md). The [routing decision](../../src/routing.js) and [background settings queue](../../src/background.js) already supply the routing and save paths.
+See the [before and after evidence](import-firefox-assignments-plan.md#baseline-evidence). The [import commands](../../src/firefox-import.js) run on the [background settings queue](../../src/background.js). The [Firefox list](../../src/ui/firefox-import.js) uses the [offline tester](../../src/events.js).
