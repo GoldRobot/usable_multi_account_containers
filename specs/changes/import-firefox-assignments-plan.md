@@ -25,7 +25,7 @@
 
 | ID | [Node background tests](../../tests/firefox-import.test.js) | [Firefox trials](../../tests/browser/firefox_import.py) |
 | --- | --- | --- |
-| IMPORT-001 | Parent, deep subdomain, similar suffix, IDN, IP, single label, both scopes, duplicate names and missing targets | Per-site buttons, text and background colors, change on import |
+| IMPORT-001 | Parent, deep subdomain, similar suffix, IDN, IP, single label, both scopes, duplicate names and missing targets | Per-site buttons and colors. Toggle domain to exact and back. A deep child switches color while a lookalike stays yellow. |
 | IMPORT-002 | Add, duplicate, skip, replace, re-enable, stable IDs, stale target, scope, settings, missing identity and disk failure | Per-row conflict handling, both import modes, unchanged inheritance |
 | IMPORT-003 | Native write log, parent takeover, no-copy warning, cancellation, refusal, silent failure, restart and later Firefox edits | Mozilla extension disabled, original preserved after restart, separate removal, actual tab identity, endpoint and downloaded file |
 | IMPORT-004 | UUID mapping, native winner on peer, unlinked store warning, quota, incompatible format, missing proxy and local-only deletion | Two Firefox profiles, opposing native assignments, a copied rule and remote row refresh. The harness relays real sync keys without a Mozilla account. |

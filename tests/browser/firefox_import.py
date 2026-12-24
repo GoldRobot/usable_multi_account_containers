@@ -128,6 +128,8 @@ def visit(b, lab, path, owner, context=None):
 def inspect(b, lab, failures):
     # Record independent mismatches. Missing controls never turn into a pass.
     a, other = lab.hosts['a'], lab.hosts['other']
+    sites = sorted([a, other, 'deep.mail.'+other, 'similar-'+other])
+    require([entry['site'] for entry in native_entries(b)] == sites, 'Expected all four stored hosts')
     open_rules(b, fresh=True)
     def check(ok, label):
         print('PASS' if ok else 'MISMATCH', label)
@@ -156,12 +158,12 @@ def inspect(b, lab, failures):
     # the real Rule Tester has computed it. No matching logic in this probe.
     ui(b, """(()=>{
         const send=browser.runtime.sendMessage.bind(browser.runtime);
-        const probe=window.importProbe={batches:0, mode:'normal', observed:false};
+        const probe=window.importProbe={batches:[], mode:'normal', observed:false};
         browser.runtime.sendMessage=async (m,...rest)=>{
             if (m.op==='state') probe.observed=true;
             const reply=await send(m,...rest);
             if (m.op!=='test' || !Array.isArray(m.inputs)) return reply;
-            probe.batches++;
+            probe.batches.push({revision:m.revision, hosts:m.inputs.map(i=>new URL(i.url).hostname).sort()});
             const mode=probe.mode;
             probe.mode='normal';
             if (mode==='fail') return {error:'Synthetic tester failure'};
@@ -177,9 +179,10 @@ def inspect(b, lab, failures):
     check(all(k in buttons for k in (EXACT, DOMAIN, REMOVE)), 'IMPORT-001 three row actions')
     if EXACT in buttons:
         until(lambda: all(any(t in (row(b, host) or {}).get('text', '') for t in
-                               ['In UMAC', 'No UMAC match', 'Unable to check']) for host in (a, other)),
+                               ['In UMAC', 'No UMAC match', 'Unable to check']) for host in sites),
               'offline batch completed')
-    check(ui(b, 'window.importProbe.batches > 0'), 'IMPORT-006 list calls offline batch tester')
+    check(ui(b, 'window.importProbe.batches') == [dict(revision=state(b)['revision'], hosts=sites)],
+          'IMPORT-006 one offline tester batch for all four stored hosts')
     check(matches_row(b, a, 'green'), 'IMPORT-001 green for overlapping UMAC rules')
     check(matches_row(b, other, 'yellow'), 'IMPORT-001 yellow for Firefox alone')
     require(len(lab.hits(kind='request')) == before and {t['context'] for t in b.tabs()} == tabs,
@@ -239,6 +242,17 @@ def exercise(b, lab):
     require([r for r in saved['assignments'] if r['host'] == a] == [dict(old, target=b.stores['B'])],
             'Expected one exact replacement with stable ID')
     require(saved['inheritance'] == initial['inheritance'], 'Import changed inheritance')
+    child, similar = 'deep.mail.'+other, 'similar-'+other
+    until(lambda: matches_row(b, child, 'green') and matches_row(b, similar, 'yellow'),
+          'domain import covers deep subdomains but excludes similar suffixes')
+    exact = dict(saved, assignments=[dict(r, mode='exact') if r['id'] == copied['id'] else r
+                                     for r in saved['assignments']])
+    b.message(op='save', revision=state(b)['revision'], settings=exact)
+    until(lambda: matches_row(b, other, 'green') and matches_row(b, child, 'yellow')
+          and matches_row(b, similar, 'yellow'), 'narrowing the rule excludes the child')
+    b.message(op='save', revision=state(b)['revision'], settings=saved)
+    until(lambda: matches_row(b, child, 'green'), 'restoring domain mode includes the child again')
+    print('PASS: domain and exact colors distinguish children from similar suffixes')
     command(b, a, REMOVE, 'Cancel')
     print('PASS: conflict, both modes, unchanged inheritance and canceled removal')
 
@@ -279,6 +293,8 @@ def native_trial(args):
                     stores = b.stores.copy()
                     assign_then_disable(b, win, args.mac, uuids[MAC], lab)
                     bind(b, lab.hosts['other'], stores['B'])
+                    for prefix in ['deep.mail.', 'similar-']:
+                        bind(b, prefix+lab.hosts['other'], stores['A'])
                     original = native_entries(b)
                     check_priority(b, lab, 'before-import', 'B')
                     assert_downloads(b, win, lab, 'before')
@@ -310,6 +326,7 @@ def native_trial(args):
                         visit(b, lab, 'inherited', 'A', ctx)
                         print('PASS: removal, import fallback and inheritance on the actual proxy')
         require(not failures, 'Missing import behavior: '+', '.join(failures))
+
 
 def pair_trial(args):
     with Lab() as first, session(first, args) as a, Lab() as second, session(second, args) as b:
