@@ -1,4 +1,4 @@
-import {DEFAULT, decide, hostOf} from './routing.js';
+import {DEFAULT, decide, hostOf, normalizeHost, savedMatches} from './routing.js';
 import {Navigation} from './navigation.js';
 import {network, assess, proxyFor, quarantine} from './network.js';
 
@@ -12,6 +12,26 @@ export function controller(model, effects) {
   const requests = new Map(), stores = new Map(), openers = new Map(), armed = new Map();
   const test = (input, s=model.settings, decision=decide(s,input,model.associations ?? [])) =>
     assess(s,decision,model.associations);
+  // Only explicit tester requests collect every saved match. Navigation takes
+  // the existing winner-only path, including the same proxy assessment.
+  function offline(input, associations=model.associations) {
+    const s=model.settings;
+    const decision=assess(s,decide(s,input,associations ?? []),associations);
+    const firefox=decision.routes[0].native ?? null;
+    return {...decision, matches:{firefox,...savedMatches(s,hostOf(input.url))}};
+  }
+  function batch(inputs,revision) {
+    if (revision!==model.revision) throw Error('Settings changed. Check the list again.');
+    // The list normally tests each stored hostname exactly once. Index direct
+    // hits so a large list does not repeatedly parse every Firefox hostname.
+    const direct=new Map();
+    for (const entry of model.associations ?? []) {
+      let site;
+      try { site=normalizeHost(entry.site); } catch { continue; }
+      if (!direct.has(site)) direct.set(site,[entry]);
+    }
+    return {revision,results:inputs.map(input=>offline(input,direct.get(hostOf(input.url))))};
+  }
   function arm(id,input,target) {
     nav.arm(id,input,target);
     armed.set(id,model.revision);
@@ -200,5 +220,5 @@ export function controller(model, effects) {
     openers.delete(id);
     for (const [k,v] of requests) if (v.tabId===id) requests.delete(k);
   }
-  return {nav,test,arm,proxy,before,headers,auth,end,redirect,created,remember,close};
+  return {nav,test,offline,batch,arm,proxy,before,headers,auth,end,redirect,created,remember,close};
 }

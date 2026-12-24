@@ -61,7 +61,7 @@ export function result(s, decision, full=true) {
     routes.map(r => div("route",
       strong(nameOf(s,r.target)),
       div("detail","Network · " + profileOf(s, r.profileId)),
-      ...routeDetails(s,r).map(text => div("note",text)),
+      ...routeDetails(s,r,decision.matches).map(text => div("note",text)),
       r.blocked ? div("blocked", "Blocked · " + r.blocked) : null)),
     full ? note("Reopen once allowed in " + (allowed.map(id => nameOf(s,id)).join(", ") || "no named containers") + ".") : null);
 }

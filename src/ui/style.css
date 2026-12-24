@@ -7,6 +7,8 @@
   --line:#d8e0e4;
   --accent:#10625c;
   --tint:#e1f3ec;
+  --matched:#e0f5e6;
+  --unmatched:#fff4c4;
   --warning:#fff2da;
   --warning-ink:#75450c;
   --danger:#ac3037;
@@ -25,6 +27,8 @@
     --line:#3a4b51;
     --accent:#84e3cf;
     --tint:#1d423f;
+    --matched:#183e2b;
+    --unmatched:#463c16;
     --warning:#473619;
     --warning-ink:#ffda8d;
     --danger:#ff9494;
@@ -86,6 +90,10 @@ nav a[aria-current] { color:var(--accent); background:var(--tint) }
 .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem }
 .card,.table { background:var(--paper); border:1px solid var(--line); border-radius:12px; box-shadow:var(--raised) }
 .card { padding:1.25rem 1.4rem }
+[data-firefox-site] { padding:1rem 1.2rem }
+[data-firefox-site] .row:last-child { margin-top:.3rem }
+[data-match=yes] { background:var(--matched) }
+[data-match=no] { background:var(--unmatched) }
 .card.spread > :first-child { flex:1 1 17rem }
 .filters { display:grid; grid-template-columns:minmax(11rem,2fr) minmax(9rem,1.3fr) minmax(7rem,.8fr) minmax(8rem,1fr); gap:.6rem; font-size:.93em }
 .bulk { font-size:.94rem }

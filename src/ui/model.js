@@ -15,8 +15,43 @@ export const profileOf = (s, id) => id == null ? "Firefox settings (may be direc
 export const users = (s, id) => s.containers.filter(c => c.profileId === id).map(c => nameOf(s, c.id));
 export const credentialNeeded = p => p.auth !== "none" && (!p.username || (p.auth === "password" && !p.password));
 
-export function routeDetails(s, r) {
+export const firefoxScope = a => modeName(a.includeSubdomains ? "domain" : "exact");
+export function destination(s, id) {
+  const name = nameOf(s,id);
+  return s.containers.some(c => c.id !== id && c.name === name) ? name + " (" + id + ")" : name;
+}
+
+// Color and explanation both come from the offline tester's saved matches.
+// In particular, the active Firefox route cannot make its own row green.
+export function comparison(s, matches, route) {
+  const {firefox, assignments, inheritance} = matches;
+  const lines = [];
+  function describe(rule, assignment) {
+    const active = assignment ? !route.native && !route.inherited && route.rule?.id === rule.id &&
+      route.target === rule.target : route.inherited && route.inheritance?.id === rule.id;
+    const state = !rule.enabled ? "Disabled" : active ? "Enabled · in use" : "Enabled · inactive";
+    let text = (assignment ? "UMAC assignment" : "UMAC inheritance") +
+      " · " + rule.host + " · " + modeName(rule.mode);
+    if (assignment) {
+      text += " → " + destination(s,rule.target);
+      if (firefox && firefox.cookieStoreId !== rule.target) text += " · Different container";
+    }
+    lines.push(text + " · " + state);
+  }
+  assignments.forEach(rule=>describe(rule,true));
+  inheritance.forEach(rule=>describe(rule,false));
+  return {present:lines.length>0, lines};
+}
+
+export function routeDetails(s, r, matches) {
   const text = [r.reason];
+  if (matches) {
+    const a=matches.firefox;
+    if (a) text.push("Firefox · " + a.site + " · " + firefoxScope(a) + " → " +
+      destination(s,a.cookieStoreId) + (r.native ? " · in use" : " · inactive"));
+    const {present,lines}=comparison(s,matches,r);
+    return [...text,...(present ? lines : ["No UMAC match"])];
+  }
   if (r.native) text.push("Firefox · " + r.native.site + " → " + nameOf(s, r.target));
   if (r.rule) text.push((r.native || r.inherited ? "Saved local rule · " : "") +
     modeName(r.rule.mode) + " · " + r.rule.host + " → " + nameOf(s, r.rule.target));

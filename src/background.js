@@ -5,6 +5,8 @@ import {network} from './network.js';
 import {nameOf} from './ui/model.js';
 import {transfers} from './transfers.js';
 import {sharing} from './sync.js';
+import {equal} from './shared.js';
+import {firefoxImport} from './firefox-import.js';
 
 const b=browser, identities=b.contextualIdentities;
 const model={settings:null,revision:0,associations:null,paused:true};
@@ -42,13 +44,21 @@ function activate(settings) {
   model.revision++;
 }
 const shared=sharing(b,model,queue,activate);
-async function save(settings,verify=()=>true) {
+const importer=firefoxImport({model,identities,engine,shared,save,sync});
+async function save(settings,verify=()=>true,{readBack=false}={}) {
   shared.writable();
   const next=validate(settings);
   if (!verify()) throw Error('The destination changed. Review it again.');
   model.paused=true;
   try {
     await b.storage.local.set({settings:next});
+    if (readBack) {
+      const stored=await b.storage.local.get('settings').catch(()=>null);
+      if (!equal(stored?.settings,next)) {
+        fatal='Routing stopped. Could not verify the saved settings. Restart the extension and review the rules.';
+        throw Error(fatal);
+      }
+    }
     if (!verify()) {
       await b.storage.local.set({settings:model.settings});
       throw Error('Destination changed while saving. No rule applied.');
@@ -190,10 +200,17 @@ async function execute(m,tracker=nav) {
     throw Error(prefix+e.message+(assigned?' Use Undo in the toolbar.':''));
   }
 }
-async function dispatch(m) {
+async function dispatch(m,sender) {
   if (m.op==='state') return state();
   if (fatal || !model.settings) throw Error(fatal || 'Settings unavailable.');
   if (m.op?.startsWith('sync')) return await shared.command(m)??state();
+  if (m.op==='nativePreview' || m.op==='nativeApply') {
+    if (sender.url.split(/[?#]/)[0]!==b.runtime.getURL('ui/options.html'))
+      throw Error('Review Firefox assignments in Settings.');
+    if (m.op==='nativePreview') return importer.preview(m);
+    await importer.apply(m);
+    return state();
+  }
   if (['identity','save','restore','undo'].includes(m.op)) shared.writable();
   if (['identity','save','restore'].includes(m.op) && m.revision!==model.revision)
     throw Error('Settings changed. Reload and review before saving.');
@@ -224,7 +241,7 @@ async function dispatch(m) {
     case 'restore':
       await restore(model.settings,m.backup,m.mapping,identities,save);
       return state();
-    case 'test': return engine.test(m.input);
+    case 'test': return Array.isArray(m.inputs) ? engine.batch(m.inputs,m.revision) : engine.offline(m.input);
     case 'current': return current(m.tabId);
     case 'plan': return plan(m).decision;
     case 'execute': return execute(m);
@@ -251,7 +268,7 @@ queue(async()=>{
 const fromMenu=menus(b,{normalTab,current,engine,notify,plan,execute});
 b.runtime.onMessage.addListener((m,sender)=>{
   if (sender.id!==b.runtime.id || sender.tab?.incognito || !sender.url?.startsWith(b.runtime.getURL(''))) return;
-  return queue(()=>m.menu?fromMenu(m,sender):dispatch(m)).catch(error=>({error:error instanceof Error && error.name==='Error'?
+  return queue(()=>m.menu?fromMenu(m,sender):dispatch(m,sender)).catch(error=>({error:error instanceof Error && error.name==='Error'?
     error.message:'Action failed. Check settings and permissions.'}));
 });
 for (const ev of [identities.onCreated,identities.onUpdated,identities.onRemoved,identities.onSiteAssociationChanged,

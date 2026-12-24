@@ -47,7 +47,7 @@ export function hostOf(url) {
   return normalizeHost(parsed.hostname);
 }
 
-function canExpand(host) {
+export function canExpand(host) {
   return host.includes('.') && !isAddress(host);
 }
 
@@ -88,17 +88,27 @@ export function validateRules(list, assignments = true) {
   });
 }
 
+// Both inputs are normalized. The offline tester also needs disabled matches.
+function matchesHost(rule, name) {
+  if (rule.mode === 'exact') return rule.host === name;
+  return rule.mode === 'domain' && canExpand(rule.host) && canExpand(name) &&
+    (name === rule.host || name.endsWith('.' + rule.host));
+}
+
+export function savedMatches(settings, name) {
+  const matches = rule => matchesHost(rule, name);
+  return {assignments:settings.assignments.filter(matches), inheritance:settings.inheritance.filter(matches)};
+}
+
 // Lists are normalized once at the settings boundary. A longer matching suffix
 // necessarily has more labels because matches start on a DNS label boundary.
 export function winner(list, host) {
   const name = normalizeHost(host);
   let best = null;
   for (const rule of list) {
-    if (!rule.enabled) continue;
-    if (rule.mode === 'exact' && rule.host === name) return rule;
-    if (rule.mode === 'domain' && canExpand(rule.host) && canExpand(name) &&
-        (name === rule.host || name.endsWith('.' + rule.host)) &&
-        (!best || rule.host.length > best.host.length)) best = rule;
+    if (!rule.enabled || !matchesHost(rule, name)) continue;
+    if (rule.mode === 'exact') return rule;
+    if (!best || rule.host.length > best.host.length) best = rule;
   }
   return best;
 }

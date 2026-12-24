@@ -1,5 +1,6 @@
 import {network} from "../network.js";
 import {syncPanel} from "./sync.js";
+import {firefoxList} from "./firefox-import.js";
 import {$, el, div, row, strong, note, button, field, input, check, select, ruleMode, call, status, result} from "./common.js";
 import {DEFAULT, modes, modeName, named, targets, nameOf, profileOf, users,
         credentialNeeded, searchRules, patchRules, profileFromFields} from "./model.js";
@@ -38,13 +39,6 @@ function apply(next) {
   state = next;
   settings = state.settings;
   const warnings = [...new Set(state.warnings ?? [])].map(text => div("warning",text));
-  if (state.associations?.length) {
-    warnings.push(el("details",{class:"warning"},
-      el("summary", {}, "Review " + state.associations.length + " Firefox site associations"),
-      note("Firefox assignments take priority. Your local rules stay saved and apply again when you remove the corresponding Firefox assignment."),
-      el("ul",{},state.associations.map(a => el("li",{},a.site,
-        a.includeSubdomains ? " and subdomains" : "", " → ", nameOf(settings, a.cookieStoreId))))));
-  }
   $("#warnings").replaceChildren(...warnings);
   render();
 }
@@ -78,8 +72,8 @@ async function change(op, payload, message=saved) {
 
 const save = (patch, message) => change("save",{settings:{...settings,...patch}},message);
 
-function edit(id, title, controls, label, action, cls="primary") {
-  const cancel = button("Cancel", () => { if (!busy) dialog.close(); });
+function edit(id, title, controls, label, action, cls="primary", cancelLabel="Cancel") {
+  const cancel = button(cancelLabel, () => { if (!busy) dialog.close(); });
   const ok = submit(label,cls);
   const error = el("div",{id:"edit-error",role:"alert",hidden:true});
   const form = el("form",{id,autocomplete:"off",class:"stack"},
@@ -97,6 +91,33 @@ function edit(id, title, controls, label, action, cls="primary") {
 }
 dialog.oncancel = e => { if (busy) e.preventDefault(); };
 dialog.onclose = () => { if (!dialog.open) dialog.replaceChildren(); };
+
+async function reviewFirefox(entry,mode,describe) {
+  if (busy || dialog.open) return;
+  const snapshot=state;
+  try {
+    const p=await call("nativePreview",{site:entry.site,revision:snapshot.revision,mode});
+    const skip=()=>call("nativeApply",{token:p.token,choice:"skip"}).catch(()=>{});
+    if (busy || dialog.open || state!==snapshot || list!=="assignments" ||
+        (location.hash && location.hash!=="#rules")) return skip();
+    const {title,controls,confirm,choice,cancel}=describe(p);
+    const message = mode==="remove" ? "Firefox rule removed on this computer." :
+      p.action==="same" ? "Already copied. No changes made." : "Assignment saved locally. Firefox kept its original rule.";
+    let submitted=false;
+    edit("firefox-review",title,controls,confirm,async()=>{
+      if (submitted) throw Error("Close this dialog and review the current rule again.");
+      submitted=true;
+      await change("nativeApply",{token:p.token,choice},message);
+    },mode==="remove"?"danger-fill":"primary",cancel);
+    dialog.addEventListener("close",async()=>{
+      if (!submitted) await skip();
+      await refresh();
+    },{once:true});
+  } catch (e) {
+    await refresh();
+    status(e.message,true);
+  }
+}
 
 function tabPreference(name,id,label,description) {
   return div("stack small",
@@ -189,7 +210,7 @@ function rules() {
     row(switchList("assignments","Assignments"),switchList("inheritance","Inheritance")),
     note(assigning ? "Choose a named container or an explicit No Container exception." :
       "Keep the named source container for matching destinations, including links, redirects and typed addresses. Without a named source, the local assignment or No Container applies."),
-    toolbar,bulk,table);
+    toolbar,bulk,table,assigning ? firefoxList(state,reviewFirefox,refresh) : null);
 }
 
 function editRule(old) {
@@ -455,6 +476,7 @@ if (browser.extension?.inIncognitoContext) {
     if (state) { status(); render(); }
   });
   window.addEventListener("focus",refresh);
+  browser.contextualIdentities.onSiteAssociationChanged?.addListener(()=>setTimeout(refresh,100));
   browser.storage.onChanged.addListener((changes,area)=>{
     if (area==="sync" || (area==="local" && (changes.settings || changes.syncState))) setTimeout(refresh,100);
   });
