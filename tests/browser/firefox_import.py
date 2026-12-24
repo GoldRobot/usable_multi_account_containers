@@ -26,11 +26,18 @@ DOMAIN = 'Import as subdomain rule'
 REMOVE = 'Remove rule'
 
 
-def open_rules(b):
-    ui(b, 'location.hash="#rules"')
+def open_rules(b, *, fresh=False):
+    # Native edits advance the background revision without a storage.local
+    # write. Open a fresh document after setup, then test live refresh in it.
+    if fresh:
+        b.go(b.ui, b.extension+'ui/options.html?import-test#rules')
+    else:
+        ui(b, 'location.hash="#rules"')
     revision = state(b)['revision']
-    until(lambda: ui(b, 'document.querySelector("#new-rule") && Number(document.body.dataset.revision)')
-          == revision, 'latest Settings revision')
+    until(lambda: ui(b, 'document.querySelector("#new-rule") && document.body.dataset.revision')
+          == str(revision), 'latest Settings revision')
+    if fresh:
+        print('CONTROL: Settings loaded at revision', revision)
 
 
 def bind(b, host, target):
@@ -121,7 +128,7 @@ def visit(b, lab, path, owner, context=None):
 def inspect(b, lab, failures):
     # Record independent mismatches. Missing controls never turn into a pass.
     a, other = lab.hosts['a'], lab.hosts['other']
-    open_rules(b)
+    open_rules(b, fresh=True)
     def check(ok, label):
         print('PASS' if ok else 'MISMATCH', label)
         if not ok:
@@ -318,7 +325,7 @@ def pair_trial(args):
         bind(b, site, right[OTHER])
         before = native_entries(a), native_entries(b)
         for browser, target in [(a, left[WORK]), (b, right[OTHER])]:
-            open_rules(browser)
+            open_rules(browser, fresh=True)
             decision = browser.message(op='test', input=dict(url=second.url('a', 'test')))
             require(decision['routes'][0]['native']['cookieStoreId'] == target,
                     'Expected different local Firefox winners')
