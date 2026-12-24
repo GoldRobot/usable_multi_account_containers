@@ -140,7 +140,8 @@ function tabPreference(name,id,label,description) {
 
 function rules() {
   const assigning = list === "assignments";
-  const switchList = (id,label) => button(label+" · "+settings[id].length, () => {
+  const total = id => settings[id].length + (id==="assignments" ? state.associations.length : 0);
+  const switchList = (id,label) => button(label+" · "+total(id), () => {
     list = id;
     filters = blankFilters();
     render();
@@ -186,7 +187,7 @@ function rules() {
     update();
     const rows = assigning ? assignmentRows(state,filters,source) : searchRules(settings,list,filters);
     if (!rows.length) {
-      const any=settings[list].length || (assigning && state.associations.length);
+      const any=total(list);
       table.replaceChildren(div("empty",strong(any ? "No rules match these filters" : "No rules yet"),
         note(any ? "Change your search or filters." : "Add a hostname here without opening the site.")));
       return;

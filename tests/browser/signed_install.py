@@ -61,6 +61,16 @@ def check_install(b, win, version, rule, *, seed=False, check_label=False):
         s = b.message(op='save', settings=s, revision=state['revision'])['settings']
     require(any(rule.items() <= a.items() for a in s['assignments']),
             'The disposable profile lost its test rule or changed its target')
+    if not seed and tuple(map(int, version.split('.'))) >= (0, 2, 2):
+        def visible():
+            return b.evaluate(b.ui, """(() => {
+                const f = document.querySelector('[data-source][aria-pressed=true]');
+                const rows = [...document.querySelectorAll('tbody tr[data-umac-id]')];
+                return f?.dataset.source === 'both' && rows.some(r => r.dataset.umacId === %s);
+            })()""" % json.dumps(rule['id']))
+
+        until(visible, 'Both sources selected with the original UMAC assignment visible')
+        print('PASS: Settings defaults to Both and shows the saved assignment.', flush=True)
     print('PASS: Firefox reports an active, signed, persistent installation of', version,
           'and the synthetic rule and container match.', flush=True)
 

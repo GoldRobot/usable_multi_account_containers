@@ -216,6 +216,16 @@ jobs:
         run: |
           python -u tests/browser/settings_sync.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
           python -u tests/browser/sync_pair.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
+      - name: Check unified assignments, Firefox priority and bulk imports with the signed extension
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: |
+          set -euo pipefail
+          curl --retry 4 -fsSL --proto '=https' --max-time 60 \
+            https://addons.mozilla.org/firefox/downloads/file/5272233/multi_account_containers-8.4.1.xpi -o mac.xpi
+          python -u tests/browser/firefox_import.py --case native --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi" --mac mac.xpi
+          python -u tests/browser/firefox_import.py --case pair --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
       - name: Fetch and verify the previous signed release for an in-place file upgrade
         shell: bash
         env:
@@ -282,7 +292,17 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "target=$TAG" >> "$GITHUB_OUTPUT"
           notes="Experimental. Download the signed XPI and install it from about:addons. See docs/acceptance.md before relying on proxy isolation."
-          if [[ "$TAG" == v0.2.1 ]]; then
+          if [[ "$TAG" == v0.2.2 ]]; then
+            notes="**Settings → Site rules → Assignments** now shows Firefox and UMAC rules together. Choose **Both**, **UMAC** or **Firefox**. Each installation remembers its view.
+
+          Copy one Firefox site or select several to import as exact or subdomain rules. Free copies save immediately. Conflicts let you replace or skip each rule. Cancel leaves the whole batch unchanged.
+
+          Firefox keeps its assignments and priority. Removing an original still requires individual confirmation. Copies participate in UMAC sync when enabled. No new permissions or migration are required.
+
+          To update now, choose **about:addons → gear → Check for Updates**.
+
+          $notes"
+          elif [[ "$TAG" == v0.2.1 ]]; then
             notes="In **Settings → Site rules → Assignments**, choose **Firefox assignments** to copy a site as an exact or subdomain rule. Import leaves the Firefox original and inheritance rules unchanged. Firefox keeps priority.
 
           The Rule tester now shows Firefox and UMAC matches separately. Green means a saved UMAC rule matches, even if disabled or assigned elsewhere. Yellow means no UMAC match.

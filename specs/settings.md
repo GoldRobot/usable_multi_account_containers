@@ -2,7 +2,7 @@
 
 ## SET-001 Rule editor and tester
 
-Keep assignment and inheritance lists separate. Make bulk edits affect only visible selected rows. The tester must use the navigation decision logic offline and explain the winning rule, any overridden local assignment, the network route and permitted choices. Hide credentials. Only available named targets are eligible for reopen commands. The assignment editor also supports No Container.
+Keep assignment and inheritance lists separate. Make bulk edits affect only visible selected UMAC rows. The tester must use the navigation decision logic offline and explain the winning rule, any overridden local assignment, the network route and permitted choices. Hide credentials. Only available named targets are eligible for reopen commands. The assignment editor also supports No Container.
 
 Show [all matching sources](firefox-import.md#import-006-offline-rule-tester) separately, including disabled and overridden rules. Use the same offline result for highlighting the Firefox list. Copying an assignment preserves its Firefox original and the entire inheritance list.
 
@@ -33,3 +33,13 @@ Validate the entire backup, preview replacement and require explicit identity ma
 **Given** two requested new identities, **when** a later creation or the settings write fails, **then** keep the previous settings and clean up only identities created by that attempt.
 
 Checks · [The entire backup](../tests/settings.test.js) · [A matching ID or name](../tests/settings.test.js) · [Creation, query and storage failures](../tests/settings.test.js) · [An unmapped local identity](../tests/settings.test.js)
+
+## SET-005 One assignment list
+
+In Site rules → Assignments, label and interleave Firefox and UMAC rows by normalized hostname. Keep duplicates visible. For ties show Firefox first and exact before domain within each source. Offer **Both**, **UMAC** and **Firefox**. Default to Both, including upgrades from 0.2.1. Remember this view in local storage only, outside sync and backups. Match search, destination, scope and state against each row. Count Firefox rows as enabled. The tester checks visible Firefox sites against all saved rules.
+
+Select only visible rows. Label counts and operations by source. Reset selection when the view, filters or list change and after applying a batch. Keep edits, enable switches and bulk deletion exclusive to UMAC. Allow [copying](firefox-import.md#import-007-selected-firefox-assignments) and individual confirmed removal on Firefox rows. Inheritance keeps its own list.
+
+**Given** a mixed selection, **when** switching to Firefox and selecting all again, **then** only visible Firefox sites can supply copies. Reopening Settings keeps the filter on this installation. The other computer still uses its own view.
+
+Checks · [SET-005 interleave](../tests/ui.test.js) · [unified_table](../tests/browser/firefox_import.py) · [native_trial](../tests/browser/firefox_import.py) · [pair_trial](../tests/browser/firefox_import.py) · [check_install](../tests/browser/signed_install.py)

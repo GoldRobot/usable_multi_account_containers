@@ -4,6 +4,12 @@ The GitHub repository is public. Anyone can download the XPI. Mozilla signs the 
 
 Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
 
+## Updating to 0.2.2
+
+Firefox checks the GitHub feed automatically. To check now, use **about:addons → gear → Check for Updates**. The first visit to **Site rules → Assignments** shows **Both** sources. Each installation remembers its own filter. [Copy individual or selected sites](../README.md#copy-firefox-assignments) without changing the Firefox originals. No new permissions or configuration migration are required.
+
+Before publication, the installation jobs repeat both Firefox assignment trials on the signed XPI. These use disposable profiles, a disabled Firefox Multi-Account Containers extension for the native trial and simulated sync delivery for the two-profile trial.
+
 ## Updating to 0.2.0
 
 Use **about:addons → gear → Check for Updates** on each computer. The update preserves existing settings and leaves [Firefox Sync](../README.md#share-settings-through-firefox-sync) off until you review and confirm setup on that computer. No new permissions are required. The release workflow exercises sync before signing and again after signed installation. It relays real extension storage records between disposable profiles without signing in to a Mozilla account.

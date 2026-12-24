@@ -4,9 +4,9 @@ See the [approved change](changes/import-firefox-assignments.md) and [implementa
 
 ## IMPORT-001 Firefox list
 
-Show each stored Firefox entry in Site rules → Assignments with hostname, scope and local container. Color it green (**In UMAC**) when either saved UMAC list matches the hostname, including a disabled rule or a different target. Otherwise show yellow (**No UMAC match**). Show the matching rules beneath the entry. Only the [offline tester](#import-006-offline-rule-tester) determines this status.
+Show each stored Firefox entry in the [unified assignment list](settings.md#set-005-one-assignment-list) with hostname, scope and local container. Color it green (**In UMAC**) when either saved UMAC list matches the hostname, including a disabled rule or a different target. Otherwise show yellow (**No UMAC match**). Show the matching rules beneath the entry. Only the [offline tester](#import-006-offline-rule-tester) determines this status.
 
-Offer **Import as exact rule** and **Import as subdomain rule** independently of Firefox scope. Preserve the normalized host and live cookie store ID. Explain unavailable identities, invalid hosts and exact-only IPs or single labels. Never infer identity from a display name.
+Offer **Import as exact rule** and **Import as subdomain rule** independently of Firefox scope. Preserve the normalized host and live cookie store ID. Explain unavailable identities, invalid hosts and exact-only IPs or single labels. Show broader coverage, network route, blocked proxies and sharing effects inline before copying. Never infer identity from a display name.
 
 **Given** a domain assignment on `example.org` and Firefox entries for `a.mail.example.org` and `otherexample.org`, **when** changing the assignment to exact mode, **then** the child changes from green to yellow and the lookalike stays yellow.
 
@@ -14,7 +14,7 @@ Checks · [IMPORT-001 list and interactive](../tests/firefox-import.test.js) · 
 
 ## IMPORT-002 Copy with review
 
-Copy one entry into Assignments using the selected scope. Compare by normalized hostname and mode. Add a new enabled rule if free. Keep identical copies unchanged. Require explicit replacement or skip for a different target or a disabled assignment, including No Container. Preserve the ID on replacement. Copy never changes Firefox or inheritance. Recheck the revision, identity and stored entry before applying the review once. Verify local storage before publishing the copy to sync.
+Copy one entry into Assignments using the selected scope. Compare by normalized hostname and mode. Add a new enabled rule immediately if free, without confirmation. For the same enabled target show **Already copied** and disable only that mode’s copy button. Require explicit replacement or skip for a different target or a disabled assignment, including No Container. Preserve the ID on replacement. Copy never changes Firefox or inheritance. Recheck the revision, identity and stored entry before applying the review once. Verify local storage before publishing the copy to sync.
 
 **Given** a parent domain already makes a child green, **when** importing the child as an exact assignment, **then** it gets its own rule without replacing the parent. A changed review or failed write cannot report success.
 
@@ -30,7 +30,7 @@ Checks · [IMPORT-003 remove only](../tests/firefox-import.test.js) · [IMPORT-0
 
 ## IMPORT-004 Sync
 
-A copy participates in [normal settings sync](sync.md) only when enabled. Explain sharing and new links before confirmation. Map targets by shared UUID. Keep Firefox originals, local removals, cookie store IDs and proxy credentials local. Respect the read-only pause for both actions. Preserve a local save on upload failure and keep missing proxies blocked.
+A copy participates in [normal settings sync](sync.md) only when enabled. Explain sharing and new links on the row before copying. Map targets by shared UUID. Keep Firefox originals, local removals, cookie store IDs and proxy credentials local. Respect the read-only pause for both actions. Preserve a local save on upload failure and keep missing proxies blocked.
 
 **Given** different Firefox targets for the same host on two computers, **when** a copy arrives, **then** the receiver shows the matching UMAC rule in green and continues using its own Firefox target.
 
@@ -43,3 +43,13 @@ Return Firefox, all matching UMAC assignments and all matching UMAC inheritance 
 **Given** a saved disabled inheritance rule and an active Firefox assignment, **when** the user removes the last UMAC match, **then** the Firefox row turns yellow and Firefox still wins, even if an older check finishes last.
 
 Checks · [IMPORT-006 one comparison](../tests/ui.test.js) · [IMPORT-006 enumerate](../tests/firefox-import.test.js) · [inspect](../tests/browser/firefox_import.py) · [check_refresh](../tests/browser/firefox_import.py)
+
+## IMPORT-007 Selected Firefox assignments
+
+Capture the visible selected Firefox entries and one mode for the entire import. Skip unsupported entries with reasons. Apply [the same copy rules](#import-002-copy-with-review) to each host. When any conflict exists, show one review with the number of free additions and each conflict's host, mode, old and new destinations and enabled states. Default each to **Skip** and require an explicit choice per replacement. Never offer Replace all. Cancel or Escape discards the whole batch, including free additions.
+
+Use a single-use token and recheck the revision, Firefox records, live identities and sync state on the background queue. Reject a stale batch before writing and ask for a refresh. Save accepted changes together once and verify local storage. Report added, replaced, unchanged and skipped totals with reasons separately from any sync issue. Keep filters and refresh the list and tester results. Never allow bulk Firefox deletion.
+
+**Given** one new site, an identical enabled copy and two conflicts, **when** replacing one and skipping the other, **then** one verified write adds one rule, replaces one, keeps one unchanged and skips one. Both Firefox originals and UMAC inheritance stay intact.
+
+Checks · [IMPORT-007 free additions](../tests/firefox-import.test.js) · [IMPORT-007 subdomain batch](../tests/firefox-import.test.js) · [IMPORT-007 forbid bulk removal](../tests/firefox-import.test.js) · [IMPORT-007 quota failure](../tests/firefox-import.test.js) · [one_click](../tests/browser/firefox_import.py) · [unified_table](../tests/browser/firefox_import.py)

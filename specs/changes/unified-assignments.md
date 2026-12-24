@@ -1,10 +1,10 @@
 # One assignment list and bulk Firefox imports
 
-**Status** · Approved for implementation against [0.2.1](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.1). The [current import requirements](../firefox-import.md) describe the released behavior.
+**Status** · Implemented and verified against [0.2.1](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.1). The [current import requirements](../firefox-import.md) describe the result.
 
 **Owner decisions** · Remove the routine import confirmation. Show UMAC and Firefox assignments together with a **Both / UMAC / Firefox** filter. Allow selected Firefox rows to be imported as exact or subdomain rules. Do not offer editing of Firefox rules.
 
-**Requirements** · Propose SET-005 and IMPORT-007. Refine [SET-001](../settings.md#set-001-rule-editor-and-tester), [IMPORT-001, IMPORT-002 and IMPORT-004](../firefox-import.md). Preserve IMPORT-003, IMPORT-006, [routing priority](../routing.md#route-003-automatic-priority) and [sync safeguards](../sync.md). The optional routing switch stays in [NiceToHave](../../docs/NiceToHave.md).
+**Requirements** · Add SET-005 and IMPORT-007. Refine [SET-001](../settings.md#set-001-rule-editor-and-tester), [IMPORT-001, IMPORT-002 and IMPORT-004](../firefox-import.md). Preserve IMPORT-003, IMPORT-006, [routing priority](../routing.md#route-003-automatic-priority) and [sync safeguards](../sync.md). The optional routing switch stays in [NiceToHave](../../docs/NiceToHave.md).
 
 ## Problem and scope
 
@@ -63,9 +63,9 @@ Import never writes Firefox assignments, inheritance, containers or proxy settin
 ## Plan and tasks
 
 - [x] Review the proposed defaults, mixed selection and conflict behavior.
-- [ ] After approval, map the change to [UI](../../tests/ui.test.js), [background](../../tests/firefox-import.test.js) and [Firefox](../../tests/browser/firefox_import.py) regressions. Demonstrate the gaps on 0.2.1 before implementation.
-- [ ] Implement the unified table and copy path. Update the current requirements and [user guide](../../README.md).
-- [ ] Verify on Linux and Windows, including restart, sync and unchanged local removal safeguards. Record evidence before considering a merge or release.
+- [x] After approval, map the change to [UI](../../tests/ui.test.js), [background](../../tests/firefox-import.test.js) and [Firefox](../../tests/browser/firefox_import.py) regressions. Demonstrate the gaps on 0.2.1 before implementation.
+- [x] Implement the unified table and copy path. Update the current requirements and [user guide](../../README.md).
+- [x] Verify on Linux and Windows, including restart, sync and unchanged local removal safeguards. Record evidence before considering a merge or release.
 
 ## Results
 
