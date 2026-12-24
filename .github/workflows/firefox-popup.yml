@@ -6,6 +6,7 @@ on:
     paths:
       - 'src/**'
       - 'tests/browser/popup_loading.py'
+      - 'tests/browser/page_failure.py'
       - 'tests/browser/firefox.py'
       - 'tests/browser/lab.py'
       - '.github/workflows/firefox-popup.yml'
@@ -54,3 +55,8 @@ jobs:
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
         run: python -u tests/ui_smoke.py --firefox "$FIREFOX" --addon src
+      - name: Check parallel failures, toolbar retry and mandatory proxy routing
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: python -u tests/browser/page_failure.py --firefox "$FIREFOX" --addon src

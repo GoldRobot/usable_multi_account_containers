@@ -102,6 +102,7 @@ class Lab(contextlib.ExitStack):
         self.require_auth = False
         self.challenge_c = False
         self.timeout_b = False
+        self.drop_paths = set()
 
     def start(self, tls=None, protocol="http", root=None):
         self.protocol = protocol
@@ -225,6 +226,10 @@ class Lab(contextlib.ExitStack):
                 known = next((v for v in ("A", "B") if cookie == f"lab={v}"), None)
                 lab.record(name, "request", host=host, path=path, method=self.command,
                            account=account, cookie=known, originAuth="Authorization" in self.headers)
+                if name == "A" and path in lab.drop_paths:
+                    # Drop just this page before headers. Other paths on A keep working.
+                    self.close_connection = True
+                    return
                 if name == "B" and lab.timeout_b:
                     self.hold("timeout")
                     return
