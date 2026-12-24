@@ -188,3 +188,46 @@ test('Link and tab menus revalidate, expose named targets only and leave the lin
   }
   assert.equal(read().assignments.length,1);
 });
+
+test('ROUTE-005 popup distinguishes empty and loading tabs without inferring a request',async()=>{
+  const {tabs,api,eventData,message,start,actions}=await setup();
+  const tab=tabs.get(1);
+  Object.assign(tab,{url:'about:newtab',pendingUrl:eventData.url});
+  async function unconfirmed(reason) {
+    const snapshot=await message('current');
+    assert.equal(snapshot.currentId,tab.cookieStoreId);
+    assert.equal(snapshot.unconfirmed,reason);
+    assert.equal(snapshot.url,undefined);
+    assert.equal(snapshot.token,undefined);
+    assert.deepEqual(snapshot.allowed,[]);
+  }
+  await unconfirmed('empty');
+  tab.status='loading';
+  tab.url='https://previous.example.org/';
+  await unconfirmed('loading');
+  start();
+  const pending=await message('current');
+  assert.equal(pending.pending,true);
+  assert.equal(pending.url,eventData.url);
+  assert.equal(pending.unconfirmed,undefined);
+  assert.ok(pending.token && pending.allowed.includes('P'));
+  api.webRequest.onErrorOccurred.fire({...eventData,error:'NS_BINDING_ABORTED'});
+  tab.url='about:blank';
+  tab.status='complete';
+  await unconfirmed('empty');
+  const stale=await message('execute',{token:pending.token,command:{kind:'once',target:'P'}});
+  assert.match(stale.error,/changed/);
+  assert.deepEqual(actions,[]);
+});
+
+test('ROUTE-005 loading hints never authorize unknown methods or replay a form',async()=>{
+  const {message,start,eventData,actions}=await setup();
+  for (const method of ['UNKNOWN','POST']) {
+    if (method==='POST') start({...eventData,method});
+    const snapshot=await message('current');
+    assert.match(snapshot.blocked,/Cannot replay/);
+    const reply=await message('execute',{token:snapshot.token,command:{kind:'once',target:'P'}});
+    assert.match(reply.error,/Cannot replay/);
+  }
+  assert.deepEqual(actions,[]);
+});

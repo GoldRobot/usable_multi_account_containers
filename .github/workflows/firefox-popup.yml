@@ -1,0 +1,56 @@
+name: Firefox toolbar popup
+
+on:
+  push:
+    branches: ['fix/popup-loading-status', master]
+    paths:
+      - 'src/**'
+      - 'tests/browser/popup_loading.py'
+      - 'tests/browser/firefox.py'
+      - 'tests/browser/lab.py'
+      - '.github/workflows/firefox-popup.yml'
+
+permissions:
+  contents: read
+
+# Independent of the Node checks so an expected regression there cannot
+# skip the popup trial.
+jobs:
+  popup:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
+        id: firefox
+        with:
+          firefox-version: latest
+      - run: python -m pip install websockets==16.0
+      - name: Exercise the toolbar popup in a disposable profile
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: |
+          set -euo pipefail
+          addon=src
+          if [[ "$(git rev-parse HEAD:src)" == d78a7cc5b8939bc0cc84bf8e8b0d49597e5c7634 ]]; then
+            curl --retry 4 -fsSL --proto '=https' --max-time 60 \
+              https://github.com/GoldRobot/usable_multi_account_containers/releases/download/v0.2.2/umac-0.2.2.xpi -o baseline.xpi
+            echo "27e2e9837e466afa45d79f941e23b6fd036aa11e60490a71d719fd2198d61944  baseline.xpi" | sha256sum --check
+            addon=baseline.xpi
+          fi
+          python -u tests/browser/popup_loading.py --firefox "$FIREFOX" --addon "$addon"
+      - name: Exercise settings and stale popup previews
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: python -u tests/ui_smoke.py --firefox "$FIREFOX" --addon src
