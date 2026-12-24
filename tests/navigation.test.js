@@ -200,7 +200,7 @@ test('Private, blank and internal navigations cannot be tracked or revive the pr
 test('Form methods are never converted to GET by either command or an uncertain redirect', () => {
   const tabs = new Navigation();
   const s = policy(false);
-  for (const method of ['POST', 'PUT', 'PATCH', 'HEAD', null]) {
+  for (const method of ['POST', 'PUT', 'PATCH', 'HEAD', 'UNKNOWN', null]) {
     const first = tabs.begin(1, 'a', input, P, method);
     for (const command of [once, broad]) {
       assert.throws(() => tabs.plan(s, 1, first.token, command), /resubmit/);

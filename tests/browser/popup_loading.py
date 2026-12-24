@@ -14,7 +14,9 @@ from signed_install import browser_window, install, ID
 def trial(b, lab, addon):
     win = browser_window(b)
     print('Firefox', b.evaluate(win, 'Services.appinfo.version'))
-    old = b.initial_context()
+    existing = b.initial_context()
+    b.go(existing, lab.url('other', 'before-install'))
+    old = b.new()
     # Even wait=none can wait on a process switch for the very first navigation.
     # Return from BiDi before starting a request that deliberately never replies.
     b.evaluate(old, "(setTimeout(()=>location.assign(%s),0),true)" % json.dumps(lab.url('stall', 'stall')))
@@ -104,7 +106,58 @@ def trial(b, lab, addon):
                 json.dumps(store)), 'same GET preserves draft and preview')
     check(popup("$('#status').hidden"), 'completion alone requires no review')
     require(len(lab.hits(path='popup-test')) == 1, 'The popup must not retry the page')
+    popup('view.close()')
+    until(lambda: not popup('true'), 'popup closed')
+    existing_page(b, lab, existing, store, show, popup, ui, check)
     require(not failures, 'Missing popup behavior: '+', '.join(failures))
+
+
+def existing_page(b, lab, existing, store, show, popup, ui, check):
+    # This document loaded before installation. A history update changes the
+    # address without giving the extension a top-level webRequest event.
+    b.call('browsingContext.activate', context=existing)
+    before = b.message(op='state')['settings']
+    text = show()
+    ready = popup("!!$('#once') && !!$('#assign')")
+    check(ready and 'GET' in text, 'existing page offers explicit fresh GET commands')
+    url = lab.url('other', 'current-address')+'?test=1#section'
+    b.evaluate(existing, "(history.replaceState(null,'',%s),true)" % json.dumps(url))
+    if ready:
+        until(lambda: popup("$('.url')?.textContent") == url, 'changed address in the real popup')
+        require(not lab.hits(path='current-address'), 'Preview fetched the address')
+        popup("""(()=>{
+            const select=$('.actions [name=target]');
+            select.value=%s;
+            if (!select.value) return false;
+            $('#once').click();
+            return true;
+        })()""" % json.dumps(store))
+        until(lambda: ui("""browser.tabs.query({active:true,currentWindow:true}).then(([t])=>
+            t.status==='complete' && t.cookieStoreId===%s && t.url===%s)""" %
+                         (json.dumps(store), json.dumps(url))), 'fresh GET in the selected container')
+        require([hit['method'] for hit in lab.hits(path='current-address')] == ['GET'],
+                'Expected a single fresh GET at the server')
+        require(b.message(op='state')['settings'] == before, 'Reopen once changed settings')
+        print('PASS current address, query, fragment and one GET in the chosen container')
+    if popup('true'):
+        popup('view.close()')
+    until(lambda: not popup('true'), 'popup closed before POST')
+
+    b.call('browsingContext.activate', context=existing)
+    post = lab.url('other', 'submit-form')
+    b.evaluate(existing, """(()=>{
+        const f=document.createElement('form');
+        f.method='post';
+        f.action=%s;
+        document.body.append(f);
+        setTimeout(()=>f.submit(),0);
+        return true;
+    })()""" % json.dumps(post))
+    until(lambda: ui("""browser.tabs.query({active:true,currentWindow:true}).then(([t])=>
+        t.status==='complete' && t.url===%s)""" % json.dumps(post)), 'submitted form')
+    text = show()
+    check('Cannot replay' in text and not popup("!!$('#once, #assign')"), 'known POST remains blocked')
+    require([hit['method'] for hit in lab.hits(path='submit-form')] == ['POST'], 'Form was replayed')
 
 
 if __name__ == '__main__':

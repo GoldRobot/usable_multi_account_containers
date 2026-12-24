@@ -220,14 +220,111 @@ test('ROUTE-005 popup distinguishes empty and loading tabs without inferring a r
   assert.deepEqual(actions,[]);
 });
 
-test('ROUTE-005 loading hints never authorize unknown methods or replay a form',async()=>{
+test('ROUTE-005 loading hints never authorize unobserved loads or replay a form',async()=>{
   const {message,start,eventData,actions}=await setup();
-  for (const method of ['UNKNOWN','POST']) {
-    if (method==='POST') start({...eventData,method});
+  for (const method of ['POST','PUT','UNKNOWN']) {
+    start({...eventData,method,requestId:method});
     const snapshot=await message('current');
     assert.match(snapshot.blocked,/Cannot replay/);
     const reply=await message('execute',{token:snapshot.token,command:{kind:'once',target:'P'}});
     assert.match(reply.error,/Cannot replay/);
   }
+  assert.deepEqual(actions,[]);
+});
+
+test('ROUTE-005 a completed page without a request opens its current URL on explicit command only',async()=>{
+  const {tabs,api,actions,message,read}=await setup();
+  const url='https://login.example.org/view?item=2#latest';
+  Object.assign(tabs.get(1),{url,cookieStoreId:'firefox-default'});
+  const before=structuredClone(read());
+  const snapshot=await message('current');
+  assert.equal(snapshot.blocked,null);
+  assert.equal(snapshot.freshGet,true);
+  assert.equal(snapshot.pending,false);
+  assert.equal(snapshot.url,url);
+  assert.deepEqual(actions,[]);
+  const once={token:snapshot.token,command:{kind:'once',target:'P'}};
+  assert.equal((await message('plan',once)).routes[0].target,'P');
+  assert.deepEqual(actions,[]);
+  assert.ok((await message('execute',once)).message);
+  assert.deepEqual(actions,['create','update']);
+  assert.equal(tabs.get(2).url,url);
+  assert.equal(tabs.get(2).cookieStoreId,'P');
+  assert.deepEqual(read(),before);
+  await api.tabs.remove(2);
+});
+
+test('ROUTE-005 assignment for an existing page previews, saves, moves and supports undo',async()=>{
+  const {tabs,message,read,actions}=await setup();
+  const before=structuredClone(read());
+  const {token}=await message('current');
+  const args={token,command:{kind:'assign',target:'W',mode:'exact'}};
+  const preview=await message('plan',args);
+  assert.equal(preview.routes?.[0].target,'W');
+  assert.deepEqual(read(),before);
+  assert.deepEqual(actions,[]);
+  assert.ok((await message('execute',args)).message);
+  assert.equal(read().assignments[0].target,'W');
+  assert.equal(tabs.get(2).cookieStoreId,'W');
+  assert.equal(tabs.get(2).url,tabs.get(1).url);
+  assert.ok((await message('undo')).message);
+  assert.deepEqual(read(),before);
+});
+
+test('ROUTE-005 existing pages keep Firefox priority, limits and menu scope',async()=>{
+  const {api,tabs,message,actions,read}=await setup({nativeOnly:true});
+  const snapshot=await message('current');
+  assert.deepEqual(snapshot.allowed,['P']);
+  assert.match((await message('execute',{token:snapshot.token,command:{kind:'once',target:'W'}})).error,/permitted/);
+  const assign={token:snapshot.token,command:{kind:'assign',mode:'exact',target:'W'}};
+  assert.equal((await message('plan',assign)).routes[0].target,'P');
+  assert.ok((await message('execute',assign)).message);
+  assert.equal(read().assignments[0].target,'W');
+  assert.deepEqual(actions,[],'Already in the Firefox winner');
+  for (const linkUrl of [undefined,'https://other.example.org/']) {
+    await api.menus.onClicked.fire({menuItemId:'once',linkUrl},tabs.get(1));
+    const tab=[...tabs.values()].at(-1);
+    const menu=tab.url.split('#')[1];
+    const current=await message('current',{menu},{tab});
+    assert.equal(!!current.freshGet,!linkUrl);
+    assert.equal(current.url,linkUrl ?? tabs.get(1).url);
+    await api.tabs.remove(tab.id);
+  }
+});
+
+test('ROUTE-005 stale existing pages cannot save or open an obsolete address',async()=>{
+  for (const patch of [{url:'https://login.example.org/path#changed'},{status:'loading'},
+    {url:'about:newtab'},{url:'https://user@example.org/'},{cookieStoreId:'W'}]) {
+    const {tabs,message,read,actions}=await setup();
+    const before=structuredClone(read());
+    const {token}=await message('current');
+    Object.assign(tabs.get(1),patch);
+    const args={token,command:{kind:'assign',target:'W',mode:'exact'}};
+    assert.match((await message('plan',args)).error,/changed/);
+    assert.match((await message('execute',args)).error,/changed/);
+    const after=await message('current');
+    assert.notEqual(after.token,token);
+    if (patch.status || patch.url?.startsWith('about:') || patch.url?.includes('@'))
+      assert.equal(after.token,undefined);
+    else assert.equal(after.url,tabs.get(1).url);
+    assert.deepEqual(read(),before);
+    assert.deepEqual(actions,[]);
+  }
+});
+
+test('ROUTE-005 an existing page changing during an assignment write rolls it back',async()=>{
+  const {api,tabs,message,read,actions}=await setup();
+  const {token}=await message('current');
+  const before=structuredClone(read());
+  const write=api.storage.local.set;
+  api.storage.local.set=async item=>{
+    await write(item);
+    const tab=tabs.get(1);
+    tab.url='https://login.example.org/another';
+    api.tabs.onUpdated.fire(1,{url:tab.url},tab);
+  };
+  const result=await message('execute',{token,command:{kind:'assign',target:'W',mode:'exact'}});
+  assert.match(result.error,/changed/);
+  assert.deepEqual(read(),before);
   assert.deepEqual(actions,[]);
 });
