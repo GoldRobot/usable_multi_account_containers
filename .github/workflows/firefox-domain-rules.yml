@@ -2,7 +2,7 @@ name: Firefox domain assignments
 
 on:
   push:
-    branches: ['spec/unify-domain-rules', master]
+    branches: ['spec/unify-domain-rules', 'spec/default-assignment', master]
     paths:
       - 'src/**'
       - 'tests/browser/**'
@@ -33,17 +33,17 @@ jobs:
         with:
           firefox-version: latest
       - run: python -m pip install websockets==16.0
-      - name: Verify the signed 0.2.3 baseline or test the proposed sources
+      - name: Verify the signed 0.2.4 baseline or test the proposed sources
         shell: bash
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
         run: |
           set -euo pipefail
           addon=src
-          if [[ "$(git rev-parse HEAD:src)" == b37008b99366a4c561e66f8ca99827b0af4b258a ]]; then
+          if [[ "$(git rev-parse HEAD:src)" == 4a36128f307cbaf9d274d9f8ea71645a663bbba1 ]]; then
             curl --retry 4 -fsSL --proto '=https' --max-time 60 \
-              https://github.com/GoldRobot/usable_multi_account_containers/releases/download/v0.2.3/umac-0.2.3.xpi -o baseline.xpi
-            echo "535f6b905a65a40ce9e02bd7e38ab5fa70d3bfaf50a89033d4b902935bec43b3  baseline.xpi" | sha256sum --check
+              https://github.com/GoldRobot/usable_multi_account_containers/releases/download/v0.2.4/umac-0.2.4.xpi -o baseline.xpi
+            echo "8f2d4c2f014cafbbcec43180e68d01d98862cff481222c4d013ee34f6f801550  baseline.xpi" | sha256sum --check
             addon=baseline.xpi
           fi
           python -u tests/browser/domain_rules.py --firefox "$FIREFOX" --addon "$addon"

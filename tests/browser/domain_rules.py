@@ -1,4 +1,4 @@
-"""SET-006/007. Exercise the real assignment editor, toolbar and cleanup in disposable profiles."""
+"""SET-006/007/008 and SYNC-008. Exercise the real assignment editor, toolbar and cleanup in disposable profiles."""
 import argparse
 import json
 from pathlib import Path
@@ -10,6 +10,28 @@ from scenarios import configure, tab_for
 from settings_sync import state, ui, prepare, WORK, OTHER
 from signed_install import browser_window, install, ID
 from sync_pair import join, transfer
+
+
+def section(b, page):
+    revision = state(b)['revision']
+    b.go(b.ui, b.extension + 'ui/options.html?rev=' + str(revision) + '#' + page)
+    until(lambda: ui(b, 'document.body.dataset.revision') == str(revision), 'Current ' + page)
+
+
+def star(b, target, clear=False):
+    section(b, 'containers')
+    selector = json.dumps('[data-container="' + target + '"] button[data-default]')
+    exists = ui(b, f'!!document.querySelector({selector})')
+    require(exists, 'Missing star for the default container')
+    ui(b, f'document.querySelector({selector}).click()')
+    expected = None if clear else target
+    until(lambda: state(b)['settings'].get('assignmentDefault') == expected, 'Saved star')
+    until(lambda: ui(b, """(()=>{
+        const star=document.querySelector(%s);
+        return star.title && star.getAttribute('aria-label') &&
+            star.getAttribute('aria-pressed')===%s &&
+            document.querySelectorAll('button[data-default][aria-pressed=true]').length===%d;
+    })()""" % (selector, json.dumps('false' if clear else 'true'), 0 if clear else 1)), 'Unique accessible star')
 
 
 def trial(b, lab, args):
@@ -39,11 +61,19 @@ def trial(b, lab, args):
            'n.dispatchEvent(new Event("input",{bubbles:true}))')
 
     def settings():
-        b.go(b.ui, b.extension+'ui/options.html?rules='+str(state(b)['revision'])+'#rules')
-        wait("$('#new-rule') && document.body.dataset.revision==="+json.dumps(str(state(b)['revision'])))
+        section(b, 'rules')
+        wait("$('#new-rule')")
 
     settings()
     click('#new-rule')
+    require(js("return $('dialog [name=target]').value") == '', 'Unexpected default on fresh install')
+    js("$('dialog').close()")
+    star(b, other)
+    star(b, other, clear=True)
+    star(b, other)
+    settings()
+    click('#new-rule')
+    require(js("return $('dialog [name=target]').value") == other, 'Wrong initial assignment target')
     fill('dialog [name=host]', 'WWW.Example.org.')
     fill('dialog [name=target]', a)
     checks = js("""return [!!$('#assignment-preview s'), !!$('#review-redundant')]""")
@@ -62,12 +92,28 @@ def trial(b, lab, args):
     fill('dialog [name=host]', 'www.www.example.org')
     click('dialog [type=submit]')
     wait("!$('dialog').open")
-    require(state(b)['settings']['assignments'][-1]['host'] == 'www.example.org', 'Exactly one strip')
+    saved = state(b)['settings']
+    item = saved['assignments'][-1]
+    require(item['host'] == 'www.example.org', 'Exactly one strip')
+    require(item['target'] == a and saved['assignmentDefault'] == other, 'Override changed the star')
+    click('[data-umac-id="' + item['id'] + '"] button:not(.pill)')
+    require(js("return $('dialog [name=target]').value") == a, 'Edit used the default')
+    js("$('dialog').close()")
+    wait("!$('dialog').open")
     click('#new-rule')
+    require(js("return $('dialog [name=target]').value") == other, 'Next rule lost the default')
     fill('dialog [name=host]', 'www.www.example.org')
     wait("$('#assignment-preview').textContent.includes('already') && $('dialog [type=submit]').disabled")
     js("$('dialog').close()")
     print('PASS: unchanged input, accessible prefix, exact switch, blocked suffix, one strip and collision')
+
+    star(b, a)
+    require(b.message(op='export')['backup']['assignmentDefault'] == a, 'Lost star in backup')
+    old = state(b)
+    old['settings']['assignments'].append(dict(id='disabled', host=lab.hosts['www'], mode='exact',
+                                                target=other, enabled=False))
+    b.message(op='save', settings=old['settings'], revision=old['revision'])
+    print('PASS: star, clear, switch, explicit override, edit and next assignment')
 
     def open_site(label, path, owner):
         url = lab.url(label, path)
@@ -89,9 +135,21 @@ def trial(b, lab, args):
             if (!p) return null;const $=s=>p.document.querySelector(s);%s})()""" % code)
 
     until(lambda: popup("return $('#assignment-preview s')?.textContent==='www.'"), 'prefilled toolbar')
-    popup("""$('details').open=true;const n=$('details [name=target]');n.value=%s;
-        n.dispatchEvent(new p.Event('input',{bubbles:true}))""" % json.dumps(a))
-    until(lambda: popup("return !$('#assign').disabled"), 'ready to assign')
+    popup("$('details').open=true")
+    def ready():
+        return popup("""return $('details [name=target]').value===%s && !$('#assign').disabled
+            && $('.preview').textContent.includes('Test A')""" % json.dumps(a))
+    until(ready, 'automatic preview without target input')
+    def scope(value):
+        popup("""const n=$('details [name=mode]');n.value=%s;
+            n.dispatchEvent(new p.Event('input',{bubbles:true}))""" % json.dumps(value))
+    scope('exact')
+    until(lambda: popup("return !$('details [name=target]').value && $('#assign').disabled"),
+          'disabled existing assignment needs a deliberate replacement')
+    scope('domain')
+    until(ready, 'restore new assignment preview')
+    require([e['endpoint'] for e in lab.hits(path='prefilled')] == ['direct'], 'Preview caused contact')
+    print('PASS: star preview, disabled rule protection and unchanged unassigned route')
     popup("$('#assign').click()")
     tab_for(b, url, 'A', foreground=True)
     require(state(b)['settings']['assignments'][-1]['host']==lab.hosts['parent'], 'Popup stored original hostname')
@@ -140,6 +198,7 @@ def trial(b, lab, args):
     b.message(op='restore',backup=backup,revision=state(b)['revision'],
               mapping={c['id']:c['id'] for c in backup['containers']})
     require(state(b)['settings']['assignments']==expected, 'Restore rewrote an existing domain')
+    require(state(b)['settings']['assignmentDefault'] == a, 'Lost default on restore')
     open_site('child','after-cleanup','A')
     print('PASS: cancellation, filtered chain, final survivor, preserved IDs, backup and one GET on A before and after')
 
@@ -149,9 +208,19 @@ def paired(args):
         left, _, _ = prepare(a,browser_window(a),args,[WORK,OTHER],{})
         right, _, _ = prepare(b,browser_window(b),args,[OTHER,WORK],{})
         require(left[WORK]!=right[WORK], 'Need different local container IDs')
+        star(a,left[WORK])
+        section(a,'sync')
         author=join(a,'upload')
         seq=transfer(a,b,author)
-        join(b,'download')
+        peer=join(b,'download')
+        require(state(b)['settings']['assignmentDefault']==right[WORK], 'Wrong downloaded star')
+        star(b,right[OTHER])
+        back=transfer(b,a,peer)
+        until(lambda: state(a)['settings'].get('assignmentDefault')==left[OTHER], 'returning star')
+        star(b,right[OTHER],clear=True)
+        transfer(b,a,peer,back)
+        until(lambda: not state(a)['settings'].get('assignmentDefault'), 'cleared peer star')
+        print('PASS: paired profiles shared and cleared the default in both directions across distinct IDs')
         child=dict(id='child',host='media.example.org',target=left[WORK],enabled=True,mode='domain')
         parent=dict(child,id='parent',host='www.example.org')
         for rule in (child,parent):
