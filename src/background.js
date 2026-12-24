@@ -1,5 +1,6 @@
 import {menus} from './menus.js';
 import {controller,web} from './events.js';
+import {canReopen} from './navigation.js';
 import {empty,reconcile,validate,backup,preview,restore} from './settings.js';
 import {network} from './network.js';
 import {nameOf} from './ui/model.js';
@@ -103,9 +104,17 @@ function state() {
   if (sync.warning) warnings.push(sync.warning);
   return {settings,revision:model.revision,associations:model.associations || [],warnings,sync};
 }
+// A history or fragment change can replace the displayed URL without a
+// webRequest. Invalidate the command even if the user later returns to it.
+function checkExisting(id,tab) {
+  const record=nav.get(id);
+  if (record?.fromTab && (tab.status!=='complete' || record.input.url!==tab.url ||
+      record.target!==tab.cookieStoreId)) nav.clear(id);
+}
 async function normalTab(id) {
   const tab=await b.tabs.get(id);
   if (tab.incognito || tab.cookieStoreId==='firefox-private') throw Error('Private tabs are excluded.');
+  checkExisting(id,tab);
   return tab;
 }
 
@@ -158,6 +167,7 @@ async function current(tabId) {
   if (!record && tab.status==='complete' && web(tab.url) && !notices.has(tabId)) {
     record=nav.begin(tabId,'existing-'+tabId,{url:tab.url,sourceId:tab.cookieStoreId},tab.cookieStoreId,'UNKNOWN');
     record.pending=false;
+    record.fromTab=true;
   }
   const input=record?.input;
   // The address bar can contain unsubmitted text or show a different URL
@@ -165,10 +175,10 @@ async function current(tabId) {
   const unconfirmed=record ? undefined : tab.status==='loading' ? 'loading' :
     ['about:blank','about:newtab','about:home'].includes(tab.url) ? 'empty' : 'unavailable';
   return {settings:backup(model.settings),revision:model.revision,token:record?.token,currentId:tab.cookieStoreId,
-    unconfirmed,
+    unconfirmed,freshGet:!!record?.fromTab,
     readOnly:shared.locked(),syncWarning:shared.summary().warning,
     pending:!!record?.pending,url:input?.url,notice:notices.get(tabId),canUndo:undo.get(tabId)?.revision===model.revision,
-    blocked:record && record.method!=='GET'?'Cannot replay this request safely. Navigate in the intended container.':null,
+    blocked:record && !canReopen(record)?'Cannot replay this request safely. Navigate in the intended container.':null,
     allowed:input?engine.test({...input,manual:undefined}).allowed:[]};
 }
 function plan({tabId,token,command},tracker=nav) {
@@ -250,7 +260,9 @@ async function dispatch(m,sender) {
       return state();
     case 'test': return Array.isArray(m.inputs) ? engine.batch(m.inputs,m.revision) : engine.offline(m.input);
     case 'current': return current(m.tabId);
-    case 'plan': return plan(m).decision;
+    case 'plan':
+      await normalTab(m.tabId);
+      return plan(m).decision;
     case 'execute': return execute(m);
     case 'undo': {
       await normalTab(m.tabId);
@@ -285,7 +297,10 @@ for (const ev of [identities.onCreated,identities.onUpdated,identities.onRemoved
     queue(()=>sync(!model.settings,removed));
   });
 b.tabs.onCreated.addListener(tab=>{engine.created(tab);moves.created(tab);});
-b.tabs.onUpdated.addListener(moves.updated,{properties:['url','status','pinned']});
+b.tabs.onUpdated.addListener((id,change,tab)=>{
+  checkExisting(id,tab);
+  moves.updated(id,change,tab);
+},{properties:['url','status','pinned']});
 b.tabs.onActivated.addListener(moves.activated);
 b.tabs.onMoved.addListener(moves.changed);
 b.tabs.onDetached?.addListener(moves.changed);

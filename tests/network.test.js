@@ -368,3 +368,14 @@ test('Tabless credentials follow the verified network profile without changing t
   settings.containers[1].profileId=null;
   assert.ok(c.before({...d,requestId:'removed'}).cancel);
 });
+
+test('TAB-001 live requests without a method never trigger an automatic fresh GET',()=>{
+  for (const method of [undefined,'UNKNOWN']) {
+    const {c,event,effects}=setup();
+    const d={...event,method,url:'https://b.test/'};
+    assert.deepEqual(c.proxy(d),quarantine());
+    assert.ok(c.before(d).cancel);
+    assert.deepEqual(effects.routes,[]);
+    assert.match(effects.messages[0],/resubmit/i);
+  }
+});

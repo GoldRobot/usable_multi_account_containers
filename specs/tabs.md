@@ -4,11 +4,11 @@ A **source** is the original page. A **destination** is the final tab created by
 
 ## TAB-001 Safe transfer
 
-Let ordinary same-container navigation proceed. For a cross-container GET, cancel the wrong-store request and start an adjacent destination in the intended store. Never transform a form submission or an unknown method into a GET. A failed transfer must leave the source available.
+Let ordinary same-container navigation proceed. For a cross-container GET, cancel the wrong-store request and start an adjacent destination in the intended store. Never automatically convert a form submission or an unknown method to GET. Only an [explicit command](routing.md#route-005-explicit-commands) can start a fresh GET from a completed page whose request UMAC missed. Known POSTs stay blocked. A failed transfer must leave the source available.
 
 **Given** a form submits across containers, **when** the request would have to move, **then** cancel it without replaying the body or opening an automatic tab.
 
-Checks · [A cross-container POST](../tests/network.test.js) · [Form methods are never converted](../tests/navigation.test.js) · [A failed blank tab](../tests/background.test.js)
+Checks · [A cross-container POST](../tests/network.test.js) · [Form methods are never converted](../tests/navigation.test.js) · [A failed blank tab](../tests/background.test.js) · [TAB-001 live requests](../tests/network.test.js)
 
 ## TAB-002 Original page and focus
 

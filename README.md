@@ -86,7 +86,9 @@ The toolbar shows the current container even when there is no request to reopen.
 
 Use the toolbar, a link menu or a tab menu while a page is connecting. Menu commands open a separate preview page. **Reopen once** offers permitted named containers and changes no rules. For a Firefox-assigned site it only offers the Firefox target. A limited container must already be the ordinary result. **Assign and reopen** previews the effective route, saves the chosen rule and re-evaluates the navigation. A broader rule can save while a stronger rule keeps the page elsewhere. An unchanged loaded winner stays open. A stalled winner is retried. A saved assignment can be undone through the toolbar until another settings change. A new assignment cannot reverse earlier network contact.
 
-Only named identities appear as reopen targets. Edit a No Container assignment in settings. If a form cannot be transferred, open the target container first and resubmit there. Requests whose original method is unknown, including some tabs opened before installation, cannot be replayed safely.
+If a page was already loaded when UMAC started or updated, you can still use **Reopen once** and **Assign and reopen**. When the popup says **fresh GET**, reopening uses the displayed page URL, including its query and fragment. It sends no form body, so the resulting page may look different. If the address changes, review the updated destination before acting.
+
+Only named identities appear as reopen targets. Edit a No Container assignment in settings. UMAC blocks reopening a known form POST. Open the intended container first if you need to submit a form there.
 
 ### Tabs after switching containers
 

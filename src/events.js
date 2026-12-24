@@ -69,7 +69,7 @@ export function controller(model, effects) {
       requests.set(d.requestId,entry);
       return entry;
     }
-    const {tabId:id,requestId,url,method} = d;
+    const {tabId:id,requestId,url,method='UNKNOWN'} = d;
     const last = nav.get(id);
     const forced = nav.consume(id,url,method);
     const armedAt = armed.get(id);

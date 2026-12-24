@@ -32,6 +32,13 @@ function checkInput(input, target) {
   hostOf(input.url);
 }
 
+// Only an explicit command may open the URL of an already displayed page.
+// An observed request with no method must never get the same exception.
+export function canReopen(record) {
+  return record.method === 'GET' ||
+    (record.fromTab === true && !record.pending && record.method === 'UNKNOWN');
+}
+
 // Browser events only supply facts. Each redirect gets a fresh token, even
 // when Firefox reuses its request ID and the document has never committed.
 export class Navigation {
@@ -102,7 +109,7 @@ export class Navigation {
   plan(settings, tabId, token, {kind, target, host, mode}, associations = []) {
     const record = this.get(tabId, token);
     if (!record || token == null) throw new Error('The destination changed. Review it again.');
-    if (record.method !== 'GET') {
+    if (!canReopen(record)) {
       throw new Error('Cannot replay this request. Open the intended container and resubmit the form there.');
     }
     requireNamed(settings, target);
