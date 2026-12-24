@@ -102,8 +102,9 @@ test('A blank default tab uses the local rule or No Container without opening a 
   }
 });
 
-test('A redirect inherits the last effective hop. An unassigned next hop leaves the named container',()=>{
+test('A redirect inherits the last effective hop. An unmatched next hop leaves a limited container',()=>{
   const {c,event,effects,settings}=setup();
+  settings.containers[0].limit=true;
   settings.assignments.push({host:'keep.test',mode:'exact',target:'B',enabled:true});
   preflight(c,event);
   c.before(event);
@@ -117,6 +118,46 @@ test('A redirect inherits the last effective hop. An unassigned next hop leaves 
   assert.deepEqual(preflight(c,other),quarantine());
   assert.ok(c.before(other).cancel);
   assert.deepEqual(effects.routes[0].decision.routes.map(r=>r.target),[DEFAULT]);
+});
+
+test('ROUTE-004 unmatched links and redirects keep the unrestricted source and verify its proxy',()=>{
+  for (const kind of ['link','redirect','missing','direct']) {
+    const {c,event,effects,settings}=setup();
+    const dest={...event,url:'https://away.test/',originUrl:event.url};
+    if (kind==='redirect') {
+      preflight(c,event);
+      assert.deepEqual(c.before(event),{});
+      c.redirect({...event,redirectUrl:dest.url,statusCode:302});
+    }
+    if (kind==='missing') settings.profiles.shift();
+    const chosen=preflight(c,dest);
+    assert.equal(c.nav.get(dest.tabId).target,'A');
+    if (kind==='missing') assert.deepEqual(chosen,quarantine());
+    else assert.equal(chosen[0].connectionIsolationKey,'epoch-A');
+    if (kind==='direct') dest.proxyInfo={type:'direct'};
+    if (kind==='missing'||kind==='direct') {
+      assert.deepEqual(c.before(dest),{cancel:true});
+      assert.equal(effects.messages.length,1);
+    } else {
+      assert.deepEqual(c.before(dest),{});
+      assert.deepEqual(c.headers(dest),{});
+    }
+    assert.equal(effects.routes.length,0);
+  }
+});
+
+test('ROUTE-004 unmatched new tabs use the opener limit only for their first navigation',()=>{
+  for (const limit of [true,false]) {
+    const {c,event,effects,settings}=setup();
+    settings.containers[0].limit=limit;
+    c.remember({id:3,cookieStoreId:'A'});
+    c.created({id:1,openerTabId:3,cookieStoreId:DEFAULT});
+    const d={...event,cookieStoreId:DEFAULT,url:'https://away.test/'};
+    assert.deepEqual(c.proxy(d),limit?undefined:quarantine());
+    assert.deepEqual(c.before(d),limit?{}:{cancel:true});
+    assert.deepEqual(effects.routes.map(x=>x.record.target),limit?[]:['A']);
+    assert.equal(c.proxy({...d,requestId:'2'}),undefined);
+  }
 });
 
 test('A late redirect event cannot erase the inherited proxy already chosen for the next hop',()=>{

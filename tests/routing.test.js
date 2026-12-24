@@ -154,15 +154,17 @@ test('IPv4, IPv6 and single-label hosts require Exact mode', () => {
 });
 
 for (const limit of [true, false]) {
+  const unmatched = limit ? [DEFAULT, null, /No Container/] : [W, 'A', /limit.*off/i];
   const rows = [
-    ['unrelated page link', request('away.test'), DEFAULT, null, /No Container/],
-    ['unassigned siblings', request('b.example.com'), DEFAULT, null, /No Container/],
-    ['assigned source loses sibling retention', request('docs.example.com', 'page', 'app.example.com'),
-      DEFAULT, null, /No Container/],
+    ['unrelated page link', request('away.test'), ...unmatched],
+    ['unassigned siblings', request('b.example.com'), ...unmatched],
+    ['unmatched sibling from assigned source', request('docs.example.com', 'page', 'app.example.com'), ...unmatched],
+    ['disabled assignment', request('disabled.example.com'), ...unmatched],
+    ['explicit No Container', request('explicit.example.com'), DEFAULT, null, /assignment/],
     ['typed unassigned inheritance-listed sibling', request('keep.example.com', 'typed'),
       W, 'A', /inherits/],
-    ['typed unassigned sibling', request('b.example.com', 'typed'), DEFAULT, null, /No Container/],
-    ['typed unrelated site', request('away.test', 'typed'), DEFAULT, null, /No Container/],
+    ['typed unassigned sibling', request('b.example.com', 'typed'), ...unmatched],
+    ['typed unrelated site', request('away.test', 'typed'), ...unmatched],
     ['typed assignment only', request('personal.test', 'typed'), P, 'B', /assignment/],
     ['ordinary Work link to Personal', request('personal.test'), P, 'B', /assignment/],
     ['typed inheritance beats local assignment', request('keep.personal.test', 'typed'), W, 'A', /inherits/],
@@ -228,6 +230,19 @@ for (const action of ['page','typed','unknown','external',undefined]) {
     one(s, request('away.test', action, null), DEFAULT, null, /No Container/);
   });
 }
+
+test('ROUTE-003 only a known unrestricted source keeps unmatched sites without an inheritance rule',()=>{
+  const s = policy(false);
+  const input = request('away.test');
+  const [route] = decide(s, input).routes;
+  assert.equal(route.target, W);
+  assert.equal(route.inherited, false);
+  assert.equal(route.rule, null);
+  assert.equal(route.inheritance, null);
+  s.containers[0].missing = true;
+  for (const sourceId of [W, DEFAULT, undefined, 'unknown'])
+    one(s, {...input,sourceId}, DEFAULT, null, /No Container/);
+});
 
 test('A missing inherited proxy blocks the route instead of falling through to a local assignment',()=>{
   const s = policy();

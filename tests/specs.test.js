@@ -63,7 +63,7 @@ test('ROUTE-003 decision table', async t => {
   const spec = read(new URL('routing.md', root));
   const section = spec.split(/^## ROUTE-003 /m)[1].split(/^## /m)[0];
   const [header, , ...examples] = section.split('\n').filter(line => line.startsWith('|'));
-  assert.equal(header, '| Source | Firefox | Inherit | Local | Destination | Winner |');
+  assert.equal(header, '| Source | Limit | Firefox | Inherit | Local | Destination | Winner |');
   assert.ok(examples.length, 'Missing routing examples');
   const stores = new Map([['Work', 'firefox-container-1'], ['Personal', 'firefox-container-2'], ['None', DEFAULT]]);
   const store = label => {
@@ -76,14 +76,18 @@ test('ROUTE-003 decision table', async t => {
   for (const row of examples) {
     await t.test(row, () => {
       const cells = row.split('|').slice(1, -1).map(s => s.trim());
-      assert.equal(cells.length, 6);
-      const [source, firefox, inherit, local, destination, winner] = cells;
-      const key = cells.slice(0, 4).join('/');
+      assert.equal(cells.length, 7);
+      const [source, limit, firefox, inherit, local, destination, winner] = cells;
+      const key = cells.slice(0, 5).join('/');
       assert.ok(!seen.has(key), 'Repeated inputs ' + key);
       seen.add(key);
       assert.ok(['yes', 'no'].includes(inherit));
       const settings = empty();
-      settings.containers = ['Work', 'Personal'].map(name => ({id: store(name), name, profileId: null, limit: false}));
+      const names = ['Work', 'Personal'];
+      assert.ok(names.includes(source) ? ['on', 'off'].includes(limit) : limit === '-');
+      settings.containers = names.map(name => ({
+        id: store(name), name, profileId: null, limit: name === source && limit === 'on'
+      }));
       if (inherit === 'yes') settings.inheritance.push(rule);
       if (local !== '-') settings.assignments.push({...rule, target: store(local)});
       const associations = firefox === '-' ? [] : [{site: host, cookieStoreId: store(firefox)}];
@@ -93,7 +97,8 @@ test('ROUTE-003 decision table', async t => {
       const [route] = routes;
       assert.equal(route.blocked, null);
       assert.equal(route.target, store(destination));
-      assert.equal(route.native ? 'Firefox' : route.inherited ? 'Inheritance' : route.rule ? 'Local' : 'Default', winner);
+      assert.equal(route.native ? 'Firefox' : route.inherited ? 'Inheritance' : route.rule ? 'Local' :
+        route.target === DEFAULT ? 'Default' : 'Source', winner);
     });
   }
 });

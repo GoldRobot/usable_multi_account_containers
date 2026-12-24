@@ -111,16 +111,21 @@ For example, a domain rule on `example.org` turns `deep.mail.example.org` green 
 
 ## How routing works
 
-From 0.1.5, the same priority applies to typed addresses, links, new tabs, popups and redirects. The first applicable row determines the automatic route.
+In **Settings → Containers → Routing**, use **Limit to designated sites** to choose what happens when no rule matches. It starts unchecked. For example, clicking an unassigned link in Work keeps the page in Work with its cookies and network settings. Check the box to send that link to No Container.
+
+**Upgrading from 0.2.7 or earlier** · Existing checkboxes keep their values. In 0.2.7 this setting only restricted **Reopen once**. On this branch it also applies to automatic routing, including in existing unchecked containers. Check the limit on each container that should send unmatched pages to No Container.
+
+The same priority applies to typed or pasted addresses, links, new tabs, popups and redirects. The first applicable row determines the automatic route.
 
 | Priority | Condition | Destination |
 |---|---|---|
 | 1 | Firefox has a site assignment | The Firefox-assigned container, even if Firefox Multi-Account Containers is disabled |
 | 2 | An enabled inheritance rule matches and the source is a known named container | Keep that container, even over an explicit local No Container assignment |
 | 3 | An enabled local assignment matches | The assigned container or explicit No Container |
-| 4 | None of the above | No Container, using Firefox’s network settings, which may be direct |
+| 4 | The source is a known named container with the limit off | Keep the source container and its network settings |
+| 5 | The limit is on or there is no known named source | No Container, using Firefox’s network settings, which may be direct |
 
-The source is the actual tab container, a known opener for a newly created tab, or the previous effective hop for a redirect. An unknown source or No Container skips inheritance. There is no automatic chooser. Sharing a hostname or parent domain alone never retains the source container. Add a **Domain and subdomains** inheritance rule to retain it on matching sites. A missing assigned identity or unavailable required proxy blocks its route.
+The source is the actual tab container, a known opener for a newly created tab, or the previous effective hop for a redirect. An unknown source or No Container skips inheritance. There is no automatic chooser. Unassigned siblings follow the same rules as unrelated sites. Add a **Domain and subdomains** inheritance rule to keep matching sites in the source container even with the limit on. A missing assigned identity or unavailable required proxy blocks its route.
 
 For example, if Work opens a site that has both inheritance and a local Personal assignment, the site stays in Work. Opening it from No Container uses Personal. A Firefox site assignment overrides both rules. Removing it restores the saved local behavior.
 
@@ -148,7 +153,7 @@ When you middle-click a bookmark, Firefox may briefly open a blank tab in No Con
 
 **Site rules → Keep empty destination tabs open** controls the final blank tab after a download, blocked installation or failed navigation. It defaults to on for new installations and when loading older settings or backups. Turn it off to close unused blank destinations in the background. An active destination stays open and keeps focus either way. Firefox may leave it blank without showing an error. Both preferences are saved locally and included in backups.
 
-Redirects still follow site rules. If GitHub is assigned and `release-assets.githubusercontent.com` is unassigned, its files use No Container. For an inline XPI, reopening the redirect can lose the user gesture Firefox requires for installation. Use **about:addons → gear → Check for Updates** to update the extension directly.
+Redirects still follow site rules. If GitHub opens in Work and no rule matches `release-assets.githubusercontent.com`, the redirect stays in Work with the limit off and uses No Container with it on. For an inline XPI, reopening the redirect can lose the user gesture Firefox requires for installation. Use **about:addons → gear → Check for Updates** to update the extension directly.
 
 ### Downloads and background requests since 0.1.6
 

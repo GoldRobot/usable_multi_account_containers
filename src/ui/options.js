@@ -367,7 +367,7 @@ function rules() {
   };
   show();
   return div("stack",
-    heading("Site rules","Firefox assignments win, followed by inheritance, local assignments and No Container. Within each list, exact hosts win over matching domains.",
+    heading("Site rules","Firefox assignments win, followed by inheritance and local assignments. Exact hosts win over matching domains in each list. Unmatched sites stay in the source container unless it is limited.",
       button("Add rule",()=>editRule(),"primary",{id:"new-rule"})),
     tabPreference("keepOriginalTab","keep-original-tab","Keep original tab when switching containers",
       "Keep the page and its Back history. Turn off to close it once the new page opens. Downloads keep the original page either way."),
@@ -482,7 +482,8 @@ function container(c) {
   if (c.profileId && !settings.profiles.some(p=>p.id === c.profileId)) options.push([c.profileId,"Missing profile · blocked"]);
   edit("container-editor","Routing for " + c.name,[
     check("limit","Limit to designated sites",c.limit),
-    note("When limited, Reopen once is available only when site rules already select this container. Automatic routing is the same for limited and unlimited containers."),
+    note("When no rule matches, leave this unchecked to keep links, typed addresses and redirects in this container with its network settings. Check it to open them in No Container instead."),
+    note("When limited, Reopen once is available only when site rules already select this container."),
     field("Network",select("profileId",options,c.profileId ?? "")),
     note("The selected profile handles this container’s page resources, regardless of site rules."),
     div("warning",proxyWarning)

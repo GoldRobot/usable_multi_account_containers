@@ -42,6 +42,8 @@ def probe(args, button, keep_empty, assigned):
             state=b.message(op='state')
             s=state['settings']
             store=s['containers'][0]['id']
+            # This trial needs a cross-container transfer on the first unmatched hop.
+            s['containers'][0]['limit']=True
             require(s['keepOriginalTab'] is True, 'Keep original tab must default to on')
             if not args.legacy:
                 require(s['keepEmptyDestinationTabs'] is True, 'Keep empty destination tabs must default to on')
@@ -49,8 +51,7 @@ def probe(args, button, keep_empty, assigned):
                     s['keepEmptyDestinationTabs']=False
             if assigned:
                 s['assignments'].append(dict(id='local',host='github.com',mode='domain',target=store,enabled=True))
-            if assigned or not keep_empty:
-                b.message(op='save',settings=s,revision=state['revision'])
+            b.message(op='save',settings=s,revision=state['revision'])
             assoc=dict(site='github.com',cookieStoreId=store)
             ui(f'browser.contextualIdentities.setSiteAssociation({json.dumps(assoc)})')
             until(lambda:any(n['site']=='github.com' and n['cookieStoreId']==store for n in b.message(op='state')['associations']),'native rule')

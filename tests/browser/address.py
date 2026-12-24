@@ -48,16 +48,28 @@ def rules(browser, lab, win, ctx, observe):
     start = len(lab.hits())
     expected = []
 
-    def check(host, path, owner, source=None, click=False):
+    def limit(enabled):
+        state = browser.message(op='state')
+        settings = state['settings']
+        work = next(c for c in settings['containers'] if c['id'] == browser.stores['A'])
+        require(work['limit'] != enabled, 'Unexpected initial limit in Work')
+        work['limit'] = enabled
+        browser.message(op='save', settings=settings, revision=state['revision'])
+
+    def check(host, path, owner, source=None, click=False, new_tab=False):
         if source:
             browser.call('browsingContext.activate', context=source)
         dest = lab.url(host, path)
-        if click:
+        if click or new_tab:
             browser.evaluate(source, 'document.getElementById("b").href=' + json.dumps(dest))
+            browser.evaluate(source, 'document.getElementById("b").target=' +
+                             json.dumps('_blank' if new_tab else '_self'))
             follow(browser, source, 'b')
         else:
             submit(browser, win, dest)
-        _, end = tab_for(browser, dest, owner, foreground=True)
+        _, end = tab_for(browser, dest, owner, foreground=not new_tab)
+        if new_tab:
+            require(end != source, 'Expected a separate tab for the link')
         endpoint = 'C' if owner == 'default' else owner
         expected.append((path, endpoint))
         title = browser.evaluate(end, 'document.title')
@@ -74,6 +86,18 @@ def rules(browser, lab, win, ctx, observe):
     new_tab()
     default = check('other', 'fresh', 'default')
     default = check('other', 'existing', 'default', default)
+    # Work starts with the limit off. The first request must use A even
+    # when the link opens in another tab or an assigned page redirects.
+    check('other', 'unmatched-tab', 'A', ctx, new_tab=True)
+    ctx = check('other', 'unmatched-click', 'A', ctx, click=True)
+    ctx = check('other', 'unmatched-typed', 'A', ctx)
+    submit(browser, win, lab.url('a', 'release-unmatched-hop'))
+    _, ctx = tab_for(browser, lab.url('other', 'unmatched-hop'), 'A', foreground=True)
+    expected.extend([('release-unmatched-hop', 'A'), ('unmatched-hop', 'A')])
+    ctx = check('a', 'home', 'A', ctx)
+    limit(True)
+    check('other', 'limited-tab', 'default', ctx, new_tab=True)
+    check('other', 'limited-click', 'default', ctx, click=True)
     ctx = check('shared', 'inherit', 'A', ctx)
     assign_shared(browser, lab)
     ctx = check('shared', 'home', 'A', ctx)
@@ -103,12 +127,16 @@ def rules(browser, lab, win, ctx, observe):
     submit(browser, win, home)
     tab_id, _ = tab_for(browser, home, 'default', foreground=True)
     expected.append(('home', 'C'))
+    limit(False)
     current = browser.message(op='current', tabId=tab_id)
     browser.message(op='execute', tabId=tab_id, token=current['token'],
                     command=dict(kind='once', target=browser.stores['A']))
     _, ctx = tab_for(browser, home, 'A', foreground=True)
     expected.append(('home', 'A'))
-    check('sibling', 'same-site-no-rule', 'default', ctx, click=True)
+    limit(True)
+    check('sibling', 'same-site-limited', 'default', ctx, click=True)
+    limit(False)
+    check('sibling', 'same-site-unlimited', 'A', ctx, click=True)
     time.sleep(observe)
     rows = lab.hits()[start:]
     require(not any(r['kind'] == 'lookup' or r['endpoint'] == 'direct' for r in rows),

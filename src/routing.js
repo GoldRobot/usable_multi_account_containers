@@ -142,7 +142,6 @@ function network(settings, target) {
   return {profileId, blocked};
 }
 
-// The source container matters only for an explicit inheritance match.
 // All navigation types share one decision before the first network request.
 export function decide(settings, input, associations = []) {
   const {sourceId, manual} = input;
@@ -165,9 +164,13 @@ export function decide(settings, input, associations = []) {
   } else if (rule) {
     target = rule.target;
     reason = 'Following the local assignment.';
+  } else if (current?.limit === false) {
+    target = current.id;
+    reason = 'Keep the source container because its limit is off.';
   } else {
     target = DEFAULT;
-    reason = 'No applicable rule. Open in No Container.';
+    reason = current ? 'The source container is limited. Open in No Container.' :
+      'No applicable rule. Open in No Container.';
   }
 
   // Reopen once is a deliberate exception. It cannot change a Firefox
