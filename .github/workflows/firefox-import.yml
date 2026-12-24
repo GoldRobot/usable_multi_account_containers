@@ -1,0 +1,72 @@
+name: Firefox assignment import
+
+on:
+  push:
+    branches: ['spec/import-firefox-assignments', master]
+    paths:
+      - 'src/**'
+      - 'tests/browser/**'
+      - 'tests/firefox-import.test.js'
+      - '.github/workflows/firefox-import.yml'
+
+permissions:
+  contents: read
+
+# Run each real browser trial independently, including while Node regressions are red.
+jobs:
+  import:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        trial: [native, pair]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
+        id: firefox
+        with:
+          firefox-version: latest
+      - run: python -m pip install websockets==16.0
+      - name: Check browser harness and release tools
+        if: matrix.trial == 'native'
+        shell: bash
+        run: |
+          python -m unittest discover -s tests/browser
+          python -m unittest discover -s tests/release
+      - name: Use signed 0.2.0 for its exact source tree, otherwise test the candidate
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          tree=$(git rev-parse HEAD:src)
+          echo "Extension source tree $tree"
+          # v0.2.0, commit 4e9b6d75ac987e0d8234e1e0a69e3e90086c66e4
+          if [[ "$tree" == cb12e3702b84dc6de22aede00839a2ad66bec3f8 ]]; then
+            curl --retry 4 -fsSL --proto '=https' --max-time 60 \
+              https://github.com/GoldRobot/usable_multi_account_containers/releases/download/v0.2.0/umac-0.2.0.xpi -o baseline.xpi
+            echo "9a659f17c94192e99a51ff15043a6c6869291489460596fcb44cc8955338fcd0  baseline.xpi" | sha256sum --check
+            echo 'addon=baseline.xpi' >> "$GITHUB_OUTPUT"
+          else
+            echo 'addon=src' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Fetch signed Firefox Multi-Account Containers 8.4.1
+        if: matrix.trial == 'native'
+        shell: bash
+        run: |
+          curl --retry 4 -fsSL --proto '=https' --max-time 60 \
+            https://addons.mozilla.org/firefox/downloads/file/5272233/multi_account_containers-8.4.1.xpi -o mac.xpi
+      - name: Exercise import in disposable Firefox profiles
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+          ADDON: ${{ steps.package.outputs.addon }}
+          TRIAL: ${{ matrix.trial }}
+        run: |
+          python -u tests/browser/firefox_import.py --case "$TRIAL" --firefox "$FIREFOX" --addon "$ADDON" --mac mac.xpi

@@ -1,10 +1,10 @@
 # Copy Firefox site assignments into UMAC
 
-**Status** · Proposed design and implementation plan for review. Baseline [0.2.0](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.0).
+**Status** · Approved on 24 December 2026. [Implementation plan and regression tests](import-firefox-assignments-plan.md) against [0.2.0](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.0). Implementation pending.
 
 **Owner decisions** · Copy selected Firefox assignments to **Site rules → Assignments**. Never change inheritance rules. Ask separately for each conflict. Import is copy-only. Show two explicit import modes and a separate removal action. Use a green background for Firefox rows with any matching UMAC rule and yellow for rows with none. The built-in Rule Tester supplies the color and distinguishes Firefox rules from UMAC rules.
 
-**Requirements** · Proposed IMPORT-001 through IMPORT-004 and IMPORT-006 touch [ROUTE-001 through ROUTE-005](../routing.md), [SET-001 and SET-003](../settings.md), [NET-001 and NET-002](../network.md) and [SYNC-001, SYNC-003, SYNC-006 and SYNC-007](../sync.md). Any exception to ROUTE-002's read-only policy requires approval before implementation. IMPORT-005 is deferred to [NiceToHave](../../docs/NiceToHave.md).
+**Requirements** · IMPORT-001 through IMPORT-004 and IMPORT-006 touch [ROUTE-001 through ROUTE-005](../routing.md), [SET-001 and SET-003](../settings.md), [NET-001 and NET-002](../network.md) and [SYNC-001, SYNC-003, SYNC-006 and SYNC-007](../sync.md). The only approved exception to ROUTE-002's read-only policy is explicit local removal under IMPORT-003. IMPORT-005 is deferred to [NiceToHave](../../docs/NiceToHave.md).
 
 ## Problem and scope
 
@@ -22,7 +22,7 @@ Show the Firefox assignments in **Site rules → Assignments**. Query actual sto
 | --- | --- |
 | **Import as subdomain rule** | Copy to Work using Domain and subdomains. Covers `example.org`, `mail.example.org` and deeper descendants. |
 | **Import as exact rule** | Copy to Work using Exact host. Covers only `example.org`. |
-| **Remove rule** | Proposed for review · Remove only this Firefox assignment on this computer after confirmation. Preserve the UMAC copy. |
+| **Remove rule** | Remove only this Firefox assignment on this computer after confirmation. Preserve the UMAC copy. |
 
 The clicked button chooses the UMAC scope independently of the Firefox scope. An exact-only Firefox entry can be copied as a broader rule without changing the original. Never strip a subdomain from the stored hostname. Importing `mail.example.org` in domain mode cannot match `example.org` or `shop.example.org`. Disable the subdomain action for IP addresses and single-label hosts. Show the reason.
 
@@ -61,7 +61,7 @@ Both import actions read native assignments. Neither may set, update or remove n
 
 If a parent Firefox assignment still covers a child after the child’s original is removed elsewhere, the parent can still override the imported rule. The preview should identify overlapping Firefox and inheritance rules. When predicting the winner, reuse the rule tester.
 
-**Removal proposal for review** · The separate **Remove rule** button would modify the local Firefox assignment. Confirm the hostname, scope, container and expected routing impact, including any parent that would take over. Warn when there is no UMAC copy. Recheck the exact stored entry before removal and verify the outcome afterwards. Firefox removes by hostname alone. Never delete a parent in place of a child, a UMAC rule or the container. Stop on changed data or failure. No bulk or remote removal.
+**Confirmed removal** · The separate **Remove rule** button removes the local Firefox assignment. Confirm the hostname, scope, container and expected routing impact, including any parent that would take over. Warn when there is no UMAC copy. Recheck the exact stored entry before removal and verify the outcome afterwards. Firefox removes by hostname alone. Never delete a parent in place of a child, a UMAC rule or the container. Stop on changed data or failure. No bulk or remote removal.
 
 ### IMPORT-004 · Two computers
 
@@ -108,8 +108,8 @@ Evaluate the visible rows together against a consistent settings revision. Disca
 
 ## Plan and tasks
 
-- [ ] Approve the proposed behavior. Keep the current specs authoritative until then.
-- [ ] Write failing tests first. Extend [routing cases](../../tests/routing.test.js), [Firefox priority checks](../../tests/browser/firefox_priority.py) and the [two-profile trial](../../tests/browser/sync_pair.py). Confirm the import gap on 0.2.0 and preserve existing precedence tests.
+- [x] Approve the behavior. Keep the topic specs aligned with the running version until implementation.
+- [x] Write failing [background tests](../../tests/firefox-import.test.js) and [Firefox trials](../../tests/browser/firefox_import.py) using the existing priority and two-profile harnesses. Preserve existing precedence tests.
 - [ ] Extend the built-in Rule Tester with separate Firefox and UMAC matches. Test parity between the [interactive results](../../tests/ui.test.js) and the colors before connecting the import buttons.
 - [ ] Build the preview and conflict comparison as pure functions. Add background review and apply commands, then the Settings UI. Add no per-navigation queries or new permissions.
 - [ ] Assert zero native writes in the import path. Cover changed records, overlapping scopes, sync conflicts and network consequences. Update current specs and user guidance.
@@ -118,4 +118,4 @@ Evaluate the visible rows together against a consistent settings revision. Disca
 
 ## Results
 
-Planning only. No migration executed. The baseline [routing decision](../../src/routing.js) and [background settings queue](../../src/background.js) already supply the routing and save paths.
+See the [plan and baseline evidence](import-firefox-assignments-plan.md). The [routing decision](../../src/routing.js) and [background settings queue](../../src/background.js) already supply the routing and save paths.
