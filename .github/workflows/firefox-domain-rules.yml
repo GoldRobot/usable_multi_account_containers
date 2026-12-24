@@ -5,7 +5,18 @@ on:
     branches: ['spec/unify-domain-rules', 'spec/default-assignment', 'spec/assignment-cleanup', master]
     paths:
       - 'src/**'
-      - 'tests/browser/**'
+      - 'tests/browser/domain_rules.py'
+      # Shared helpers imported directly or indirectly by this trial.
+      - 'tests/browser/downloads.py'
+      - 'tests/browser/firefox.py'
+      - 'tests/browser/firefox_priority.py'
+      - 'tests/browser/lab.py'
+      - 'tests/browser/product.py'
+      - 'tests/browser/scenarios.py'
+      - 'tests/browser/settings_sync.py'
+      - 'tests/browser/signed_install.py'
+      - 'tests/browser/socks.py'
+      - 'tests/browser/sync_pair.py'
       - 'tests/domain-rules.test.js'
       - '.github/workflows/firefox-domain-rules.yml'
 

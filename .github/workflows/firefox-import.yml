@@ -5,14 +5,25 @@ on:
     branches: ['spec/import-firefox-assignments', 'spec/unified-assignments', 'spec/assignment-cleanup', master]
     paths:
       - 'src/**'
-      - 'tests/browser/**'
+      - 'tests/browser/firefox_import.py'
+      # Shared helpers imported directly or indirectly by this trial.
+      - 'tests/browser/downloads.py'
+      - 'tests/browser/firefox.py'
+      - 'tests/browser/firefox_priority.py'
+      - 'tests/browser/lab.py'
+      - 'tests/browser/product.py'
+      - 'tests/browser/scenarios.py'
+      - 'tests/browser/settings_sync.py'
+      - 'tests/browser/signed_install.py'
+      - 'tests/browser/socks.py'
+      - 'tests/browser/sync_pair.py'
       - 'tests/firefox-import.test.js'
       - '.github/workflows/firefox-import.yml'
 
 permissions:
   contents: read
 
-# Run each real browser trial independently, including while Node regressions are red.
+# Stable trials share setup and run in separate processes with fresh profiles.
 jobs:
   import:
     runs-on: ${{ matrix.os }}
@@ -21,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025]
-        trial: [native, pair, subdomains]
+        firefox: [latest, latest-nightly]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,14 +43,8 @@ jobs:
       - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
         id: firefox
         with:
-          firefox-version: ${{ matrix.trial == 'subdomains' && 'latest-nightly' || 'latest' }}
+          firefox-version: ${{ matrix.firefox }}
       - run: python -m pip install websockets==16.0
-      - name: Check browser harness and release tools
-        if: matrix.trial == 'native'
-        shell: bash
-        run: |
-          python -m unittest discover -s tests/browser
-          python -m unittest discover -s tests/release
       - name: Use signed 0.2.5 for its exact source tree, otherwise test the candidate
         id: package
         shell: bash
@@ -57,16 +62,30 @@ jobs:
             echo 'addon=src' >> "$GITHUB_OUTPUT"
           fi
       - name: Fetch signed Firefox Multi-Account Containers 8.4.1
-        if: matrix.trial == 'native'
+        if: matrix.firefox == 'latest'
         shell: bash
         run: |
           curl --retry 4 -fsSL --proto '=https' --max-time 60 \
             https://addons.mozilla.org/firefox/downloads/file/5272233/multi_account_containers-8.4.1.xpi -o mac.xpi
-      - name: Exercise import in disposable Firefox profiles
+      - name: Verify native assignment import, restart and removal
+        if: matrix.firefox == 'latest'
         shell: bash
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
           ADDON: ${{ steps.package.outputs.addon }}
-          TRIAL: ${{ matrix.trial }}
-        run: |
-          python -u tests/browser/firefox_import.py --case "$TRIAL" --firefox "$FIREFOX" --addon "$ADDON" --mac mac.xpi
+        run: python -u tests/browser/firefox_import.py --case native --firefox "$FIREFOX" --addon "$ADDON" --mac mac.xpi
+      - name: Verify imported assignments across two Firefox profiles
+        # This trial needs the shared setup only. Run it even if MAC or the native trial failed.
+        if: ${{ !cancelled() && matrix.firefox == 'latest' && steps.package.outcome == 'success' }}
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+          ADDON: ${{ steps.package.outputs.addon }}
+        run: python -u tests/browser/firefox_import.py --case pair --firefox "$FIREFOX" --addon "$ADDON"
+      - name: Verify native subdomain coverage in Firefox Nightly
+        if: matrix.firefox == 'latest-nightly'
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+          ADDON: ${{ steps.package.outputs.addon }}
+        run: python -u tests/browser/firefox_import.py --case subdomains --firefox "$FIREFOX" --addon "$ADDON"

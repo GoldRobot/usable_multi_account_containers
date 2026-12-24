@@ -22,6 +22,7 @@ jobs:
         os: [ubuntu-24.04, windows-2025]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -30,12 +31,19 @@ jobs:
           package-manager-cache: false
       - name: Check specs and run JavaScript tests
         run: npm test
+      # Run each Python suite when its own prerequisites succeeded, even if Node failed.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         with:
           python-version: '3.12'
       - name: Install browser harness dependency
+        id: harness
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: python -m pip install websockets==16.0
       - name: Test browser harness
+        if: ${{ !cancelled() && steps.harness.outcome == 'success' }}
         run: python -m unittest discover -s tests/browser -v
       - name: Test release tools offline
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         run: python -m unittest discover -s tests/release -v
