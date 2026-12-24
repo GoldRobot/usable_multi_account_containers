@@ -1,4 +1,4 @@
-"""SET-006/007/008 and SYNC-008. Exercise the real assignment editor, toolbar and cleanup in disposable profiles."""
+"""SET-006 through SET-009 and SYNC-008. Exercise the editor, toolbar and cleanup in disposable profiles."""
 import argparse
 import json
 from pathlib import Path
@@ -74,6 +74,28 @@ def trial(b, lab, args):
     settings()
     click('#new-rule')
     require(js("return $('dialog [name=target]').value") == other, 'Wrong initial assignment target')
+    fill('dialog [name=host]', 'https://www.nexusmods.com/')
+    controls = js("""return [$('#assignment-preview strong')?.textContent==='nexusmods.com',
+        !!$('#clean-www'), !!$('#review-redundant')]""")
+    print('CONTROL: URL preview, www cleanup and redundant review available', controls, flush=True)
+    require(all(controls), 'Missing URL preview or www cleanup')
+    require(js("""return $('dialog [name=host]').value==='https://www.nexusmods.com/' &&
+        [...document.querySelectorAll('#assignment-preview s')].map(n=>n.textContent).join('')==='https://www./'
+        && !$('dialog [type=submit]').disabled"""), 'Keep editable input and strike only removed components')
+    fill('dialog [name=host]', 'http://127.0.0.1:8080/mods')
+    wait("$('dialog [name=mode]').value==='exact' && $('#assignment-preview strong').textContent==='127.0.0.1'")
+    fill('dialog [name=host]', 'https://test:pass@example.org/')
+    wait("$('dialog [type=submit]').disabled && !$('#assignment-preview').textContent.includes('pass')")
+    fill('dialog [name=host]', 'https://www.nexusmods.com/games?key=sensitive#private')
+    wait("$('dialog [name=mode]').value==='domain' && !$('#assignment-preview').textContent.includes('sensitive')")
+    fill('dialog [name=mode]', 'exact')
+    wait("$('#assignment-preview strong').textContent==='www.nexusmods.com'")
+    fill('dialog [name=mode]', 'domain')
+    click('dialog [type=submit]')
+    wait("!$('dialog').open")
+    require(state(b)['settings']['assignments'][-1]['host']=='nexusmods.com', 'Pasted URL persisted in settings')
+    print('PASS: pasted address, strikeout, exact switch, IP mode, credential rejection and stored hostname')
+    click('#new-rule')
     fill('dialog [name=host]', 'WWW.Example.org.')
     fill('dialog [name=target]', a)
     checks = js("""return [!!$('#assignment-preview s'), !!$('#review-redundant')]""")
@@ -148,6 +170,9 @@ def trial(b, lab, args):
           'disabled existing assignment needs a deliberate replacement')
     scope('domain')
     until(ready, 'restore new assignment preview')
+    popup("""const n=$('details [name=host]');n.value=%s;
+        n.dispatchEvent(new p.Event('input',{bubbles:true}))""" % json.dumps(url + '?different=1#fragment'))
+    until(ready, 'pasted popup URL preview')
     require([e['endpoint'] for e in lab.hits(path='prefilled')] == ['direct'], 'Preview caused contact')
     print('PASS: star preview, disabled rule protection and unchanged unassigned route')
     popup("$('#assign').click()")
@@ -202,6 +227,42 @@ def trial(b, lab, args):
     open_site('child','after-cleanup','A')
     print('PASS: cancellation, filtered chain, final survivor, preserved IDs, backup and one GET on A before and after')
 
+    before=state(b)
+    old=rule('www.clean.'+parent,other)
+    before['settings']['assignments'].append(old)
+    b.message(op='save',revision=before['revision'],settings=before['settings'])
+    open_site('sibling','before-rename','A')
+    settings()
+    ui(b, 'browser.tabs.getCurrent().then(t=>browser.tabs.update(t.id,{active:true})).then(()=>true)')
+    wait('!document.hidden')
+    fill('[name=search]', 'www.')
+    click('#clean-www')
+    wait("$('#www-review')")
+    require(js("""return !$('dialog input:checked') && $('dialog [type=submit]').disabled &&
+        !!$('dialog [data-action=rename]') && !!$('dialog [data-action=remove]') &&
+        !!$('dialog [data-action=skip]') && !$('dialog [data-action=skip] input')"""),
+        'Expected unchecked renames and removals, separate conflict and exact skips')
+    click('#www-all')
+    wait("!$('dialog [type=submit]').disabled && $('dialog [type=submit]').textContent.includes('3')")
+    require(js("""return $('dialog').innerText.includes('Before') && $('dialog').innerText.includes('After') &&
+        $('dialog').innerText.includes('Test B')"""), 'Missing combined route preview')
+    js("$('dialog').close()")
+    wait("!$('dialog').open")
+    require(state(b)['settings']==before['settings'], 'Cancelled www batch saved changes')
+    click('#clean-www')
+    wait("$('#www-review')")
+    for host in (old['host'],lab.hosts['www']):
+        click('dialog [data-child="'+host+'"]')
+    wait("!$('dialog [type=submit]').disabled && $('dialog [type=submit]').textContent.includes('2')")
+    click('dialog [type=submit]')
+    wait("!$('dialog').open")
+    changed=[dict(r,host='clean.'+parent) if r==old else r for r in before['settings']['assignments']
+             if r['id']!=lab.hosts['www']]
+    require(state(b)['settings']==dict(before['settings'],assignments=changed), 'Incorrect selective www cleanup')
+    require(b.message(op='export')['backup']['assignments']==changed, 'Incorrect backup after www cleanup')
+    open_site('sibling','after-rename','B')
+    print('PASS: www select all, skips, cancel, rename and removal, backup and sibling proxy A to B')
+
 
 def paired(args):
     with Lab() as first, session(first,args) as a, Lab() as second, session(second,args) as b:
@@ -230,11 +291,25 @@ def paired(args):
         plan=a.message(op='cleanupPreview',visible=['child','parent'],selected=['child'],
                        revision=state(a)['revision'])
         a.message(op='cleanupApply',token=plan['token'])
-        transfer(a,b,author,seq)
+        seq=transfer(a,b,author,seq)
         until(lambda: len(state(b)['settings']['assignments'])==1, 'accepted cleanup delivered')
         survivor,=state(b)['settings']['assignments']
         require(survivor==dict(parent,host='example.org',target=right[WORK]),'Unexpected peer rule')
         print('PASS: two profiles received the shortened rule and selected removal with local IDs')
+        saved=state(a)
+        saved['settings']['assignments'].extend([dict(child,host='www.example.org'),
+                                                 dict(child,id='rename',host='www.rename.org')])
+        a.message(op='save',settings=saved['settings'],revision=saved['revision'])
+        seq=transfer(a,b,author,seq)
+        until(lambda: len(state(b)['settings']['assignments'])==3, 'original www rules on second profile')
+        plan=a.message(op='cleanupPreview',kind='www',visible=['child','rename'],selected=['child','rename'],
+                       revision=state(a)['revision'])
+        a.message(op='cleanupApply',token=plan['token'])
+        transfer(a,b,author,seq)
+        until(lambda: len(state(b)['settings']['assignments'])==2, 'selected www changes on second profile')
+        require(sorted(state(b)['settings']['assignments'],key=lambda r:r['id'])==
+                [survivor,dict(child,id='rename',host='rename.org',target=right[WORK])], 'Unexpected peer www changes')
+        print('PASS: www rename and removal delivered with preserved rule ID and mapped container')
 
 
 if __name__ == '__main__':
@@ -248,7 +323,7 @@ if __name__ == '__main__':
     args.no_speculation=True
     with Lab() as lab:
         base='demo-'+lab.id+'.example.org'
-        lab.hosts.update(parent=base,www='www.'+base,child='api.media.'+base)
+        lab.hosts.update(parent=base,www='www.'+base,child='api.media.'+base,sibling='other.clean.'+base)
         with session(lab,args) as browser:
             trial(browser,lab,args)
     paired(args)

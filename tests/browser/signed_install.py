@@ -87,6 +87,10 @@ def run(ff, xpi, profile, *, upgrade=None, rule_enabled=True):
     version = manifest_for(xpi)['version']
     browser_uuid = str(uuid.uuid4())
     rule = dict(id=str(uuid.uuid4()), host='umac-check.test', mode='exact', enabled=rule_enabled)
+    seed_default = not upgrade or (rule_enabled and tuple(map(int,version.split('.'))) >= (0,2,5))
+    if upgrade and tuple(map(int,version.split('.'))) >= (0,2,5):
+        rule.update(host='www.umac-check.example.org',mode='domain')
+        print('CONTROL: preserve the original www domain and ID across update and restart', flush=True)
     print('Synthetic site assignment:', 'enabled' if rule_enabled else 'saved but inactive', flush=True)
     prefs = {'extensions.webextensions.uuids': json.dumps({ID: browser_uuid}),
              'browser.shell.checkDefaultBrowser': False,
@@ -101,14 +105,14 @@ def run(ff, xpi, profile, *, upgrade=None, rule_enabled=True):
     with browser_process(ff, profile, browser_uuid) as b:
         win = browser_window(b)
         install(b, win, xpi)
-        check_install(b, win, version, rule, seed=True, seed_default=not upgrade)
+        check_install(b, win, version, rule, seed=True, seed_default=seed_default)
         if upgrade:
             b.call('browsingContext.close', context=b.ui)
             version = upgrade(b, win)
-            check_install(b, win, version, rule, check_label=True)
+            check_install(b, win, version, rule, check_label=True, seed_default=seed_default)
     print('Restarting Firefox in the same profile without installing anything.', flush=True)
     with browser_process(ff, profile, browser_uuid, restart=True) as b:
-        check_install(b, browser_window(b), version, rule, check_label=bool(upgrade), seed_default=not upgrade)
+        check_install(b, browser_window(b), version, rule, check_label=bool(upgrade), seed_default=seed_default)
 
 
 if __name__ == '__main__':

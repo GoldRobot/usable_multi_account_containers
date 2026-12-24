@@ -494,3 +494,70 @@ test('IMPORT-007 quota failure keeps both local copies and discloses a newly lin
   assert.equal(h.d.local.settings.assignments.length,3);
   assert.deepEqual(h.writes,[]);
 });
+
+async function reviewSites(h,sites,visible=[]) {
+  const s=await h.state();
+  return h.options('cleanupPreview',{revision:s.revision,visible,selected:[],
+    sites:sites??s.associations.map(a=>a.site)});
+}
+
+test('IMPORT-008 nearest covering Firefox parent qualifies exact and domain children independently of filters',async()=>{
+  const sites=[native('EXAMPLE.org.','W',true),native(),native('files.example.org','W',true),
+    native('shop.example.org','P',true),native('www.shop.example.org'),native('otherexample.org'),
+    native('exact.net'),native('x.exact.net'),native('broken..org')];
+  const h=await fixture({sites,assignments:[]});
+  const before=snapshot(h);
+  const p=await reviewSites(h);
+  assert.ok(Array.isArray(p.firefox),p.error);
+  assert.deepEqual(p.firefox.map(r=>[r.site,r.parent]),[[host,'example.org'],['files.example.org','example.org']]);
+  assert.deepEqual((await reviewSites(h,[host])).firefox,[p.firefox[0]]);
+  assert.deepEqual((await reviewSites(h,[])).firefox,[]);
+  assert.ok(!p.token);
+  assert.deepEqual(snapshot(h),before);
+});
+
+test('IMPORT-008 local coverage is separate from redundant Firefox rules and exposes inheritance on removal',async()=>{
+  const sites=[native(),native('sub.example.org','W',true),native('off.org'),native('other.org'),native('copy.org','W',true)];
+  const assignments=[domain('example.org','W','parent'),domain(host,'W','child'),
+    {...rule('off.org','W','off'),enabled:false},rule('other.org','P','other'),rule('copy.org','W','exact')];
+  const h=await fixture({sites,assignments,inheritance:[inherit]});
+  const before=snapshot(h);
+  const p=await reviewSites(h,undefined,['child']);
+  assert.deepEqual(p.items.map(i=>i.id),['child']);
+  assert.ok(p.firefox,p.error);
+  assert.deepEqual(p.firefox.map(r=>[r.site,r.local.host,r.parent]),
+    [[host,host,undefined],['sub.example.org','example.org',undefined],['copy.org','copy.org',undefined]]);
+  assert.equal(p.firefox[2].local.mode,'exact');
+  assert.deepEqual(snapshot(h),before);
+  const pending=await preview(h,'remove');
+  assert.equal(pending.before.routes[0].native.site,host);
+  assert.ok(!pending.after.routes[0].native);
+  assert.equal(pending.after.routes[0].inheritance.id,inherit.id);
+  await confirm(h,pending,'skip');
+  assert.deepEqual(snapshot(h),before);
+});
+
+test('IMPORT-008 checked Firefox removal stays individual, rejects stale parent and preserves UMAC',async()=>{
+  const sites=[native('example.org','W',true),native()];
+  const h=await fixture({sites,assignments:[domain('example.org','P','base')]});
+  const s=await h.state();
+  const review=await reviewSites(h,[host]);
+  assert.ok(review.firefox?.[0]?.parent);
+  assert.ok((await h.options('cleanupPreview',{revision:s.revision,visible:[],selected:[host],sites:[host]})).error);
+  assert.ok((await h.options('nativePreview',{revision:s.revision,sites:[host],mode:'remove'})).error);
+  const pending=await preview(h,'remove');
+  assert.equal(pending.after.routes[0].native.site,'example.org');
+  h.d.associations[0].includeSubdomains=false;
+  assert.ok((await apply(h,pending,'remove')).error);
+  assert.deepEqual(h.writes,[]);
+  h.d.associations[0].includeSubdomains=true;
+  const after=await confirm(h,await preview(h,'remove'),'remove');
+  assert.deepEqual(after.settings,s.settings);
+  assert.deepEqual(after.associations,[sites[0]]);
+});
+
+test('IMPORT-008 ambiguous and unavailable Firefox identities cannot prove redundancy',async()=>{
+  const h=await fixture({sites:[native(),native('example.org','W',true),native('EXAMPLE.org','P',true),
+    native('missing.com','gone',true),native('child.missing.com','gone')],assignments:[]});
+  assert.deepEqual((await reviewSites(h)).firefox,[]);
+});

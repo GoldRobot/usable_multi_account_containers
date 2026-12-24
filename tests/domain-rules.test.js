@@ -151,3 +151,158 @@ test('SET-007 cleanup syncs accepted removals, retains local rules on stale deli
   assert.ok((await apply(h,pending.token)).error);
   assert.equal((await h.state()).settings.assignments.length,2);
 });
+
+test('SET-006 pasted addresses save only the hostname in settings, backup and Sync',async()=>{
+  const h=await boot();
+  const cases=[
+    [domain('https://www.nexusmods.com/','W','nexus'),'nexusmods.com'],
+    [domain('HTTP://WWW.WWW.Bücher.de.:8042/private/path?q=hidden#token','W','twice'),'www.xn--bcher-kva.de'],
+    [domain('https://api.example.org:443/a@b','W','api'),'api.example.org'],
+    [rule('https://www.nexusmods.com/game?key=hidden','P','literal'),'www.nexusmods.com'],
+    [rule('http://[::1]:8000/path','W','ip'),'[::1]'],
+    [rule('http://intranet/','W','local'),'intranet']
+  ];
+  for (const [r,host] of cases) {
+    const saved=await add(h,r);
+    assert.ok(!saved.error,saved.error);
+    assert.deepEqual(saved.settings.assignments.at(-1),{...r,host});
+  }
+  const {backup}=await h.options('export');
+  const published=readPublished(h.d.sync,'pc');
+  assert.equal(published.assignments.find(r=>r.id==='nexus').host,'nexusmods.com');
+  assert.doesNotMatch(JSON.stringify([backup,h.d.local,h.d.writes]),/hidden|private\/path|:8042|https?:\/\//i);
+  assert.deepEqual(h.actions,[]);
+});
+
+test('SET-006 URL input rejects ambiguous addresses, credentials, unsafe parents and duplicates',async()=>{
+  const h=await start([disabled(domain('example.org','P'))]);
+  const before=await h.state();
+  for (const host of ['https://www.example.org/x','https://www.co.uk/','https://www.github.io/',
+      'https://user:pass@www.example.com/','https://@example.com/','ftp://example.com/',
+      'https:///example.com','https://','https://a.com:65536','https://a.com:bad/',
+      'https://bad host.com/','https://bad..com/','http://a.com\\@other.com','https://127.0.0.1/',
+      'example.com/path','http://localhost/']) {
+    const result=await add(h,domain(host,'W','bad'));
+    assert.ok(result.error,host);
+    assert.doesNotMatch(result.error,/user:pass/);
+  }
+  assert.deepEqual(await h.state(),before);
+  const malformed={...before.settings,assignments:[domain('https://www.example.net/','W','saved')]};
+  assert.ok((await h.options('save',{revision:before.revision,settings:malformed})).error);
+});
+
+test('SET-006 toolbar accepts a URL draft without changing the opened address or overriding a rule',async()=>{
+  const nav=new Navigation(), s=(await (await start([],{assignmentDefault:'W'})).state()).settings;
+  const url='https://www.nexusmods.com:8443/mods?game=1#item';
+  const {token}=nav.begin(1,'first',{url,sourceId:'P'},'P');
+  const plan=(host,mode='domain',settings=s)=>nav.plan(settings,1,token,{kind:'assign',target:'W',
+    useDefault:true,mode,host});
+  const p=plan('http://www.nexusmods.com/other');
+  assert.equal(p.input.url,url);
+  assert.equal(p.settings.assignments[0].host,'nexusmods.com');
+  assert.equal(plan(url,'exact').settings.assignments[0].host,'www.nexusmods.com');
+  assert.throws(()=>plan(url,'domain',p.settings),/existing|already/);
+  assert.throws(()=>plan('https://www.example.org/'));
+  assert.throws(()=>plan('https://user:pass@www.nexusmods.com/'));
+  assert.equal(s.assignments.length,0);
+});
+
+async function www(h,selected=[],visible,revision) {
+  const s=await h.state();
+  return h.options('cleanupPreview',{kind:'www',revision:revision??s.revision,
+    visible:visible??s.settings.assignments.map(r=>r.id),selected});
+}
+const oldWWW=[domain('www.nexusmods.com'),domain('example.org'),domain('www.example.org'),
+  domain('different.com','P'),domain('www.different.com'),disabled(domain('off.com')),domain('www.off.com'),
+  domain('www.github.io'),domain('www.co.uk'),domain('www.flag.invalid'),disabled(domain('www.disabled.org')),
+  rule('www.exact.com','P','exact'),domain('www2.similar.org'),domain('sub.www.example.org'),
+  domain('www.user.github.io',DEFAULT),domain('www.www.deep.org')];
+
+test('SET-009 classify www rules with hidden parents, disabled entries, suffixes and conflicts',async()=>{
+  const h=await start(oldWWW);
+  const before=await h.state();
+  const initial=await www(h);
+  assert.ok(!initial.token);
+  const actions=Object.fromEntries(initial.items.map(i=>[i.id,i.action]));
+  assert.deepEqual(actions,{'www.nexusmods.com':'rename','www.example.org':'remove','www.different.com':'skip',
+    'www.off.com':'skip','www.github.io':'skip','www.co.uk':'skip','www.flag.invalid':'skip',
+    'www.disabled.org':'skip',exact:'skip','www.user.github.io':'rename','www.www.deep.org':'rename'});
+  for (const item of initial.items.filter(i=>i.action==='skip')) {
+    assert.ok(item.reason);
+    assert.ok((await www(h,[item.id])).error);
+  }
+  const filtered=await www(h,[],['www.example.org','www.different.com']);
+  assert.deepEqual(filtered.items.map(i=>i.action),['remove','skip']);
+  assert.deepEqual(await h.state(),before);
+});
+
+test('SET-009 rename and remove in one reviewed write, preserve exceptions, IDs, Firefox and backup',async()=>{
+  const h=await start(oldWWW,{assignmentDefault:'P',inheritance:[{host:'www.nexusmods.com',mode:'domain',enabled:true,id:'i'}]});
+  h.d.associations.push({site:'www.nexusmods.com',cookieStoreId:'P'});
+  h.api.contextualIdentities.onSiteAssociationChanged.fire({});
+  const before=await h.state();
+  const selected=['www.example.org','www.nexusmods.com','www.www.deep.org','www.user.github.io'];
+  const plan=await www(h,selected);
+  assert.ok(plan.token,plan.error);
+  const rename=plan.items.find(i=>i.host==='www.nexusmods.com');
+  assert.equal(rename.parent,'nexusmods.com');
+  assert.equal(rename.before.target,DEFAULT);
+  assert.equal(rename.after.target,'W');
+  assert.deepEqual(await h.state(),before);
+  const saved=await apply(h,plan.token);
+  const assignments=oldWWW.filter(r=>r.id!=='www.example.org').map(r=>selected.includes(r.id)?{...r,host:r.host.slice(4)}:r);
+  assert.deepEqual(saved.settings,{...before.settings,assignments});
+  assert.deepEqual(saved.associations,before.associations);
+  assert.deepEqual((await h.options('export')).backup.assignments,assignments);
+  assert.deepEqual(h.actions,[]);
+  assert.ok((await apply(h,plan.token)).error);
+});
+
+test('SET-009 nested www removals preview the final surviving parent, even when it moves',async()=>{
+  const ids=['www.example.org','www.www.example.org','www.www.www.example.org'];
+  const h=await start(ids.map(id=>domain(id)));
+  const plan=await www(h,ids);
+  assert.ok(plan.token,plan.error);
+  assert.deepEqual(plan.items.map(i=>i.parent),Array(3).fill('example.org'));
+  assert.deepEqual((await apply(h,plan.token)).settings.assignments,[domain('example.org','W',ids[0])]);
+});
+
+test('SET-009 stale, hidden, mixed, duplicate and failed www batches cannot partly apply',async()=>{
+  const h=await start(oldWWW);
+  const ids=['www.nexusmods.com','www.example.org'];
+  for (const bad of [[ids[0],ids[0]], [...ids,'exact'],[...ids,'missing'],['sub.www.example.org']])
+    assert.ok((await www(h,bad)).error);
+  assert.ok((await www(h,ids,[ids[1]])).error);
+  const pending=await www(h,ids);
+  assert.ok(pending.token,pending.error);
+  await h.save({assignments:[...oldWWW,domain('nexusmods.com','P')]});
+  assert.ok((await apply(h,pending.token)).error);
+  assert.ok((await www(h,ids)).error);
+  await h.save({assignments:oldWWW});
+  const retry=await www(h,ids);
+  assert.ok((await h.message('cleanupApply',{token:retry.token})).error);
+  h.d.faults.local='Failed write';
+  assert.match((await apply(h,retry.token)).error,/Failed write/);
+  assert.deepEqual(h.d.local.settings.assignments,oldWWW);
+});
+
+test('SET-009 Sync shares confirmed www changes only and pauses read-only cleanup',async()=>{
+  const h=await boot();
+  await h.save({assignments:oldWWW});
+  const count=h.d.writes.length;
+  const pending=await www(h,['www.nexusmods.com','www.example.org']);
+  assert.ok(pending.token,pending.error);
+  assert.equal(h.d.writes.length,count);
+  const result=await apply(h,pending.token);
+  assert.ok(!result.error,result.error);
+  const published=readPublished(h.d.sync,'pc');
+  assert.equal(published.assignments.find(i=>i.id==='www.nexusmods.com').target,work);
+  assert.equal(published.assignments.find(i=>i.id==='www.nexusmods.com').host,'nexusmods.com');
+  assert.ok(!published.assignments.some(i=>i.id==='www.example.org'));
+  const current=await www(h,['www.www.deep.org']);
+  assert.ok(current.token);
+  await h.deliver(records(snapshot(),{format:2}));
+  assert.ok((await h.state()).sync.readOnly);
+  assert.ok((await apply(h,current.token)).error);
+  assert.ok((await www(h)).error);
+});

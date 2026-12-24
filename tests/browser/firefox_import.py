@@ -402,6 +402,49 @@ def exercise(b, lab):
     print('PASS: conflict, both modes, unchanged inheritance and canceled removal')
 
 
+def review_firefox(b, lab):
+    parent='review.'+lab.hosts['other']
+    child='www.'+parent
+    exception='shop.'+parent
+    target=b.stores['B']
+    entry=dict(site=parent,cookieStoreId=target,includeSubdomains=True)
+    ui(b, 'browser.contextualIdentities.setSiteAssociation(%s)' % json.dumps(entry))
+    require(any(entry.items() <= item.items() for item in native_entries(b)), 'Need a native subdomain parent')
+    bind(b,child,target)
+    bind(b,exception,b.stores['A'])
+    opened=state(b)
+    original=native_entries(b)
+    open_rules(b,fresh=True)
+    source_filter(b,'firefox')
+    ui(b, """(()=>{const n=document.querySelector('[name=search]');
+        n.value=%s;n.dispatchEvent(new Event('input',{bubbles:true}));})()""" % json.dumps(child))
+    require(ui(b, "!!document.querySelector('#review-redundant') && !document.querySelector('#clean-www')"),
+            'Missing Firefox review or visible local cleanup in Firefox view')
+
+    def review():
+        ui(b, "document.querySelector('#review-redundant').click()")
+        text=until(lambda: ui(b, "document.querySelector('dialog[open] #cleanup-review')?.innerText"),
+                   'Firefox review dialog')
+        require(child in text and parent in text and exception not in text and 'Also covered by UMAC' in text,
+                'Missing hidden Firefox parent, separate UMAC coverage or wrong filters')
+        require(ui(b, "document.querySelectorAll('dialog [data-native-review]').length===1 && !document.querySelector('dialog input')"),
+                'Firefox entries cannot be bulk selected')
+        ui(b, "document.querySelector('dialog [data-native-review]').click()")
+        text=until(lambda: ui(b, "document.querySelector('dialog[open] #firefox-review')?.innerText"),
+                   'individual Firefox confirmation')
+        require('before removal' in text and 'after removal' in text and parent in text, 'Missing route preview')
+    review()
+    choose(b,'Cancel')
+    require(native_entries(b)==original,'Cancelled confirmation changed Firefox')
+    review()
+    choose(b,'Remove rule')
+    require(native_entries(b)==[e for e in original if e['site']!=child], 'Unexpected native deletion')
+    require(state(b)['settings']==opened['settings'], 'Firefox review changed local rules')
+    actual=b.message(op='test',input=dict(url='https://'+child+'/',sourceId='firefox-default'))['routes'][0]
+    require(actual['native']['site']==parent and actual['target']==target, 'Firefox parent did not survive')
+    print('PASS: filtered Firefox redundancy, separate UMAC coverage, individual cancellation and removal')
+
+
 def native_trial(args):
     with disposable_directory() as profile, Lab() as lab:
         uuids = {key: str(uuid.uuid4()) for key in (ID, MAC)}
@@ -471,6 +514,7 @@ def native_trial(args):
                         _, ctx = tab_for(b, source, 'A')
                         visit(b, lab, 'inherited', 'A', ctx)
                         print('PASS: removal, import fallback and inheritance on the actual proxy')
+                        review_firefox(b,lab)
         require(not failures, 'Missing import behavior: '+', '.join(failures))
 
 
