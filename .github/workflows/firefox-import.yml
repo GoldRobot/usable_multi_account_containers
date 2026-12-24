@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025]
-        trial: [native, pair]
+        trial: [native, pair, subdomains]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,7 +32,7 @@ jobs:
       - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
         id: firefox
         with:
-          firefox-version: latest
+          firefox-version: ${{ matrix.trial == 'subdomains' && 'latest-nightly' || 'latest' }}
       - run: python -m pip install websockets==16.0
       - name: Check browser harness and release tools
         if: matrix.trial == 'native'

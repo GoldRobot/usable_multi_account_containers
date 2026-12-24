@@ -402,14 +402,19 @@ def exercise(b, lab):
     print('PASS: conflict, both modes, unchanged inheritance and canceled removal')
 
 
-def review_firefox(b, lab):
-    parent='review.'+lab.hosts['other']
+def review_firefox(b, lab, *, subdomains=False):
+    parent='review-'+lab.id+'.example.org'
     child='www.'+parent
     exception='shop.'+parent
     target=b.stores['B']
-    entry=dict(site=parent,cookieStoreId=target,includeSubdomains=True)
-    ui(b, 'browser.contextualIdentities.setSiteAssociation(%s)' % json.dumps(entry))
-    require(any(entry.items() <= item.items() for item in native_entries(b)), 'Need a native subdomain parent')
+    local=dict(id='review',host=parent,mode='domain',target=target,enabled=True)
+    b.message(op='addAssignment',rule=local,revision=state(b)['revision'])
+    if subdomains:
+        entry=dict(site=parent,cookieStoreId=target,includeSubdomains=True)
+        ui(b, 'browser.contextualIdentities.setSiteAssociation(%s)' % json.dumps(entry))
+        require(any(entry.items() <= item.items() for item in native_entries(b)), 'Need a native subdomain parent')
+    else:
+        bind(b,parent,target)
     bind(b,child,target)
     bind(b,exception,b.stores['A'])
     opened=state(b)
@@ -427,6 +432,7 @@ def review_firefox(b, lab):
                    'Firefox review dialog')
         require(child in text and parent in text and exception not in text and 'Also covered by UMAC' in text,
                 'Missing hidden Firefox parent, separate UMAC coverage or wrong filters')
+        require(('Covered by Firefox' in text)==subdomains,'Only a covering native domain proves redundancy')
         require(ui(b, "document.querySelectorAll('dialog [data-native-review]').length===1 && !document.querySelector('dialog input')"),
                 'Firefox entries cannot be bulk selected')
         ui(b, "document.querySelector('dialog [data-native-review]').click()")
@@ -441,8 +447,25 @@ def review_firefox(b, lab):
     require(native_entries(b)==[e for e in original if e['site']!=child], 'Unexpected native deletion')
     require(state(b)['settings']==opened['settings'], 'Firefox review changed local rules')
     actual=b.message(op='test',input=dict(url='https://'+child+'/',sourceId='firefox-default'))['routes'][0]
-    require(actual['native']['site']==parent and actual['target']==target, 'Firefox parent did not survive')
-    print('PASS: filtered Firefox redundancy, separate UMAC coverage, individual cancellation and removal')
+    require(actual['target']==target and (actual.get('native') or {}).get('site')==(parent if subdomains else None),
+            'Unexpected Firefox coverage after removal')
+    print('PASS: filtered Firefox review, separate UMAC coverage, individual cancellation and removal, parent scope',
+          'subdomains' if subdomains else 'exact')
+
+
+def subdomain_trial(args):
+    # Stable 162 exposes only exact sites. Exercise real parent scope on Nightly too.
+    with Lab() as lab, session(lab,args) as b:
+        win=browser_window(b)
+        print('Firefox',b.evaluate(win,'Services.appinfo.version'))
+        if args.addon.is_dir():
+            b.install(args.addon)
+        else:
+            install(b,win,args.addon)
+            b.ui=b.new()
+            b.go(b.ui,b.extension+'ui/options.html')
+        configure(b,lab,SimpleNamespace(case='mac',protocol='http',normal=False))
+        review_firefox(b,lab,subdomains=True)
 
 
 def native_trial(args):
@@ -568,7 +591,7 @@ if __name__ == '__main__':
     parser.add_argument('--firefox', required=True, type=Path)
     parser.add_argument('--addon', required=True, type=Path)
     parser.add_argument('--mac', type=Path)
-    parser.add_argument('--case', choices=['native', 'pair'], required=True)
+    parser.add_argument('--case', choices=['native', 'pair', 'subdomains'], required=True)
     args = parser.parse_args()
     args.addon, args.firefox = args.addon.resolve(), args.firefox.resolve()
     args.protocol = 'http'
@@ -578,5 +601,7 @@ if __name__ == '__main__':
             parser.error('--mac is required for the native trial')
         args.mac = args.mac.resolve()
         native_trial(args)
+    elif args.case == 'subdomains':
+        subdomain_trial(args)
     else:
         pair_trial(args)
