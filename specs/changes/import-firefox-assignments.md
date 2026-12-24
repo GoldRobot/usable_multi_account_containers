@@ -2,30 +2,33 @@
 
 **Status** · Proposed design and implementation plan for review. Baseline [0.2.0](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.0).
 
-**Owner decisions** · Copy selected Firefox assignments to **Site rules → Assignments**. Never change inheritance rules. Ask separately for each conflict. Import is copy-only. Any cleanup of Firefox originals is a separate reviewed action and outside this implementation.
+**Owner decisions** · Copy selected Firefox assignments to **Site rules → Assignments**. Never change inheritance rules. Ask separately for each conflict. Import is copy-only. Show two explicit import modes, a separate removal action and green highlighting for existing UMAC rules.
 
-**Requirements** · Proposed IMPORT-001 through IMPORT-004 touch [ROUTE-001 through ROUTE-003](../routing.md), [SET-001 and SET-003](../settings.md), [NET-001 and NET-002](../network.md) and [SYNC-001, SYNC-003, SYNC-006 and SYNC-007](../sync.md). ROUTE-002's read-only policy remains in force.
+**Requirements** · Proposed IMPORT-001 through IMPORT-005 touch [ROUTE-001 through ROUTE-005](../routing.md), [SET-001 and SET-003](../settings.md), [NET-001 and NET-002](../network.md) and [SYNC-001, SYNC-003, SYNC-006 and SYNC-007](../sync.md). The routing switch and any proposed exception to ROUTE-002's read-only policy require approval before implementation.
 
 ## Problem and scope
 
 Firefox's native assignments are local. UMAC already reads them and displays them in Settings. Copying them into UMAC lets the user edit, back up and optionally sync these rules. Import is manual. No action runs on installation or upgrade, and subsequent Firefox changes never update an imported rule automatically.
 
-Use ordinary **Open in** assignments and the existing [routing order](../routing.md#route-003-automatic-priority). Keep the current settings, backup and sync formats. No new priority field or assignment type.
+Use ordinary **Open in** assignments and keep the existing [routing order](../routing.md#route-003-automatic-priority) by default. Keep the current rule, backup and sync formats. No new priority field or assignment type.
 
-**Given** Firefox sends `example.org` to Work, an inheritance rule covers the site and the current tab is in Personal, **when** the user copies the rule, **then** Firefox still selects Work. If the Firefox original is later removed independently, a Personal tab stays in Personal because inheritance wins. Starting in No Container uses the imported Work assignment.
+**Given** the default routing settings, Firefox sends `example.org` to Work, an inheritance rule covers the site and the current tab is in Personal, **when** the user copies the rule, **then** Firefox still selects Work. If the Firefox original is later removed independently, a Personal tab stays in Personal because inheritance wins. Starting in No Container uses the imported Work assignment.
 
-### IMPORT-001 · Review stored assignments
+### IMPORT-001 · Compare and import individual assignments
 
-Add **Import from Firefox** to **Site rules → Assignments**. Query actual stored entries using [Firefox's contextual identities API](https://searchfox.org/firefox-main/source/toolkit/components/extensions/parent/ext-contextualIdentities.js). Show the hostname, scope, container, existing UMAC assignment and proposed result. Offer row selection and bulk selection of safe rows. Preview and cancel write nothing.
+Show the Firefox assignments in **Site rules → Assignments**. Query actual stored entries using [Firefox's contextual identities API](https://searchfox.org/firefox-main/source/toolkit/components/extensions/parent/ext-contextualIdentities.js). Show the hostname, Firefox scope, container and any matching local assignments. Each row has three actions.
 
-| Firefox | UMAC |
+| Action | Result for a Firefox entry assigning `example.org` to Work |
 | --- | --- |
-| Site | Host normalized with the existing rule validator |
-| Only this site | Exact host, even though new rules normally default to domain mode |
-| Include subdomains | Domain and subdomains, including the base host |
-| Assigned container | Same local Firefox container, matched by its cookie store ID |
+| **Import as subdomain rule** | Copy to Work using Domain and subdomains. Covers `example.org`, `mail.example.org` and deeper descendants. |
+| **Import as exact rule** | Copy to Work using Exact host. Covers only `example.org`. |
+| **Remove rule** | Proposed for review · Remove only this Firefox assignment on this computer after confirmation. Preserve the UMAC copy. |
 
-Use the stored scope. Never expand a parent into individual child entries. Never guess a target by name. Skip invalid hosts, unsupported scopes and missing identities with an explanation. No container creation, proxy edits or reading another extension's data during import.
+The clicked button chooses the UMAC scope independently of the Firefox scope. An exact-only Firefox entry can be copied as a broader rule without changing the original. Never strip a subdomain from the stored hostname. Importing `mail.example.org` in domain mode cannot match `example.org` or `shop.example.org`. Disable the subdomain action for IP addresses and single-label hosts. Show the reason.
+
+Use a green background and **In UMAC** text for Firefox rows with a corresponding UMAC rule. Use a neutral background and **Missing** for absent rules. Proposed comparison · Match the normalized host and container in either mode, even if disabled. Show the mode and enabled state explicitly. A different target gets a distinct **Different container** label. Show a matching parent as an overlap only. Refresh after edits, removals and incoming sync changes. A green row does not guarantee a matching route.
+
+Use the existing host normalizer and the actual local Firefox cookie store ID. Never guess a target by name. Skip invalid hosts and missing identities with an explanation. Import never creates containers, edits proxies or reads another extension's private data.
 
 ### IMPORT-002 · Resolve conflicts and save
 
@@ -38,32 +41,49 @@ Compare normalized hostname and match mode **within Assignments only**. Never ed
 | Different target, including No Container | Ask **Replace** or **Skip** for this row |
 | Disabled rule, even at the same target | Ask **Replace and enable** or **Skip** |
 
-Never replace by default. Keep the existing rule ID on replacement. Before confirming, show additions, replacements, skipped rows and sync effects. Recheck the local revision, identities and Firefox entries. Reject stale confirmation. Save the batch through the normal background settings queue. Verify the persisted result before reporting success. Copying never removes anything from Firefox.
+Compare against the mode selected by the import button. Never replace by default. Keep the existing rule ID on replacement. Show the chosen scope, any replacement and sync effects. Recheck the local revision, identities and Firefox entry. Reject stale confirmation. Save each confirmed change through the normal background settings queue. Verify the persisted result before reporting success. Copying never removes anything from Firefox.
 
-### IMPORT-003 · Firefox stays in control
+### IMPORT-003 · Keep import and removal separate
 
-**Import from Firefox** may read native assignments. It must never set, update or remove native assignments, containers or site data. There is no cleanup checkbox, automatic deletion or background mirroring. Repeated imports, cancellation, failure, syncing the copies and restarting must leave the originals alone. Existing SYNC-004 behavior for a separate, explicit linked container deletion is unchanged. Firefox's own assignments continue to win, including when Firefox Multi-Account Containers is disabled. A later change in Firefox does not edit the UMAC copy. Reopening the importer shows the new comparison.
+Both import actions read native assignments. Neither may set, update or remove native assignments, containers or site data. There is no cleanup checkbox, automatic deletion or background mirroring. Repeated imports, cancellation, failure, syncing the copies and restarting must leave the originals alone. Existing SYNC-004 behavior for a separate, explicit linked container deletion is unchanged. By default, Firefox's own assignments continue to win, including when Firefox Multi-Account Containers is disabled. A later change in Firefox does not edit the UMAC copy. Reopening the importer shows the new comparison.
 
-Keep the existing priority order. Do not introduce a priority flag or a new type of rule. If a parent Firefox assignment still covers a child after the child’s original is removed elsewhere, the parent can still override the imported rule. The preview should identify overlapping Firefox and inheritance rules. When predicting the winner, reuse the rule tester.
+If a parent Firefox assignment still covers a child after the child’s original is removed elsewhere, the parent can still override the imported rule. The preview should identify overlapping Firefox and inheritance rules. When predicting the winner, reuse the rule tester.
 
-**Separate follow-up** · A reviewed cleanup tool can be designed independently. It would require explicit local confirmation, a verified matching copy, a preview of changes to the effective container and proxy, and recovery for partial failure. For example, removing a Firefox exception for `mail.example.org` can expose the Firefox parent for `example.org`. There is no native write operation in the import plan.
+**Removal proposal for review** · The separate **Remove rule** button would modify the local Firefox assignment. Confirm the hostname, scope, container and expected routing impact, including any parent that would take over. Warn when there is no UMAC copy. Recheck the exact stored entry before removal and verify the outcome afterwards. Firefox removes by hostname alone. Never delete a parent in place of a child, a UMAC rule or the container. Stop on changed data or failure. No bulk or remote removal. The option to ignore Firefox assignments requires no removal.
 
 ### IMPORT-004 · Two computers
 
 With sync off, the copy stays local. With sync on, preview that the imported sites will be shared. Flag any previously unlinked target that would join sync under the existing [container mapping rules](../../src/shared.js). Its proxy details stay local. Keep routes with missing required proxies blocked.
 
-A local save cannot confirm receipt. Show sync errors separately. On the other computer, a remaining Firefox assignment still wins. Only standard UMAC records participate in sync. Respect the existing read-only pause. No raw native records, local IDs or cleanup instructions travel with the copied rules.
+A local save cannot confirm receipt. Show sync errors separately. On the other computer, Firefox assignments retain priority by default. Only standard UMAC records participate in sync. Respect the existing read-only pause. No raw native records, local IDs or cleanup instructions travel with the copied rules.
+
+### IMPORT-005 · Optional switch for UMAC routing, proposed for review
+
+**Use Firefox assignments in UMAC** would start on, including after an upgrade. Keep this preference local to each installation, outside the shared configuration. Turning it off would leave all native entries visible for comparison and import. Turning it on would immediately restore priority for the current Firefox entries. Neither action would change Firefox preferences or write an assignment.
+
+| Switch | Automatic routing inside UMAC |
+| --- | --- |
+| On | Firefox assignment → applicable inheritance → UMAC assignment → No Container |
+| Off | Applicable inheritance → UMAC assignment → No Container |
+
+Keep the full list for display and use the selected policy in the [routing decision](../../src/routing.js), rule tester, popup, menus, redirects, explicit actions and [default-store download proxy selection](../../src/events.js). A named download retains its actual store's proxy. Preserve container restrictions and missing-proxy blocks. Show when ignoring a rule would change a proxy route. Never present an ignored Firefox entry as the winner. Invalidate stale previews when the switch changes.
+
+**Limit** · Only UMAC's decisions change. Firefox can independently switch tabs when [browser-driven switching](https://bugzilla.mozilla.org/show_bug.cgi?id=2099699#c10) is enabled. Other extensions can also enforce assignments. UMAC cannot guarantee browser-wide suppression. Do not repeatedly reopen tabs to fight another routing decision.
+
+**Given** Firefox assigns a site to Work and UMAC assigns it to Personal without inheritance, **when** the switch is off, **then** UMAC selects Personal and the Firefox record remains visible. Turning it back on selects Work without restoring a backup.
 
 ## Acceptance examples
 
 | ID | Given | When | Then | Planned check |
 | --- | --- | --- | --- | --- |
-| IMPORT-001 | One exact host, a parent and a Unicode alias | Preview and cancel | Correct scopes and normalized labels. Neither side changes | UI and unit tests |
+| IMPORT-001 | Firefox assigns only `mail.example.org` to Work | Try both import modes | Exact covers only the host. Domain mode adds its descendants. No sibling matches | UI and unit tests |
+| IMPORT-001 | One matching rule and one missing | Compare and import | Green and neutral rows have distinct text. The imported row refreshes immediately | Settings UI |
 | IMPORT-002 | Two target conflicts and an existing inheritance rule | Replace one row, skip another, repeat import | Only the chosen assignment changes. Inheritance is identical. No duplicate is created | Background tests |
 | IMPORT-002 | A Firefox assignment changed after preview or saving fails | Confirm | No Firefox deletion. Report the stale decision or write error | Failure injection |
 | IMPORT-003 | Work in Firefox and Personal by inheritance | Copy, navigate and restart with Mozilla's extension disabled | Firefox still selects Work. Its original scope and target are unchanged | Firefox priority trial |
 | IMPORT-003 | The original is later removed by the test harness | Navigate from Personal and from No Container | Personal inherits. No Container uses the Work assignment. Check the actual proxy | Routing and browser tests |
 | IMPORT-004 | Different local IDs and a conflicting native assignment on the other computer | Deliver a shared rule | Correct mapping. The peer's Firefox rule wins. No remote cleanup | Two-profile Firefox trial with simulated delivery |
+| IMPORT-005 (proposed) | Firefox and UMAC disagree, with browser switching and Mozilla's extension off | Toggle, navigate, test proxy and restart | Decision changes reversibly. Native entries stay identical. Also test browser switching on to document the boundary | Linux and Windows Firefox trials |
 
 ## Plan and tasks
 
@@ -71,7 +91,7 @@ A local save cannot confirm receipt. Show sync errors separately. On the other c
 - [ ] Write failing tests first. Extend [routing cases](../../tests/routing.test.js), [Firefox priority checks](../../tests/browser/firefox_priority.py) and the [two-profile trial](../../tests/browser/sync_pair.py). Confirm the import gap on 0.2.0 and preserve existing precedence tests.
 - [ ] Build the preview and conflict comparison as pure functions. Add background review and apply commands, then the Settings UI. Add no per-navigation queries or new permissions.
 - [ ] Assert zero native writes in the import path. Cover changed records, overlapping scopes, sync conflicts and network consequences. Update current specs and user guidance.
-- [ ] Run Node, Python and Firefox checks on Linux and Windows via GitHub Actions. Create assignments with Firefox Multi-Account Containers, disable it, copy, restart and verify the original assignments, actual container and proxy. Only the test harness may remove a synthetic original in a disposable profile to exercise fallback. Include default-store and named downloads.
+- [ ] Run Node, Python and Firefox checks on Linux and Windows via GitHub Actions. Create assignments with Firefox Multi-Account Containers, disable it, copy, restart and verify the original assignments, actual container and proxy. Verify removal separately using synthetic assignments only, including cancel and stale confirmation. Include default-store and named downloads.
 - [ ] Record results and limitations. Merge and release are separate decisions.
 
 ## Results
