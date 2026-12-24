@@ -2,9 +2,9 @@
 
 **Status** · Proposed design and implementation plan for review. Baseline [0.2.0](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.0).
 
-**Owner decisions** · Copy selected Firefox assignments to **Site rules → Assignments**. Never change inheritance rules. Ask separately for each conflict. Import is copy-only. Show two explicit import modes, a separate removal action and green highlighting whenever any UMAC rule covers the Firefox hostname.
+**Owner decisions** · Copy selected Firefox assignments to **Site rules → Assignments**. Never change inheritance rules. Ask separately for each conflict. Import is copy-only. Show two explicit import modes, a separate removal action and green highlighting whenever any UMAC rule covers the Firefox hostname. The built-in Rule Tester supplies the color and distinguishes Firefox rules from UMAC rules.
 
-**Requirements** · Proposed IMPORT-001 through IMPORT-005 touch [ROUTE-001 through ROUTE-005](../routing.md), [SET-001 and SET-003](../settings.md), [NET-001 and NET-002](../network.md) and [SYNC-001, SYNC-003, SYNC-006 and SYNC-007](../sync.md). The routing switch and any proposed exception to ROUTE-002's read-only policy require approval before implementation.
+**Requirements** · Proposed IMPORT-001 through IMPORT-006 touch [ROUTE-001 through ROUTE-005](../routing.md), [SET-001 and SET-003](../settings.md), [NET-001 and NET-002](../network.md) and [SYNC-001, SYNC-003, SYNC-006 and SYNC-007](../sync.md). The routing switch and any proposed exception to ROUTE-002's read-only policy require approval before implementation.
 
 ## Problem and scope
 
@@ -26,7 +26,7 @@ Show the Firefox assignments in **Site rules → Assignments**. Query actual sto
 
 The clicked button chooses the UMAC scope independently of the Firefox scope. An exact-only Firefox entry can be copied as a broader rule without changing the original. Never strip a subdomain from the stored hostname. Importing `mail.example.org` in domain mode cannot match `example.org` or `shop.example.org`. Disable the subdomain action for IP addresses and single-label hosts. Show the reason.
 
-Turn a Firefox row **green** and show **In UMAC** if **any saved UMAC rule matches the row's hostname**. Otherwise use a neutral background and **No matching rule**. Check both Assignments and Inheritance. A rule can match regardless of its target container, enabled state or whether it wins a routing decision. Show the matching rule's list, hostname, scope and enabled state, plus the target for assignments. Label a different container or a disabled rule explicitly.
+Turn a Firefox row **green** and show **In UMAC** if **any saved UMAC rule matches the row's hostname**. Otherwise use a neutral background and **No UMAC match**. Read only the UMAC matches reported by the built-in Rule Tester (IMPORT-006). Check both Assignments and Inheritance. A rule can match regardless of its target container, enabled state or whether it wins a routing decision. Show the matching rule's list, hostname, scope and enabled state, plus the target for assignments. Label a different container or a disabled rule explicitly.
 
 Use [UMAC's hostname matching rules](../routing.md#route-001-host-matching) after normalization. An exact rule covers only its own host. A domain rule covers its host and descendants at any depth, with a dot separating each label. Compare the Firefox row's actual hostname against the UMAC rule's scope. An entry for a child never covers its parent or siblings.
 
@@ -84,6 +84,25 @@ Keep the full list for display and use the selected policy in the [routing decis
 
 **Given** Firefox assigns a site to Work and UMAC assigns it to Personal without inheritance, **when** the switch is off, **then** UMAC selects Personal and the Firefox record remains visible. Turning it back on selects Work without restoring a backup.
 
+### IMPORT-006 · Use the built-in Rule Tester for highlighting
+
+The Firefox list and the interactive **Rule Tester** must consume the same offline test result. Extend the existing [background test command](../../src/background.js) and [test engine](../../src/events.js). Reuse [UMAC's routing logic](../../src/routing.js) for host and subdomain matching. The Firefox list must never implement its own hostname comparison, infer a match from the selected container or parse a displayed explanation.
+
+For each tested hostname, return separate structured results and label them in the [tester](../../src/ui/model.js).
+
+| Result | What to show | Counts toward green |
+| --- | --- | --- |
+| Firefox assignment | Matching native site, scope, container and whether UMAC is using it | No |
+| UMAC assignment | Matching saved hosts, scopes, targets and enabled states | Yes |
+| UMAC inheritance | Matching saved hosts, scopes and enabled states | Yes |
+| Effective route | Winning source, reason, actual target and proxy or block | No |
+
+A row is green exactly when at least one of the two UMAC match lists contains an entry. Report disabled, overridden and inapplicable matches separately from the active winner. A disabled rule never directs traffic. An inherited destination still requires an eligible named source. Changing the source container or ignoring Firefox assignments may change the winner without changing the row color. A tester failure shows **Unable to check** and offers retry.
+
+**Given** Firefox assigns `mail.example.org` to Work, **when** the tester also finds the UMAC domain rule `example.org` → Personal, **then** show both sources, identify Firefox as the default winner and color the row green. Removing the UMAC rule makes the row neutral even though the same Firefox assignment still wins.
+
+Evaluate the visible rows together against a consistent settings revision. Discard stale results after edits or incoming changes. Keep this comparison in the offline tester. Do not fetch sites, perform DNS lookups, open tabs or add extra work to each navigation.
+
 ## Acceptance examples
 
 | ID | Given | When | Then | Planned check |
@@ -99,11 +118,15 @@ Keep the full list for display and use the selected policy in the [routing decis
 | IMPORT-003 | The original is later removed by the test harness | Navigate from Personal and from No Container | Personal inherits. No Container uses the Work assignment. Check the actual proxy | Routing and browser tests |
 | IMPORT-004 | Different local IDs and a conflicting native assignment on the other computer | Deliver a shared rule | Correct mapping. The peer's Firefox rule wins. No remote cleanup | Two-profile Firefox trial with simulated delivery |
 | IMPORT-005 (proposed) | Firefox and UMAC disagree, with browser switching and Mozilla's extension off | Toggle, navigate, test proxy and restart | Decision changes reversibly. Native entries stay identical. Also test browser switching on to document the boundary | Linux and Windows Firefox trials |
+| IMPORT-006 | Firefox is the only match | Test the hostname in both views | Firefox wins by default. The Firefox row stays neutral and says **No UMAC match** | Tester and list integration |
+| IMPORT-006 | Firefox Work and UMAC Personal both match | Compare both views and then remove only the UMAC match | Both sources identified. Green becomes neutral while the winner stays Work | Tester and list integration |
+| IMPORT-006 | A newer test finishes before an older batch | Render the list | Only the current revision sets the colors. No browser navigation or DNS requests | Background and UI tests |
 
 ## Plan and tasks
 
 - [ ] Approve the proposed behavior. Keep the current specs authoritative until then.
 - [ ] Write failing tests first. Extend [routing cases](../../tests/routing.test.js), [Firefox priority checks](../../tests/browser/firefox_priority.py) and the [two-profile trial](../../tests/browser/sync_pair.py). Confirm the import gap on 0.2.0 and preserve existing precedence tests.
+- [ ] Extend the built-in Rule Tester with separate Firefox and UMAC matches. Test parity between the [interactive results](../../tests/ui.test.js) and the colors before connecting the import buttons.
 - [ ] Build the preview and conflict comparison as pure functions. Add background review and apply commands, then the Settings UI. Add no per-navigation queries or new permissions.
 - [ ] Assert zero native writes in the import path. Cover changed records, overlapping scopes, sync conflicts and network consequences. Update current specs and user guidance.
 - [ ] Run Node, Python and Firefox checks on Linux and Windows via GitHub Actions. Create assignments with Firefox Multi-Account Containers, disable it, copy, restart and verify the original assignments, actual container and proxy. Verify removal separately using synthetic assignments only, including cancel and stale confirmation. Include default-store and named downloads.
