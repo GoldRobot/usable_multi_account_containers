@@ -1,0 +1,37 @@
+name: Start verified 0.2.5 release
+on:
+  push:
+    branches: ['automation/start-025']
+    paths: ['.github/workflows/start-release-025.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Tag verified master and start the release checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Require 0.2.4, the reviewed master commit and a new 0.2.5 tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=8dc11243a9494bbc3daca9e2e94cbda959df70f4
+          test "$GITHUB_REPOSITORY" = "GoldRobot/usable_multi_account_containers"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)" = "$commit"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "v0.2.4"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51641629575" --jq '.head_sha + ":" + .conclusion')" = "$commit:success"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51641629598" --jq '.head_sha + ":" + .conclusion')" = "$commit:success"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51641629520" --jq '.head_sha + ":" + .conclusion')" = "$commit:success"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51641629504" --jq '.head_sha + ":" + .conclusion')" = "$commit:success"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51641629610" --jq '.head_sha + ":" + .conclusion')" = "$commit:success"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51641629567" --jq '.head_sha + ":" + .conclusion')" = "$commit:success"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51641629540" --jq '.head_sha + ":" + .conclusion')" = "$commit:success"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/v0.2.5 -f sha="$commit"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v0.2.5" --jq .sha)" = "$commit"
+          gh workflow run firefox-release.yml --repo "$GITHUB_REPOSITORY" --ref v0.2.5 -f tag=v0.2.5 -f publish_existing_tag=true
