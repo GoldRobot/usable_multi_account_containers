@@ -51,9 +51,13 @@ Checks · [ROUTE-003 decision table](../tests/specs.test.js) · [A known named t
 
 Apply the same priority to typed or pasted URLs, links, new tabs and popups. Use the actual tab container or an identified opener for the first new-tab navigation. Re-evaluate each redirect using the previous effective container as its source. Sharing a hostname or parent domain gives no implicit inheritance.
 
+An internal continuation with status zero, the same request and tab, and an identical URL keeps the current navigation token, inheritance source and any **Reopen once** choice. Continue to [verify the selected proxy](network.md#net-006-verify-the-selected-proxy). A change of URL or a server redirect still gets a fresh decision.
+
+**Given** a page explicitly reopened in Work, **when** its service worker passes that same navigation to Firefox, **then** it stays in Work in either event order. The next real redirect uses the normal rules.
+
 **Given** GitHub opens in Work, **when** it redirects to unassigned `release-assets.githubusercontent.com` without an inheritance match, **then** the destination opens in No Container. A matching inheritance rule would keep Work.
 
-Checks · [A redirect inherits the last effective hop](../tests/network.test.js) · [A known opener supplies its store once](../tests/network.test.js) · [A matching host or registrable domain](../tests/routing.test.js) · [probe](../tests/browser/release_clicks.py)
+Checks · [A redirect inherits the last effective hop](../tests/network.test.js) · [A known opener supplies its store once](../tests/network.test.js) · [A late redirect event](../tests/network.test.js) · [ROUTE-004 internal](../tests/network.test.js) · [ROUTE-004 real](../tests/network.test.js) · [A matching host or registrable domain](../tests/routing.test.js) · [probe](../tests/browser/release_clicks.py)
 
 ## ROUTE-005 Explicit commands
 

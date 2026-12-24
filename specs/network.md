@@ -46,6 +46,18 @@ Remember a failed GET destination in memory for its tab, even if Firefox display
 
 Checks · [NET-005 one failed page](../tests/request-failure.test.js) · [NET-005 only a successful](../tests/request-failure.test.js) · [NET-005 aborted loads](../tests/request-failure.test.js) · [NET-005 a required proxy](../tests/request-failure.test.js) · [NET-005 Firefox error page](../tests/request-failure.test.js) · [NET-005 failure expires](../tests/request-failure.test.js) · [NET-005 diagnostic codes](../tests/request-failure.test.js) · [trial](../tests/browser/page_failure.py)
 
+## NET-006 Verify the selected proxy
+
+Choose the container using the [routing rules](routing.md#route-004-sources-and-redirects) and preserved navigation context. For a page, confirm the actual container matches the permitted target. Use that container's current profile to check the proxy Firefox reports at the request and header stages. Retain the distinct [tabless rules](#net-002-downloads-without-a-tab) and the actual store for embedded requests.
+
+Require the configured host, port, transport, current profile and settings isolation key, plus proxy-side DNS for SOCKS. A complete match is sufficient for proxy verification regardless of whether a prior proxy callback was recorded. Missing, stale, direct or conflicting metadata for a required proxy must stop the request. Keep the checks on request identity and credentials before releasing headers. Never probe reachability or add a fallback. Let Firefox handle connection attempts and network errors.
+
+**Given** a working SOCKS5 profile, **when** Firefox passes a service worker request to the network and reports the expected proxy before or after the internal redirect notification, **then** the topic opens once in the intended container. A mismatched route remains blocked.
+
+**Given** a working Firefox default proxy or a working direct connection, **when** Firefox reports that default route for a page requiring SOCKS5, **then** UMAC must cancel it even if the configured route was selected earlier. With SOCKS5 offline, neither an initial request nor an explicit retry may reach the default endpoints.
+
+Checks · [NET-006 current](../tests/network.test.js) · [NET-006 required](../tests/network.test.js) · [NET-006 header](../tests/network.test.js) · [NET-006 browser fallback](../tests/network.test.js) · [trial](../tests/browser/worker_navigation.py) · [fallback](../tests/browser/proxy_fallback.py)
+
 ## Limits of the evidence
 
 Existing streams, startup before registration, hidden channels and system DNS are outside a blanket isolation guarantee. Browser-owned downloads can skip the header hook needed for HTTP Basic and fail. Plain HTTP Basic exposes credentials on the network. A colored tab, an error page or an empty proxy log cannot establish isolation. Use the [instrumented lab](../docs/lab.md) and report the [remaining gaps](../docs/acceptance.md).

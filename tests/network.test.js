@@ -379,3 +379,124 @@ test('TAB-001 live requests without a method never trigger an automatic fresh GE
     assert.match(effects.messages[0],/resubmit/i);
   }
 });
+
+test('NET-006 current proxy metadata is sufficient without a remembered lookup',()=>{
+  for (const protocol of ['socks5','socks4','http','https']) {
+    for (const type of ['main_frame','image']) {
+      const {c,event,settings,model,effects}=setup(protocol);
+      const d={...event,type,proxyInfo:proxyFor(settings.profiles[0],model.epoch)[0]};
+      if (type==='image') d.url='https://b.test/pixel';
+      assert.deepEqual(c.before(d),{},protocol+' '+type);
+      assert.deepEqual(c.headers(d),{});
+      assert.deepEqual(effects.messages,[]);
+      c.end(d,true);
+    }
+  }
+});
+
+test('NET-006 required route rejects absent, foreign, stale or incomplete metadata at both stages',()=>{
+  for (const patch of [null,{type:'direct'},{type:'http'},{host:'other.test'},{port:42},
+    {connectionIsolationKey:'epoch-B'},{connectionIsolationKey:'old-A'},{connectionIsolationKey:undefined},
+    {proxyDNS:false},{proxyDNS:undefined}]) {
+    const {c,event}=setup();
+    const [valid]=preflight(c,event);
+    assert.deepEqual(c.before(event),{});
+    const bad={...event,proxyInfo:patch && {...valid,...patch}};
+    assert.ok(c.before(bad).cancel);
+    assert.ok(c.headers(bad).cancel);
+  }
+  for(const change of ['revision','store','method','profile']) {
+    const {c,event,model,settings}=setup();
+    preflight(c,event);
+    assert.deepEqual(c.before(event),{});
+    c.redirect({...event,statusCode:0,redirectUrl:event.url});
+    if (change==='revision') model.revision++;
+    if (change==='store') event.cookieStoreId='B';
+    if (change==='method') event.method='POST';
+    if (change==='profile') {
+      settings.containers[0].profileId='B';
+      model.revision++;
+    }
+    assert.ok(c.before(event).cancel,change);
+    assert.ok(c.headers(event).cancel,change);
+  }
+});
+
+test('NET-006 header credentials still require the bound request and the current proxy',()=>{
+  const {c,event,settings,model}=setup('http','password');
+  const p=settings.profiles[0];
+  event.proxyInfo=proxyFor(p,model.epoch)[0];
+  assert.ok(c.headers({...event,requestId:'unbound'}).cancel);
+  assert.deepEqual(c.before(event),{});
+  const result=c.headers(event);
+  assert.deepEqual(result.requestHeaders,[{name:'Proxy-Authorization',value:'Basic '+btoa(p.username+':'+p.password)}]);
+  for(const patch of [{requestId:'missing'},{tabId:7},{method:'POST'},{type:'image'},
+    {cookieStoreId:'B'},{url:'https://elsewhere.test/'},{proxyInfo:proxyFor(settings.profiles[1],model.epoch)[0]}])
+    assert.deepEqual(c.headers({...event,...patch}),{cancel:true});
+});
+
+test('ROUTE-004 internal continuation keeps the selected route in either callback order',()=>{
+  for (const order of ['lookup first','redirect first','metadata only']) {
+    for (const kind of ['local','native','inherited','once']) {
+      const {c,event,model,effects}=setup();
+      if (kind==='native') {
+        event.url='https://b.test/topic';
+        model.associations=[{site:'b.test',cookieStoreId:'A'}];
+      }
+      if (kind==='inherited') event.url='https://keep.test/topic';
+      if (kind==='once') {
+        event.url='https://b.test/topic';
+        c.arm(1,{url:event.url,sourceId:'B',manual:'A'},'A');
+      }
+      preflight(c,event);
+      assert.deepEqual(c.before(event),{});
+      const original=c.nav.get(1);
+      if (order==='lookup first') preflight(c,event);
+      c.redirect({...event,statusCode:0,redirectUrl:event.url});
+      if (order==='redirect first') preflight(c,event);
+      assert.deepEqual(c.before(event),{},order+' '+kind);
+      assert.deepEqual(c.headers(event),{});
+      assert.equal(c.nav.get(1),original);
+      assert.deepEqual(effects.routes,[]);
+      assert.deepEqual(effects.messages,[]);
+      c.end(event,true);
+      assert.equal(original.pending,false);
+    }
+  }
+});
+
+test('ROUTE-004 real redirects still spend a manual choice and re-evaluate the next destination',()=>{
+  for(const [statusCode,redirectUrl] of [[302,'https://b.test/topic'],[0,'https://b.test/other']]) {
+    const {c,event,effects}=setup();
+    event.url='https://b.test/topic';
+    c.arm(1,{url:event.url,sourceId:'B',manual:'A'},'A');
+    preflight(c,event);
+    assert.deepEqual(c.before(event),{});
+    const token=c.nav.get(1).token;
+    c.redirect({...event,statusCode,redirectUrl});
+    assert.notEqual(c.nav.get(1).token,token);
+    const next={...event,url:redirectUrl};
+    assert.deepEqual(c.proxy(next),quarantine());
+    assert.ok(c.before(next).cancel);
+    assert.equal(effects.routes[0].record.target,'B');
+  }
+});
+
+test('NET-006 browser fallback is blocked even after a correct selection or redirect',()=>{
+  for (const stage of ['request','headers','redirect']) {
+    for (const fallback of [undefined,{type:'direct'},{type:'http',host:'global.test',port:8080},
+      {type:'socks',host:'proxy.test',port:8080,proxyDNS:true}]) {
+      const {c,event}=setup();
+      const [,tail]=preflight(c,event);
+      assert.equal(tail,null);
+      if(stage!=='request') assert.deepEqual(c.before(event),{});
+      if(stage==='redirect') {
+        preflight(c,event);
+        c.redirect({...event,statusCode:0,redirectUrl:event.url});
+      }
+      const changed={...event,proxyInfo:fallback};
+      if(stage!=='headers') assert.deepEqual(c.before(changed),{cancel:true});
+      assert.deepEqual(c.headers(changed),{cancel:true});
+    }
+  }
+});

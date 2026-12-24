@@ -7,6 +7,10 @@ on:
       - 'src/**'
       - 'tests/browser/popup_loading.py'
       - 'tests/browser/page_failure.py'
+      - 'tests/browser/worker_navigation.py'
+      - 'tests/browser/proxy_fallback.py'
+      - 'tests/browser/socks.py'
+      - 'tests/browser/scenarios.py'
       - 'tests/browser/firefox.py'
       - 'tests/browser/lab.py'
       - '.github/workflows/firefox-popup.yml'
@@ -36,6 +40,17 @@ jobs:
         with:
           firefox-version: latest
       - run: python -m pip install websockets==16.0
+      - name: Reject Firefox default proxy and direct fallback for protected requests
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: python -u tests/browser/proxy_fallback.py --firefox "$FIREFOX" --addon src
+      - name: Middle-click service worker links through SOCKS5
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: python -u tests/browser/worker_navigation.py --firefox "$FIREFOX" --addon src
       - name: Exercise the toolbar popup in a disposable profile
         shell: bash
         env:

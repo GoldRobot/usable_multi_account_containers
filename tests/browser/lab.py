@@ -58,8 +58,8 @@ def dns_answer(data, lab):
     return data[:2] + hdr + data[12:pos + 4] + body
 
 
-def make_tls(root, profile, certutil, extra_hosts=()):
-    """One disposable NSS database. Nothing is trusted by the machine or other profiles."""
+def tls_context(root, extra_hosts):
+    """Generate an ephemeral server certificate for loopback fixtures."""
     def openssl(*argv):
         subprocess.run(["openssl", *argv], cwd=root, check=True, stderr=subprocess.DEVNULL)
     openssl("req", "-x509", "-nodes", "-newkey", "rsa:2048", "-days", "1",
@@ -73,12 +73,18 @@ def make_tls(root, profile, certutil, extra_hosts=()):
     openssl("x509", "-req", "-in", "peer.csr", "-days", "1", "-CA", "ca.crt",
             "-CAkey", "ca.key", "-CAcreateserial", "-out", "peer.crt", "-extfile", "ext")
     crt, key = str(root / "peer.crt"), str(root / "peer.key")
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(crt, key)
+    return ctx
+
+
+def make_tls(root, profile, certutil, extra_hosts=()):
+    """One disposable NSS database. Nothing is trusted by the machine or other profiles."""
+    ctx = tls_context(root, extra_hosts)
     db = "sql:" + str(profile)
     subprocess.run([certutil, "-N", "--empty-password", "-d", db], check=True)
     subprocess.run([certutil, "-A", "-d", db, "-n", "lab", "-t", "C,,", "-i", str(root / "ca.crt")],
                    check=True)
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    ctx.load_cert_chain(crt, key)
     return ctx
 
 
@@ -104,6 +110,7 @@ class Lab(contextlib.ExitStack):
         self.timeout_b = False
         self.drop_paths = set()
         self.drop_once = set()
+        self.socks_tls = None
 
     def start(self, tls=None, protocol="http", root=None):
         self.protocol = protocol
@@ -153,6 +160,11 @@ class Lab(contextlib.ExitStack):
                     ok, self.socks_account = receive(self.rfile, self.wfile.write, lab, name)
                     if not ok:
                         return
+                    if lab.socks_tls:
+                        # Terminate HTTPS locally after SOCKS negotiation.
+                        self.finish()
+                        self.request = lab.socks_tls.wrap_socket(self.request, server_side=True)
+                        self.setup()
                 super().handle()
 
             def log_message(self, *args):
@@ -251,6 +263,11 @@ class Lab(contextlib.ExitStack):
                     return self.hold("stall")
                 if path == "redirect":
                     return self.reply("", status=302, headers=[("Location", lab.url("b", "land"))])
+                if path == "worker.js":
+                    # Intercept a synthetic POST only. Page GETs pass through.
+                    return self.reply("""self.addEventListener('fetch', e=>{
+                        if(e.request.method==='POST') e.respondWith(new Response('ok'));
+                    });""", "text/javascript")
                 if path.startswith("release-"):
                     return self.reply("", status=302, headers=[("Location", lab.url("other", path[8:]))])
                 if path.startswith("attachment-"):
