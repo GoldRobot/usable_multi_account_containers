@@ -86,6 +86,8 @@ def trial(b, lab, args):
                                        % json.dumps(before)), 'background tab')
                 outcome = until(lambda: ui('trace[%s]?.error || trace[%s]?.done ? trace[%s] : null' %
                                            (tab, tab, tab)), 'request outcome')
+                if outcome.get('done'):
+                    until(lambda: not b.message(op='current', tabId=tab).get('pending'), 'UMAC completion')
                 message = b.message(op='current', tabId=tab)
                 hits = [e['endpoint'] for e in lab.hits(path=path)]
                 print(group, visit, click, outcome, hits, message.get('notice'))

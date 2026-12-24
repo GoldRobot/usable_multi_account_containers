@@ -120,6 +120,8 @@ A default-store download routed via Work can send **default-store cookies throug
 
 **Firefox settings** means the browser's normal route, which can include a default proxy or direct access. This is the route for a page opened in No Container. A missing profile or identity blocks its affected route. A page's own container determines its subresource proxy, including other assigned hosts. The extension never changes Firefox's global proxy, prediction or DNS preferences.
 
+For a **required proxy**, UMAC checks the route Firefox reports against the container's profile. An unexpected browser proxy, a direct route or missing proxy information stops the request. Firefox handles connection attempts and reports timeouts or refusals. UMAC sends no reachability probes and never requests a fallback. If a site's service worker passes the same page back to Firefox, the original container choice stays in effect. A real redirect still follows the destination's rules.
+
 | Proxy | Supported configuration and limits |
 |---|---|
 | SOCKS4a | Proxy-side resolution and optional user ID. No password. Classic SOCKS4 without remote DNS is unsuitable. |

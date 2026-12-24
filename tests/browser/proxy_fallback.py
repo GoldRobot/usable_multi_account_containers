@@ -31,6 +31,7 @@ def fallback(b, lab, args):
     # Prove this browser really can reach the same host via the default route.
     b.go(b.initial_context(), url('default-control'))
     require(hits('default-control') == [default], 'Default route control failed')
+    start = len(lab.hits())
     b.install(args.addon)
     configure(b, lab, args)
     good = new('protected-control')
@@ -88,7 +89,9 @@ def fallback(b, lab, args):
     until(lambda: (current(offline).get('canRetry') and current(offline)['token'] != failed['token'])
           or hits('offline'), 'second SOCKS5 error')
     time.sleep(0.5)
-    require(not hits('offline') and not hits('substitution'), 'Unexpected fallback or delayed request')
+    protected = [e for e in lab.hits()[start:] if e.get('host') == lab.hosts['a'] and e['kind'] == 'request']
+    require([(e['endpoint'], e['path']) for e in protected] == [('A', 'protected-control')],
+            'Unexpected fallback, delayed request or duplicate GET')
     print('PASS: no fallback to', default, 'on outage or retry.', current(offline).get('notice'))
 
 

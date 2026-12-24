@@ -40,8 +40,8 @@ export function canReopen(record) {
     (record.fromTab === true && !record.pending && record.method === 'UNKNOWN');
 }
 
-// Browser events only supply facts. Each redirect gets a fresh token, even
-// when Firefox reuses its request ID and the document has never committed.
+// Each real redirect gets a fresh token even when Firefox reuses a request ID.
+// The event controller filters same-URL service worker continuations first.
 export class Navigation {
   #records = new Map();
   #overrides = new Map();

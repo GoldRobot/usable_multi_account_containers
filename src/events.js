@@ -66,7 +66,7 @@ export function controller(model, effects) {
       return existing;
     }
     const binding = {requestId:d.requestId,tabId:d.tabId,actual,revision:model.revision,
-      epoch:channelEpoch(d),url:d.url,type:d.type,method:d.method};
+      url:d.url,type:d.type,method:d.method};
     if (d.tabId===-1 || d.type!=='main_frame') {
       const conn = channelNetwork(d);
       const entry = {...binding,deny:!!conn.blocked,profile:conn.profile,error:conn.blocked};
@@ -112,18 +112,16 @@ export function controller(model, effects) {
       return conn.blocked ? quarantine() : proxyFor(conn.profile,channelEpoch(d));
     }
     const x = inspect(d);
-    x.proxySeen=true;
     return x.deny ? quarantine() : proxyFor(x.profile,model.epoch);
   }
   function before(d) {
     const x = inspect(d);
     if (!x.deny) {
-      // For tabless webRequests the random settings epoch in the Firefox
-      // proxy metadata proves that the selected proxy is actually in use.
-      if (x.profile && ((!x.proxySeen && d.tabId!==-1) || !matches(x,d))) return cancel(d);
+      // Firefox reports the selected route. Check it independently of when
+      // the proxy callback ran, including after a worker hands back a page.
+      if (x.profile && !matches(x.profile,d)) return cancel(d);
       if (d.tabId===-1 && !x.profile && d.proxyInfo?.connectionIsolationKey?.startsWith('umac-'))
         return cancel(d);
-      if (d.tabId===-1) x.proxySeen=true;
       return {};
     }
     if (x.error && d.tabId>=0) effects.notify(d.tabId,x.error,true);
@@ -140,9 +138,9 @@ export function controller(model, effects) {
     effects.notify(d.tabId,'Proxy identity could not be verified. Close the tab and check the profile.',true);
     return {cancel:true};
   }
-  function matches(x,d) {
+  function matches(profile,d) {
     const p=d.proxyInfo;
-    const expected=proxyFor(x.profile,x.epoch)[0];
+    const expected=proxyFor(profile,channelEpoch(d))[0];
     return p && p.host===expected.host && p.port===expected.port && p.type===expected.type &&
       p.connectionIsolationKey===expected.connectionIsolationKey &&
       (!expected.proxyDNS || p.proxyDNS===true);
@@ -151,9 +149,10 @@ export function controller(model, effects) {
     const x=requests.get(d.requestId);
     const current=channelNetwork(d);
     if (current.blocked || (x && (x.deny || x.revision!==model.revision ||
-        x.actual!==d.cookieStoreId || x.tabId!==d.tabId || !same(x.url,d.url)))) return cancel(d);
+        x.actual!==d.cookieStoreId || x.tabId!==d.tabId || x.type!==d.type ||
+        x.method!==d.method || !same(x.url,d.url)))) return cancel(d);
     if (!current.profile) return {};
-    if (!x?.proxySeen || x.profile?.id!==current.profile.id || !matches(x,d)) return cancel(d);
+    if (x?.profile?.id!==current.profile.id || !matches(current.profile,d)) return cancel(d);
     const p=current.profile;
     if (!Array.isArray(d.requestHeaders)) return cancel(d);
     const isAuth=h=>h.name.toLowerCase()==='proxy-authorization';
@@ -208,6 +207,9 @@ export function controller(model, effects) {
     // redirect. A late event must not discard the new hop's verified proxy.
     if (!old || !same(old.url,d.url) || old.tabId!==d.tabId ||
         old.deny || !old.record || !nav.get(d.tabId,old.record.token)) return;
+    // A service worker can return this very request to the network. Retain
+    // its source, one-time choice and revision. Both route checks still run.
+    if (d.statusCode===0 && old.url===d.url && d.redirectUrl===d.url) return;
     requests.delete(d.requestId);
     if (!web(d.redirectUrl)) return nav.clear(d.tabId);
     const record = nav.redirect(d.tabId,d.requestId,d.redirectUrl);

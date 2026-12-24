@@ -31,7 +31,8 @@ def main():
             failed.append(case)
     common = ["--firefox", args.firefox, "--addon", package]
     dns = [] if tls else ["--local-dns"]
-    checks = [("tests/browser/address.py", ["--rules", *dns]), ("tests/ui_smoke.py", [])]
+    checks = [("tests/browser/address.py", ["--rules", *dns]), ("tests/ui_smoke.py", []),
+              ("tests/browser/proxy_fallback.py", []), ("tests/browser/worker_navigation.py", [])]
     checks.extend(("tests/browser/actions.py", ["--case", mode, *dns])
                   for mode in ("popup", "noopener", "middle", "post", "frame"))
     for script, flags in checks:
