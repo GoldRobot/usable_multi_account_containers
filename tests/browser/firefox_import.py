@@ -85,7 +85,7 @@ def matches_row(b, host, expected):
     return bool(info and label in info['text'] and color(info['color']) == expected)
 
 
-def preview(b, host, button):
+def press_row(b, host, button):
     # Select by site and visible button label, never by row number.
     ok = ui(b, """(()=>{
         const el=[...document.querySelectorAll('[data-firefox-site]')]
@@ -95,6 +95,10 @@ def preview(b, host, button):
         return !!btn;
     })()""" % (json.dumps(host), json.dumps(button)))
     require(ok, 'Expected enabled button ' + button)
+
+
+def preview(b, host, button):
+    press_row(b, host, button)
     text = until(lambda: ui(b, 'document.querySelector("dialog[open]")?.innerText'), 'site preview')
     require(host in text, 'Preview missing site')
     return text
@@ -253,9 +257,116 @@ def check_refresh(b, site):
     print('PASS: failure, retry, disabled inheritance, stale batch and refresh')
 
 
+def one_click(b, site, button):
+    revision = state(b)['revision']
+    press_row(b, site, button)
+    def completed():
+        require(not ui(b, '!!document.querySelector("dialog[open]")'),
+                'IMPORT-007 free import opened a confirmation dialog')
+        return state(b)['revision'] != revision
+    until(completed, 'one-click assignment')
+    open_rules(b)
+    print('PASS: IMPORT-007 one click without confirmation', button)
+
+
+def source_filter(b, key):
+    ui(b, 'document.querySelector(\'[data-source="%s"]\').click()' % key)
+    until(lambda: ui(b, 'document.querySelector("[data-source][aria-pressed=true]")?.dataset.source') == key,
+          'source filter '+key)
+
+
+def unified_table(b, a, other):
+    initial = state(b)['settings']
+    old = next(r for r in initial['assignments'] if r['host'] == a)
+    child, similar = 'deep.mail.'+other, 'similar-'+other
+    require(ui(b, 'document.querySelector("[data-source][aria-pressed=true]")?.dataset.source') == 'both',
+            'First use must show both sources')
+    require(ui(b, 'document.querySelectorAll("tbody tr[data-firefox-site]").length') == 4 and
+            ui(b, 'document.querySelectorAll("tbody tr[data-umac-id]").length') == len(initial['assignments']),
+            'SET-005 both sources must appear in one table')
+    require(not ui(b, """[...document.querySelectorAll('[data-firefox-site] button')]
+        .some(n=>['Edit','Delete','Enabled','Disabled'].includes(n.textContent.trim()))"""),
+            'Native editing must be unavailable')
+    source_filter(b, 'umac')
+    require(not row(b, other), 'Firefox visible in UMAC only')
+    source_filter(b, 'firefox')
+    until(lambda: matches_row(b, a, 'green'), 'hidden UMAC rules still count')
+    require(not ui(b, 'document.querySelector("tbody tr[data-umac-id]") !== null'), 'Visible UMAC row')
+    source_filter(b, 'both')
+
+    def toggle_all():
+        ui(b, 'document.querySelector("thead input").click()')
+
+    def search(value):
+        ui(b, """(()=>{const n=document.querySelector('[name=search]');
+            n.value=%s;n.dispatchEvent(new Event('input',{bubbles:true}));})()""" % json.dumps(value))
+
+    def bulk(mode):
+        ui(b, 'document.querySelector(\'[data-import-mode="%s"]:enabled\').click()' % mode)
+
+    def restore():
+        b.message(op='save', revision=state(b)['revision'], settings=initial)
+        open_rules(b)
+
+    toggle_all()
+    search(other)
+    require(not ui(b, '!!document.querySelector("tbody input:checked")'), 'Hidden selection survived search')
+    toggle_all()
+    bulk('domain')
+    until(lambda: len(state(b)['settings']['assignments']) == len(initial['assignments'])+3,
+          'three filtered copies without confirmation')
+    open_rules(b)
+    require(ui(b, 'document.querySelector("[name=search]").value') == other, 'Lost search filter')
+    require(not ui(b, '!!document.querySelector("dialog[open],tbody input:checked")'), 'Dialog or stale selection')
+    added = state(b)['settings']['assignments'][len(initial['assignments']):]
+    require({r['host'] for r in added} == {other, child, similar} and all(r['mode']=='domain' for r in added),
+            'Wrong filtered batch')
+    search('')
+    restore()
+
+    off = dict(id='disabled', mode='exact', host=child, target=b.stores['A'], enabled=False)
+    same = dict(id='same', mode='exact', host=similar, target=b.stores['A'], enabled=True)
+    seed = dict(initial, assignments=initial['assignments']+[off, same])
+    b.message(op='save', revision=state(b)['revision'], settings=seed)
+    open_rules(b)
+    toggle_all()
+    ui(b, 'document.querySelector("#delete-umac").click()')
+    text = until(lambda: ui(b, 'document.querySelector("dialog[open]")?.innerText'), 'mixed delete')
+    require(str(len(seed['assignments']))+' rules' in text, 'Delete must count only UMAC assignments')
+    choose(b, 'Cancel')
+
+    def conflicts():
+        bulk('exact')
+        until(lambda: ui(b, 'document.querySelectorAll("dialog[open] select[data-conflict]").length') == 2,
+              'one review with two conflicts')
+        require(ui(b, """[...document.querySelectorAll('dialog select[data-conflict]')]
+            .every(s=>s.value==='skip')"""), 'Conflict default must be Skip')
+    conflicts()
+    choose(b, 'Cancel')
+    require(state(b)['settings'] == seed, 'Cancel wrote a free addition or changed a conflict')
+    conflicts()
+    ui(b, 'document.querySelector(\'select[data-conflict="%s"]\').value="replace"' % a)
+    choose(b, 'Apply choices')
+    changed = state(b)['settings']
+    after = {r['host']:r for r in changed['assignments']}
+    require(len(changed['assignments']) == len(seed['assignments'])+1 and
+            after[a] == dict(old, target=b.stores['B']) and after[child] == off and
+            after[similar] == same and after[other]['target'] == b.stores['B'] and
+            changed['inheritance'] == initial['inheritance'], 'Incorrect mixed batch')
+    summary = ui(b, 'document.querySelector("#status").innerText')
+    require(all(word in summary for word in ['1 added','1 replaced','1 unchanged','1 skipped']), summary)
+    require(ui(b, """[...document.querySelectorAll('[data-firefox-site] button:disabled')]
+            .filter(btn=>btn.textContent.trim()==='Import as exact rule').length""") == 3,
+            'Disable just the already copied scopes')
+    restore()
+    until(lambda: matches_row(b, other, 'yellow'), 'restored test fixture')
+    print('PASS: SET-005 source filters, mixed selection and IMPORT-007 exact and domain batches')
+
+
 def exercise(b, lab):
     a, other = lab.hosts['a'], lab.hosts['other']
     check_refresh(b, other)
+    unified_table(b, a, other)
     initial = state(b)['settings']
     old = next(r for r in initial['assignments'] if r['host'] == a)
     for site in [a, other]:
@@ -263,7 +374,7 @@ def exercise(b, lab):
     command(b, a, EXACT, 'Skip')
     require(state(b)['settings'] == initial, 'Skip modified a rule')
     command(b, a, EXACT, 'Replace')
-    command(b, other, DOMAIN, 'Import')
+    one_click(b, other, DOMAIN)
     until(lambda: matches_row(b, other, 'green'), 'yellow to green on import')
     saved = state(b)['settings']
     copied = next(r for r in saved['assignments'] if r['host'] == other)
@@ -285,6 +396,9 @@ def exercise(b, lab):
     print('PASS: domain and exact colors distinguish children from similar suffixes')
     command(b, a, REMOVE, 'Cancel')
     stale_removal(b, similar)
+    open_rules(b)
+    source_filter(b, 'firefox')
+    until(lambda: ui(b, 'browser.storage.local.get("assignmentSource").then(x=>x.assignmentSource)') == 'firefox', 'remember local source')
     print('PASS: conflict, both modes, unchanged inheritance and canceled removal')
 
 
@@ -343,6 +457,7 @@ def native_trial(args):
                     print('CONTROL: native assignments, container and proxy survived restart')
                     if not failures:
                         open_rules(b)
+                        require(ui(b, 'document.querySelector("[data-source][aria-pressed=true]")?.dataset.source') == 'firefox', 'Source preference lost on restart')
                         a = lab.hosts['a']
                         until(lambda: matches_row(b, a, 'green'), 'copied site on restart')
                         command(b, a, REMOVE, 'Remove rule')
@@ -386,10 +501,14 @@ def pair_trial(args):
             raise AssertionError('Cannot send a copied rule through sync without import')
         for browser in [a, b]:
             until(lambda: matches_row(browser, site, 'yellow'), 'Firefox-only site before import')
-        require('Firefox Sync' in preview(a, site, EXACT), 'Missing sync notice on the sender')
-        choose(a, 'Import')
+        notice = 'Firefox Sync' in row(a, site)['text']
+        if ui(a, '!!document.querySelector("[data-source]")'):
+            source_filter(a, 'firefox')
+        one_click(a, site, EXACT)
+        require(notice, 'Missing inline sync notice on the sender')
         transfer(a, b, author, first_seq)
         until(lambda: matches_row(b, site, 'green'), 'import delivered and highlighted')
+        require(ui(b, 'document.querySelector("[data-source][aria-pressed=true]")?.dataset.source') == 'both', 'The source preference must stay local')
         saved, = state(b)['settings']['assignments']
         require(saved['host'] == site and saved['target'] == right[WORK] and saved['mode'] == 'exact',
                 'Incoming copy failed to map to the receiver store')

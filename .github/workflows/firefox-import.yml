@@ -2,7 +2,7 @@ name: Firefox assignment import
 
 on:
   push:
-    branches: ['spec/import-firefox-assignments', master]
+    branches: ['spec/import-firefox-assignments', 'spec/unified-assignments', master]
     paths:
       - 'src/**'
       - 'tests/browser/**'
@@ -40,18 +40,18 @@ jobs:
         run: |
           python -m unittest discover -s tests/browser
           python -m unittest discover -s tests/release
-      - name: Use signed 0.2.0 for its exact source tree, otherwise test the candidate
+      - name: Use signed 0.2.1 for its exact source tree, otherwise test the candidate
         id: package
         shell: bash
         run: |
           set -euo pipefail
           tree=$(git rev-parse HEAD:src)
           echo "Extension source tree $tree"
-          # v0.2.0, commit 4e9b6d75ac987e0d8234e1e0a69e3e90086c66e4
-          if [[ "$tree" == cb12e3702b84dc6de22aede00839a2ad66bec3f8 ]]; then
+          # v0.2.1, commit af3b3ae39cbd1732fef3648c15e2638cfb416cfa
+          if [[ "$tree" == f3d73672f2ef22ec3d4f2e58bd8e6288aa83772e ]]; then
             curl --retry 4 -fsSL --proto '=https' --max-time 60 \
-              https://github.com/GoldRobot/usable_multi_account_containers/releases/download/v0.2.0/umac-0.2.0.xpi -o baseline.xpi
-            echo "9a659f17c94192e99a51ff15043a6c6869291489460596fcb44cc8955338fcd0  baseline.xpi" | sha256sum --check
+              https://github.com/GoldRobot/usable_multi_account_containers/releases/download/v0.2.1/umac-0.2.1.xpi -o baseline.xpi
+            echo "f7173514969e94b752792aaab67eb94e612a2cb5d9a72783a50cc2ab05d6b7fa  baseline.xpi" | sha256sum --check
             echo 'addon=baseline.xpi' >> "$GITHUB_OUTPUT"
           else
             echo 'addon=src' >> "$GITHUB_OUTPUT"

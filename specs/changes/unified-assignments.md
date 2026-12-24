@@ -1,6 +1,6 @@
 # One assignment list and bulk Firefox imports
 
-**Status** · Proposed for review against [0.2.1](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.1). The [current import requirements](../firefox-import.md) describe the released behavior.
+**Status** · Approved for implementation against [0.2.1](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.1). The [current import requirements](../firefox-import.md) describe the released behavior.
 
 **Owner decisions** · Remove the routine import confirmation. Show UMAC and Firefox assignments together with a **Both / UMAC / Firefox** filter. Allow selected Firefox rows to be imported as exact or subdomain rules. Do not offer editing of Firefox rules.
 
@@ -42,7 +42,7 @@ Only an assignment with the same normalized host and chosen mode can conflict. A
 | Disabled, even at the same target | Offer **Replace and enable** or **Skip** |
 | Invalid host, missing identity or unsupported scope | Explain and skip. IPs and single labels allow exact copies only. Never silently change mode |
 
-**Proposed conflict handling** · If there are conflicts, show one review with a choice per conflicting site. Show the old and new targets, mode and state. Default each conflict to Skip. Show the number of free additions. Applying the choices also imports those additions. Cancel or Escape leaves the entire selection unchanged. No Replace all or second confirmation. Preserve IDs on replacement.
+**Conflict handling** · If there are conflicts, show one review with a choice per conflicting site. Show the old and new targets, mode and state. Default each conflict to Skip. Show the number of free additions. Applying the choices also imports those additions. Cancel or Escape leaves the entire selection unchanged. No Replace all or second confirmation. Preserve IDs on replacement.
 
 **Feedback and safety** · Show broader subdomain coverage, any blocked proxy, sync sharing and new container links inline before the action. These notices require no extra click. Use the existing background queue and recheck the revision, Firefox records, live identities and sync state before saving. A stale selection stops the whole operation and asks for a refresh. Prevent duplicate submissions. Save the accepted changes together once and verify local storage before reporting success. Report added, replaced, unchanged and skipped counts with reasons. Keep the current filters and refresh both sources and colors immediately.
 
@@ -62,11 +62,11 @@ Import never writes Firefox assignments, inheritance, containers or proxy settin
 
 ## Plan and tasks
 
-- [ ] Review the proposed defaults, mixed selection and conflict behavior.
+- [x] Review the proposed defaults, mixed selection and conflict behavior.
 - [ ] After approval, map the change to [UI](../../tests/ui.test.js), [background](../../tests/firefox-import.test.js) and [Firefox](../../tests/browser/firefox_import.py) regressions. Demonstrate the gaps on 0.2.1 before implementation.
 - [ ] Implement the unified table and copy path. Update the current requirements and [user guide](../../README.md).
 - [ ] Verify on Linux and Windows, including restart, sync and unchanged local removal safeguards. Record evidence before considering a merge or release.
 
 ## Results
 
-Proposal only. No configuration changes are needed. If a copy was unwanted, edit or delete the UMAC assignment. Replacing an existing assignment requires restoring its earlier target and enabled state manually or from a prior backup. A UMAC backup cannot restore a separately removed Firefox assignment.
+See the [implementation plan and evidence](unified-assignments-plan.md). No configuration changes are needed. If a copy was unwanted, edit or delete the UMAC assignment. Replacing an existing assignment requires restoring its earlier target and enabled state manually or from a prior backup. A UMAC backup cannot restore a separately removed Firefox assignment.

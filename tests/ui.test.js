@@ -84,3 +84,25 @@ test("IMPORT-006 one comparison labels inactive matches and ignores Firefox for 
   matches.assignments=[];
   assert.ok(comparison(s,matches,route).present);
 });
+
+test("SET-005 interleave by normalized host, Firefox first and exact before domain",async()=>{
+  const {assignmentRows}=await import("../src/ui/model.js");
+  const state={settings:{...s,assignments:[s.assignments[1],
+    {...s.assignments[0],mode:"domain",id:"3"},s.assignments[0]]},
+    associations:[{site:"B.example.org.",cookieStoreId:"B",includeSubdomains:true},
+      {site:"a.example.org",cookieStoreId:"B"}]};
+  const rows=(source,extra={})=>assignmentRows(state,{search:"",...extra},source);
+  const keys=items=>items.map(r=>[r.host,r.entry?"Firefox":"UMAC",r.mode]);
+  assert.deepEqual(keys(rows("both")),[
+    ["a.example.org","Firefox","exact"],["a.example.org","UMAC","exact"],
+    ["a.example.org","UMAC","domain"],["b.example.org","Firefox","domain"],
+    ["b.example.org","UMAC","domain"]]);
+  assert.deepEqual(rows("umac",{status:"off"}).map(r=>r.id),["1","3"]);
+  assert.deepEqual(rows("firefox",{status:"off"}),[]);
+  assert.deepEqual(keys(rows("firefox",{target:"B",mode:"domain",status:"on"})),
+    [["b.example.org","Firefox","domain"]]);
+  assert.equal(rows("both",{search:"study"}).length,2);
+  assert.equal(rows("both",{search:"work"}).length,2);
+  assert.equal(rows("both",{target:DEFAULT}).length,1);
+  assert.equal(state.associations[0].site,"B.example.org.");
+});

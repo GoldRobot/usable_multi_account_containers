@@ -387,3 +387,110 @@ test('IMPORT-003 a covering parent never authorizes removal through a child or t
   assert.deepEqual(h.writes,[]);
   assert.deepEqual(h.d.associations,[parent]);
 });
+
+async function batch(h,mode='exact',sites=h.d.associations.map(a=>a.site)) {
+  const {revision}=await h.state();
+  const p=await h.options('nativePreview',{revision,mode,sites});
+  assert.ok(p.token && p.items,'Expected a batch preview, got '+p.error);
+  return p;
+}
+const submit=(h,p,replace=[])=>h.options('nativeApply',{token:p.token,choice:'import',replace});
+function countSettings(h) {
+  const area=h.api.storage.local,set=area.set;
+  let writes=0;
+  area.set=async values=>{ if ('settings' in values) writes++;return set(values); };
+  return ()=>writes;
+}
+
+test('IMPORT-007 free additions wait for conflict choices and commit once with stable IDs',async()=>{
+  const same=rule('same.test','W','same');
+  const disabled={...rule('off.test','W','off'),enabled:false};
+  const old=rule('different.test','firefox-default','old');
+  const h=await fixture({sites:[native(),native(old.host),native(disabled.host),native(same.host)],
+    assignments:[old,disabled,same],inheritance:[inherit]});
+  const writes=countSettings(h),before=snapshot(h);
+  const first=await batch(h);
+  assert.deepEqual(first.items.map(x=>x.action),['add','replace','enable','same']);
+  assert.deepEqual(snapshot(h),before);
+  await confirm(h,first,'skip');
+  assert.ok((await submit(h,first)).error);
+  assert.deepEqual(snapshot(h),before);
+  const p=await batch(h);
+  const result=await submit(h,p,[old.host]);
+  assert.ok(!result.error,result.error);
+  const {added,replaced,unchanged,skipped,details}=result.report;
+  assert.deepEqual([added,replaced,unchanged,skipped],[1,1,1,1]);
+  assert.ok(details.some(t=>t.includes(disabled.host)));
+  assert.equal(writes(),1);
+  assert.ok((await submit(h,p)).error);
+  const saved=result.settings;
+  assert.equal(saved.assignments.length,4);
+  assert.deepEqual(saved.assignments.slice(0,3),[{...old,target:'W'},disabled,same]);
+  assert.equal(saved.assignments[3].host,host);
+  assert.deepEqual(saved.inheritance,[inherit]);
+  assert.deepEqual(h.writes,[]);
+  const again=await submit(h,await batch(h));
+  assert.equal(again.report.unchanged,3);
+  assert.equal(writes(),1,'Identical and skipped rows must not write');
+  await submit(h,await batch(h),[disabled.host]);
+  assert.deepEqual(h.d.local.settings.assignments[1],{...disabled,enabled:true});
+});
+
+test('IMPORT-007 subdomain batch skips invalid, missing and exact-only entries without widening',async()=>{
+  const sites=[native(),native('second.test','P'),native('127.0.0.1'),native('localhost'),
+    native('bad/host'),native('gone.test','missing')];
+  const h=await fixture({sites,assignments:[]});
+  const writes=countSettings(h);
+  const result=await submit(h,await batch(h,'domain'));
+  assert.ok(!result.error,result.error);
+  assert.equal(writes(),1);
+  assert.equal(result.report.skipped,4);
+  for (const {site} of sites.slice(2)) assert.ok(result.report.details.some(line=>line.includes(site)));
+  assert.deepEqual(result.settings.assignments.map(r=>[r.host,r.mode,r.target]),
+    [[host,'domain','W'],['second.test','domain','P']]);
+  assert.deepEqual(h.writes,[]);
+  assert.deepEqual(h.d.associations,sites);
+});
+
+for (const fault of ['native','identity','revision','choice','disk','incompatible']) {
+  test('IMPORT-007 stop the whole batch on '+fault,async()=>{
+    const h=await fixture({data:disk(),sites:[native(),native('second.test')]});
+    const p=await batch(h);
+    if (fault==='native') h.d.associations[1].includeSubdomains=true;
+    if (fault==='identity') h.d.identities.shift();
+    if (fault==='revision') await h.save({keepOriginalTab:false});
+    if (fault==='disk') h.d.faults.local='Disk full';
+    if (fault==='incompatible') await h.deliver({'sync.head.laptop':{format:99,seq:4,parts:1,seen:{pc:1}}});
+    const old=snapshot(h);
+    assert.ok((await submit(h,p,fault==='choice'?[host]:[])).error);
+    assert.deepEqual(snapshot(h),old);
+  });
+}
+
+test('IMPORT-007 forbid bulk removal, forged sites, popup access and duplicate keys',async()=>{
+  const h=await fixture();
+  const {revision}=await h.state();
+  const args={sites:[host],mode:'exact',revision};
+  const before=snapshot(h);
+  assert.ok((await h.message('nativePreview',args)).error);
+  for (const data of [{mode:'remove'},{sites:[]},{sites:[host,host]},{sites:['invented.test']}])
+    assert.ok((await h.options('nativePreview',{...args,...data})).error);
+  const p=await batch(h);
+  assert.ok((await apply(h,p,'remove')).error);
+  assert.deepEqual(snapshot(h),before);
+});
+
+test('IMPORT-007 quota failure keeps both local copies and discloses a newly linked store',async()=>{
+  const d=disk();
+  d.identities.push({cookieStoreId:'extra',name:'Unlinked',color:'blue',icon:'circle'});
+  d.local.syncState.unlinked=['extra'];
+  const h=await fixture({data:d,sites:[native(),native('second.test','extra')]});
+  const p=await batch(h);
+  assert.equal(p.items[1].willLink,true);
+  d.faults.sync='QUOTA_BYTES exceeded';
+  const result=await submit(h,p);
+  assert.equal(result.report.added,2);
+  assert.equal(result.sync.status,'error');
+  assert.equal(h.d.local.settings.assignments.length,3);
+  assert.deepEqual(h.writes,[]);
+});
