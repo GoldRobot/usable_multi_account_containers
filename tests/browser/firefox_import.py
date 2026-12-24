@@ -413,7 +413,8 @@ def continue_review(b, parent, target):
     original=native_entries(b)
     open_rules(b, fresh=True)
     source_filter(b,'firefox')
-    b.call('browsingContext.activate',context=b.ui)
+    ui(b, 'browser.tabs.getCurrent().then(t=>browser.tabs.update(t.id,{active:true})).then(()=>true)')
+    until(lambda: ui(b, '!document.hidden'), 'active settings tab for keyboard review')
     ui(b, """(()=>{const n=document.querySelector('[name=search]');
         n.value='series-';n.dispatchEvent(new Event('input',{bubbles:true}));
         document.querySelector('#review-redundant').click()})()""")
