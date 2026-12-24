@@ -160,7 +160,12 @@ async function current(tabId) {
     record.pending=false;
   }
   const input=record?.input;
+  // The address bar can contain unsubmitted text or show a different URL
+  // from the displayed document. Tab state is a display hint only.
+  const unconfirmed=record ? undefined : tab.status==='loading' ? 'loading' :
+    ['about:blank','about:newtab','about:home'].includes(tab.url) ? 'empty' : 'unavailable';
   return {settings:backup(model.settings),revision:model.revision,token:record?.token,currentId:tab.cookieStoreId,
+    unconfirmed,
     readOnly:shared.locked(),syncWarning:shared.summary().warning,
     pending:!!record?.pending,url:input?.url,notice:notices.get(tabId),canUndo:undo.get(tabId)?.revision===model.revision,
     blocked:record && record.method!=='GET'?'Cannot replay this request safely. Navigate in the intended container.':null,

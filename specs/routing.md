@@ -59,6 +59,10 @@ Checks · [A redirect inherits the last effective hop](../tests/network.test.js)
 
 Bind both commands to the current pending destination if present. Reject stale actions. **Reopen once** offers eligible named containers, honors Firefox assignments and container limits, and spends the override on one attempt. **Assign and reopen** previews the winner, saves the intended rule and recalculates. Leave a loaded, unchanged winner alone and retry a stalled one. Allow undo until another settings change.
 
+The [toolbar popup](changes/popup-loading-status.md) shows the container independently from request status. On a blank tab explain that text in the address bar can precede a request or remain after one stops. If Firefox reports loading without a recorded request, show **Waiting for Firefox…**. Neither state can authorize a command. For a known pending GET show **Connecting to** with the hostname and the eligible commands. Completion of that same request alone keeps the selections, preview and expanded form. A new destination or settings revision requires fresh review. Keep the standard Firefox popup lifetime.
+
+**Given** a pending GET and an open assignment preview, **when** that exact request finishes with the same destination and settings, **then** remove the connecting label without resetting the preview or warning about a change.
+
 **Given** an exact Personal rule, **when** saving a broader Work rule for the same destination, **then** the broader rule persists and the exact Personal rule still wins.
 
-Checks · [Both commands bind](../tests/navigation.test.js) · [Reopen once is spent](../tests/navigation.test.js) · [Reopen once rechecks](../tests/navigation.test.js) · [A broader losing rule](../tests/background.test.js)
+Checks · [Both commands bind](../tests/navigation.test.js) · [Reopen once is spent](../tests/navigation.test.js) · [Reopen once rechecks](../tests/navigation.test.js) · [A broader losing rule](../tests/background.test.js) · [ROUTE-005 popup distinguishes](../tests/background.test.js) · [ROUTE-005 loading hints](../tests/background.test.js) · [trial](../tests/browser/popup_loading.py)

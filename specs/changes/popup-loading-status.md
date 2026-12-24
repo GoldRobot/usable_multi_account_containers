@@ -1,6 +1,6 @@
 # Show what Firefox has confirmed in the toolbar popup
 
-**Status** · Decided against [0.2.2](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.2)
+**Status** · Implemented for review from [0.2.2](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.2)
 
 **Owner decision** · Keep the usual Firefox toolbar popup and improve the information it shows during loading. Firefox controls dismissal when focus changes. No floating window, automatic reopening, extra timer, permissions or stored preference.
 
@@ -19,4 +19,4 @@
 
 ## Results
 
-Pending verification. The tests do not invoke an operating system screenshot overlay.
+[Unit baseline](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51608872383) reproduced the missing state indicator. In the [signed 0.2.2 baseline](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51608872433), Firefox 162.0.2 on Ubuntu and Windows showed the old message in both cases. When the held GET finished, both lost the draft and showed a change warning. The popup test uses the real browser action. It does not invoke an operating system screenshot overlay.

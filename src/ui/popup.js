@@ -60,7 +60,7 @@ function reopen(current, host) {
 
 function render(current) {
   generation++;
-  const {settings, token, url, pending, notice, canUndo, currentId, blocked} = current;
+  const {settings, token, url, notice, canUndo, currentId, blocked} = current;
   const nodes = [];
   if (notice) nodes.push(div("warning",notice));
   if (current.syncWarning) nodes.push(div("warning",current.syncWarning));
@@ -70,11 +70,18 @@ function render(current) {
   try { host = hostOf(url); }
   catch { host = null; }
   if (host && token != null) {
-    nodes.push(strong(pending ? "Connecting to " + host : host),div("url",url));
+    nodes.push(el("strong",{id:"destination","aria-live":"polite"},
+      current.pending ? el("span",{id:"connecting"},"Connecting to ") : null,host),div("url",url));
     if (blocked) nodes.push(div("warning",blocked));
     else if (named(settings).length) nodes.push(reopen(current,host));
+  } else if (current.unconfirmed === "loading") {
+    nodes.push(strong("Waiting for Firefox…"),
+      note("This tab is loading. Reopen controls appear here once UMAC can verify the request."));
+  } else if (current.unconfirmed === "empty") {
+    nodes.push(strong("No website request to reopen"),
+      note("The address bar can show a URL before you submit it or after loading stops."));
   } else {
-    nodes.push(note(blocked || "No confirmed website destination. Open a site to use the reopen commands."));
+    nodes.push(note(blocked || "No website to reopen. Open a web page in this tab first."));
   }
   const choices = named(settings);
   if (menu) nodes.push(button("Cancel",async()=>browser.tabs.remove((await browser.tabs.getCurrent()).id)));
@@ -91,13 +98,15 @@ async function monitor() {
   if (!busy) {
     try {
       const current = await call("current",{tabId,menu});
-      const {revision,token,url,pending,notice,canUndo,currentId,blocked,allowed} = current;
-      const next = JSON.stringify([revision,token,url,pending,notice,canUndo,currentId,blocked,allowed,current.syncWarning,current.readOnly]);
+      const {revision,token,url,unconfirmed,notice,canUndo,currentId,blocked,allowed} = current;
+      // Completing the same request must not reset the assignment form.
+      const next = JSON.stringify([revision,token,url,unconfirmed,notice,canUndo,currentId,blocked,allowed,current.syncWarning,current.readOnly]);
       if (!busy && next !== key) {
-        if (key && url) status("The destination or settings changed. Review before reopening.");
+        if (key) status(url && $("#destination") ? "The destination or settings changed. Review before reopening." : "");
         render(current);
         key = next;
       }
+      if (!busy && !current.pending) $("#connecting")?.remove();
     } catch (e) {
       if (!busy) { key = null; content.replaceChildren(div("warning",e.message)); }
     }
