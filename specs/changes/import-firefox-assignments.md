@@ -2,7 +2,7 @@
 
 **Status** · Proposed design and implementation plan for review. Baseline [0.2.0](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.0).
 
-**Owner decisions** · Copy selected Firefox assignments to **Site rules → Assignments**. Never change inheritance rules. Ask separately for each conflict. Import is copy-only. Show two explicit import modes, a separate removal action and green highlighting for existing UMAC rules.
+**Owner decisions** · Copy selected Firefox assignments to **Site rules → Assignments**. Never change inheritance rules. Ask separately for each conflict. Import is copy-only. Show two explicit import modes, a separate removal action and green highlighting whenever any UMAC rule covers the Firefox hostname.
 
 **Requirements** · Proposed IMPORT-001 through IMPORT-005 touch [ROUTE-001 through ROUTE-005](../routing.md), [SET-001 and SET-003](../settings.md), [NET-001 and NET-002](../network.md) and [SYNC-001, SYNC-003, SYNC-006 and SYNC-007](../sync.md). The routing switch and any proposed exception to ROUTE-002's read-only policy require approval before implementation.
 
@@ -16,7 +16,7 @@ Use ordinary **Open in** assignments and keep the existing [routing order](../ro
 
 ### IMPORT-001 · Compare and import individual assignments
 
-Show the Firefox assignments in **Site rules → Assignments**. Query actual stored entries using [Firefox's contextual identities API](https://searchfox.org/firefox-main/source/toolkit/components/extensions/parent/ext-contextualIdentities.js). Show the hostname, Firefox scope, container and any matching local assignments. Each row has three actions.
+Show the Firefox assignments in **Site rules → Assignments**. Query actual stored entries using [Firefox's contextual identities API](https://searchfox.org/firefox-main/source/toolkit/components/extensions/parent/ext-contextualIdentities.js). Show the hostname, Firefox scope, container and any matching UMAC rules. Each row has three actions.
 
 | Action | Result for a Firefox entry assigning `example.org` to Work |
 | --- | --- |
@@ -26,13 +26,25 @@ Show the Firefox assignments in **Site rules → Assignments**. Query actual sto
 
 The clicked button chooses the UMAC scope independently of the Firefox scope. An exact-only Firefox entry can be copied as a broader rule without changing the original. Never strip a subdomain from the stored hostname. Importing `mail.example.org` in domain mode cannot match `example.org` or `shop.example.org`. Disable the subdomain action for IP addresses and single-label hosts. Show the reason.
 
-Use a green background and **In UMAC** text for Firefox rows with a corresponding UMAC rule. Use a neutral background and **Missing** for absent rules. Proposed comparison · Match the normalized host and container in either mode, even if disabled. Show the mode and enabled state explicitly. A different target gets a distinct **Different container** label. Show a matching parent as an overlap only. Refresh after edits, removals and incoming sync changes. A green row does not guarantee a matching route.
+Turn a Firefox row **green** and show **In UMAC** if **any saved UMAC rule matches the row's hostname**. Otherwise use a neutral background and **No matching rule**. Check both Assignments and Inheritance. A rule can match regardless of its target container, enabled state or whether it wins a routing decision. Show the matching rule's list, hostname, scope and enabled state, plus the target for assignments. Label a different container or a disabled rule explicitly.
+
+Use [UMAC's hostname matching rules](../routing.md#route-001-host-matching) after normalization. An exact rule covers only its own host. A domain rule covers its host and descendants at any depth, with a dot separating each label. Compare the Firefox row's actual hostname against the UMAC rule's scope. An entry for a child never covers its parent or siblings.
+
+| Saved UMAC rule | Firefox row | Background |
+| --- | --- | --- |
+| Domain and subdomains on `example.org` | `example.org`, `mail.example.org`, `a.mail.example.org` | Green |
+| Domain and subdomains on `example.org` | `otherexample.org`, `example.org.evil.test` | Neutral |
+| Exact host on `example.org` | `example.org` | Green |
+| Exact host on `example.org` | `mail.example.org` | Neutral |
+| Domain and subdomains on `mail.example.org` | `example.org`, `shop.example.org` | Neutral |
+
+Each example assumes the listed UMAC rule is the only one saved. Refresh the indicator after edits, imports, removals and incoming sync changes. Green means a hostname match. It does not imply identical routing, a duplicate import or permission to remove anything. Both import actions remain available for valid scopes.
 
 Use the existing host normalizer and the actual local Firefox cookie store ID. Never guess a target by name. Skip invalid hosts and missing identities with an explanation. Import never creates containers, edits proxies or reads another extension's private data.
 
 ### IMPORT-002 · Resolve conflicts and save
 
-Compare normalized hostname and match mode **within Assignments only**. Never edit, disable, delete or create an inheritance rule. Exact and domain rules may coexist. Show overlaps separately from duplicate keys.
+Compare normalized hostname and match mode **within Assignments only**. Never edit, disable, delete or create an inheritance rule. Exact and domain rules may coexist. For example, a domain rule on `example.org` turns `mail.example.org` green. Importing `mail.example.org` as an exact assignment still creates a separate entry if that exact key is free. The parent stays unchanged.
 
 | Existing UMAC assignment | Action |
 | --- | --- |
@@ -78,6 +90,9 @@ Keep the full list for display and use the selected policy in the [routing decis
 | --- | --- | --- | --- | --- |
 | IMPORT-001 | Firefox assigns only `mail.example.org` to Work | Try both import modes | Exact covers only the host. Domain mode adds its descendants. No sibling matches | UI and unit tests |
 | IMPORT-001 | One matching rule and one missing | Compare and import | Green and neutral rows have distinct text. The imported row refreshes immediately | Settings UI |
+| IMPORT-001 | Only a parent domain rule exists | Compare the base, deep descendants and similar suffixes, then change it to exact | Only the base and true descendants start green. Only the base stays green | Host matching and Settings UI |
+| IMPORT-001 | Matching inheritance, disabled or different-target rule | Compare the row, then remove the last matching rule | Green with the match details, then neutral | Settings UI |
+| IMPORT-002 | A parent makes a Firefox child row green | Import the child as an exact assignment | Add the child without replacing the parent or changing inheritance | Background tests |
 | IMPORT-002 | Two target conflicts and an existing inheritance rule | Replace one row, skip another, repeat import | Only the chosen assignment changes. Inheritance is identical. No duplicate is created | Background tests |
 | IMPORT-002 | A Firefox assignment changed after preview or saving fails | Confirm | No Firefox deletion. Report the stale decision or write error | Failure injection |
 | IMPORT-003 | Work in Firefox and Personal by inheritance | Copy, navigate and restart with Mozilla's extension disabled | Firefox still selects Work. Its original scope and target are unchanged | Firefox priority trial |
