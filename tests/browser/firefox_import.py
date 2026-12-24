@@ -85,7 +85,7 @@ def matches_row(b, host, expected):
     return bool(info and label in info['text'] and color(info['color']) == expected)
 
 
-def command(b, host, button, choice):
+def preview(b, host, button):
     # Select by site and visible button label, never by row number.
     ok = ui(b, """(()=>{
         const el=[...document.querySelectorAll('[data-firefox-site]')]
@@ -97,13 +97,43 @@ def command(b, host, button, choice):
     require(ok, 'Expected enabled button ' + button)
     text = until(lambda: ui(b, 'document.querySelector("dialog[open]")?.innerText'), 'site preview')
     require(host in text, 'Preview missing site')
+    return text
+
+
+def choose(b, choice, *, expect_error=False):
     require(ui(b, """(()=>{
         const button=[...document.querySelectorAll('dialog[open] button:enabled')]
             .find(n=>n.textContent.trim()===%s);
         button?.click();
         return !!button;
     })()""" % json.dumps(choice)), 'Missing confirmation ' + choice)
+    if expect_error:
+        return until(lambda: ui(b, 'document.querySelector("dialog[open] #edit-error:not([hidden])")?.innerText'),
+                     'refusal of stale confirmation')
     until(lambda: ui(b, '!document.querySelector("dialog[open]")'), 'closed preview')
+
+
+def command(b, host, button, choice):
+    preview(b, host, button)
+    choose(b, choice)
+
+
+def stale_removal(b, site):
+    before = state(b)['settings']
+    original = native_entries(b)
+    text = preview(b, site, REMOVE)
+    require('No enabled UMAC copy' in text, 'Missing warning about absent copy')
+    # A different Firefox component changes the target while the dialog is open.
+    bind(b, site, b.stores['B'])
+    changed = native_entries(b)
+    require(changed != original, 'The review must be out of date')
+    error = choose(b, 'Remove rule', expect_error=True)
+    require('changed' in error and native_entries(b) == changed and state(b)['settings'] == before,
+            'Stale removal must leave both stores alone')
+    choose(b, 'Cancel')
+    bind(b, site, b.stores['A'])
+    require(native_entries(b) == original, 'Failed to restore the synthetic assignment')
+    print('PASS: stale removal refused after Firefox changed the target during confirmation')
 
 
 def assert_downloads(b, win, lab, stage):
@@ -254,6 +284,7 @@ def exercise(b, lab):
     until(lambda: matches_row(b, child, 'green'), 'restoring domain mode includes the child again')
     print('PASS: domain and exact colors distinguish children from similar suffixes')
     command(b, a, REMOVE, 'Cancel')
+    stale_removal(b, similar)
     print('PASS: conflict, both modes, unchanged inheritance and canceled removal')
 
 
@@ -355,7 +386,8 @@ def pair_trial(args):
             raise AssertionError('Cannot send a copied rule through sync without import')
         for browser in [a, b]:
             until(lambda: matches_row(browser, site, 'yellow'), 'Firefox-only site before import')
-        command(a, site, EXACT, 'Import')
+        require('Firefox Sync' in preview(a, site, EXACT), 'Missing sync notice on the sender')
+        choose(a, 'Import')
         transfer(a, b, author, first_seq)
         until(lambda: matches_row(b, site, 'green'), 'import delivered and highlighted')
         saved, = state(b)['settings']['assignments']
