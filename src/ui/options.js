@@ -1,6 +1,6 @@
 import {network} from "../network.js";
 import {assignmentInput} from "../domain-rules.js";
-import {assignmentPreview,cleanupReview} from "./domain-rules.js";
+import {assignmentPreview,cleanupReview,reviewPosition} from "./domain-rules.js";
 import {syncPanel} from "./sync.js";
 import {firefoxRows,conflicts,removal,importSummary} from "./firefox-import.js";
 import {$, el, div, row, strong, note, button, field, input, check, select, ruleMode, call, status, result} from "./common.js";
@@ -75,7 +75,7 @@ async function change(op, payload, message=saved) {
 const save = (patch, message) => change("save",{settings:{...settings,...patch}},message);
 
 function edit(id, title, controls, label, action, cls="primary", cancelLabel="Cancel") {
-  const cancel = button(cancelLabel, () => { if (!busy) dialog.close(); });
+  const cancel = button(cancelLabel, () => { if (!busy) dialog.requestClose(); });
   const ok = submit(label,cls);
   const error = el("div",{id:"edit-error",role:"alert",hidden:true});
   const form = el("form",{id,autocomplete:"off",class:"stack"},
@@ -89,7 +89,7 @@ function edit(id, title, controls, label, action, cls="primary", cancelLabel="Ca
     finally { ok.disabled = false; }
   };
   dialog.replaceChildren(form);
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
   return form;
 }
 dialog.oncancel = e => { if (busy) e.preventDefault(); };
@@ -141,27 +141,112 @@ function tabPreference(name,id,label,description) {
     el("p",{class:"note",id:id+"-description"},description));
 }
 
+async function previewAssignments(kind) {
+  const rows=assignmentRows(state,filters,source);
+  const visible=rows.filter(r=>!r.entry).map(r=>r.id);
+  const sites=kind==="www"?[]:rows.filter(r=>r.entry).map(r=>r.entry.site);
+  const {items,firefox}=await call("cleanupPreview",{revision:state.revision,kind,visible,sites,selected:[]});
+  return {visible,items,firefox};
+}
+
+// Only this review has a nested confirmation. Keep one modal open, replacing its
+// contents after each verified action. Never reuse a selection or a preview token.
+function reviewRemovals(initial) {
+  const title="Review redundant rules";
+  let confirmation, restorePosition;
+
+  function failed(error, savedMessage="") {
+    confirmation=null;
+    const form=edit("cleanup-review",title,[], "Refresh",()=>reload(),"primary","Close");
+    status([savedMessage,error.message].filter(Boolean).join(" "),true,form.querySelector("#edit-error"));
+    form.querySelector("[type=submit]").focus();
+  }
+
+  async function reload(op="state",payload={},message="") {
+    if (busy) return;
+    busy=true;
+    const form=dialog.firstElementChild;
+    form.inert=true;
+    confirmation=null;
+    let verified="";
+    try {
+      const next=await call(op,payload);
+      verified=message;
+      apply(next);
+      if (!dialog.open || !form.isConnected) return;
+      if (state.sync.readOnly) throw Error("Settings are read-only. Check Sync before reviewing again.");
+      const preview=await previewAssignments("redundant");
+      if (dialog.open && form.isConnected) show(preview,message);
+    } catch (e) {
+      if (dialog.open && form.isConnected) failed(e,verified);
+    } finally { busy=false; }
+  }
+
+  async function confirmSite(site,button) {
+    if (busy) return;
+    busy=true;
+    const form=dialog.firstElementChild;
+    restorePosition=reviewPosition(form.querySelector(".cleanup-list"),button);
+    form.inert=true;
+    try {
+      const p=await call("nativePreview",{site,revision:state.revision,mode:"remove"});
+      if (!dialog.open || !form.isConnected) return;
+      const review=removal(settings,state.associations.find(a=>a.site===site),p);
+      confirmation=p.token;
+      const prompt=edit("firefox-review",review.title,review.controls,review.confirm,
+        ()=>reload("nativeApply",{token:p.token,choice:"remove"},"Firefox rule removed on this computer."),
+        "danger-fill",review.cancel);
+      prompt.querySelector("button[type=button]").focus();
+    } catch (e) {
+      if (dialog.open && form.isConnected) failed(e);
+    } finally { busy=false; }
+  }
+
+  function show({visible,items,firefox},message="") {
+    const review=cleanupReview(state,visible,items,"redundant",firefox,confirmSite,failed);
+    const empty=!items.length && !firefox.length;
+    const notice=el("div",{role:"status",hidden:true});
+    const form=edit("cleanup-review",title,[notice,review.controls],"Remove selected (0)",()=>{
+      restorePosition=reviewPosition(review.list,review.list.querySelector(":checked"));
+      return reload("cleanupApply",{token:review.take()},"Selected UMAC assignments removed. Covering rules kept.");
+    },"danger-fill","Close");
+    review.bind(form);
+    if (empty) {
+      review.controls.hidden=true;
+      form.querySelector("button[type=button]").focus();
+    } else restorePosition?.(review.list);
+    status([message,empty?"No more rules to review in this view.":""].filter(Boolean).join(" "),false,notice);
+  }
+
+  function cancel(event) {
+    if (!confirmation) return;
+    event.preventDefault();
+    reload("nativeApply",{token:confirmation,choice:"skip"});
+  }
+  show(initial);
+  dialog.addEventListener("cancel",cancel);
+  dialog.addEventListener("close",()=>{
+    dialog.removeEventListener("cancel",cancel);
+    if (confirmation) call("nativeApply",{token:confirmation,choice:"skip"}).catch(()=>{});
+    $("#review-redundant")?.focus({preventScroll:true});
+    refresh();
+  },{once:true});
+}
+
 async function reviewAssignments(table,www=false) {
   if (busy || dialog.open) return;
   const body=table.querySelector("tbody");
-  const visible=[...table.querySelectorAll("[data-umac-id]")].map(r=>r.dataset.umacId);
-  const sites=www?[]:[...table.querySelectorAll("[data-firefox-site]")].map(r=>r.dataset.firefoxSite);
-  const kind=www?"www":"redundant";
   busy=true;
   try {
-    const {items,firefox}=await call("cleanupPreview",{revision:state.revision,kind,visible,sites,selected:[]});
+    const preview=await previewAssignments(www?"www":"redundant");
     if (!table.isConnected || dialog.open || body!==table.querySelector("tbody")) return;
+    const {visible,items,firefox}=preview;
     if (!items.length && !firefox.length) return status(www?"No visible UMAC assignments start with www.":
       "No redundant rules or matching Firefox and UMAC destinations in this view.");
-    const review=cleanupReview(state,visible,items,kind,firefox,site=>{
-      dialog.close();
-      reviewFirefox(body,[site],"remove");
-    });
-    const form=edit(www?"www-review":"cleanup-review",www?"Clean up www.":"Review redundant rules",
-      review.controls,www?"Apply selected (0)":"Remove selected (0)",async()=>{
-        await change("cleanupApply",{token:review.take()},www?"Selected www. changes saved.":
-          "Selected UMAC assignments removed. Covering rules kept.");
-      },www?"primary":"danger-fill");
+    if (!www) return reviewRemovals(preview);
+    const review=cleanupReview(state,visible,items,"www",firefox);
+    const form=edit("www-review","Clean up www.",review.controls,"Apply selected (0)",
+      ()=>change("cleanupApply",{token:review.take()},"Selected www. changes saved."));
     review.bind(form);
     dialog.addEventListener("close",refresh,{once:true});
   } catch (e) { status(e.message,true); }

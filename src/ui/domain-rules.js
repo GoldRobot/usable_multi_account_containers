@@ -45,7 +45,7 @@ function firefoxSection(settings,items,review) {
   for (const item of items) {
     const {host,site,target,parent,local}=item;
     section.append(div("cleanup-item",div("row spread",strong(host),
-      button("Review removal…",()=>review(site),"",{"data-native-review":site,"aria-label":"Review removal of "+host+" from Firefox"})),
+      button("Review removal…",e=>review(site,e.currentTarget),"",{"data-native-review":site,"aria-label":"Review removal of "+host+" from Firefox"})),
     note(firefoxScope(item)+" → "+destination(settings,target)),
     parent?div("detail","Covered by Firefox · ",strong(parent)," and its subdomains"):null,
     local?div("detail","Also covered by UMAC · ",strong(local.host)," · "+modeName(local.mode)):null,
@@ -73,9 +73,31 @@ function localItem(settings,item,box,parent,routes) {
   return card;
 }
 
+// The same host can be present in both groups. Follow a surviving row by identity,
+// preferring the next one and then the preceding one if the end was removed.
+export function reviewPosition(list, current) {
+  const controls = panel => [...panel.querySelectorAll("[data-umac-review],[data-native-review]")];
+  const key = node => node.dataset.umacReview !== undefined ?
+    "umac:"+node.dataset.umacReview : "firefox:"+node.dataset.nativeReview;
+  const nodes=controls(list);
+  const index=nodes.indexOf(current);
+  const order=[...nodes.slice(index),...nodes.slice(0,index).reverse()].map(key);
+  const offset=current.getBoundingClientRect().top-list.getBoundingClientRect().top;
+  return panel=>{
+    const remaining=new Map(controls(panel).map(node=>[key(node),node]));
+    const next=remaining.get(order.find(id=>remaining.has(id))) ?? remaining.values().next().value;
+    if (!next) return;
+    const rect=next.getBoundingClientRect();
+    const top=Math.max(0,Math.min(offset,panel.clientHeight-rect.height));
+    panel.scrollTop+=rect.top-panel.getBoundingClientRect().top-top;
+    next.focus({preventScroll:true});
+    next.scrollIntoView({block:"nearest"});
+  };
+}
+
 // Recompute the final surviving parent when a selection also removes a parent.
 // Keep the checkboxes in place during replies so focus and keyboard input survive.
-export function cleanupReview(state,visible,items,kind,firefox,reviewSite) {
+export function cleanupReview(state,visible,items,kind,firefox,reviewSite,onError) {
   const {revision,settings}=state;
   const www=kind==="www";
   const list=div("cleanup-list stack small");
@@ -97,6 +119,7 @@ export function cleanupReview(state,visible,items,kind,firefox,reviewSite) {
       continue;
     }
     const box=el("input",{type:"checkbox","data-child":item.host});
+    if (!www) box.dataset.umacReview=item.id;
     const parent=el("span",{"data-parent":item.parent},item.parent);
     const routes=div("stack small");
     list.append(localItem(settings,item,box,parent,routes));
@@ -143,13 +166,14 @@ export function cleanupReview(state,visible,items,kind,firefox,reviewSite) {
         token=response.token;
         submit.disabled=!token;
       } catch (e) {
-        if (seq!==generation) return;
+        if (seq!==generation || !form.isConnected) return;
+        if (onError) return onError(e);
         status.hidden=false;
         status.textContent=e.message;
       }
     };
   }
-  return {controls,bind,take(){
+  return {controls,list,bind,take(){
     if (!token) throw Error("Review your selection again.");
     const result=token;
     token=null;
