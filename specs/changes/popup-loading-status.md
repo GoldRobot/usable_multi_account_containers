@@ -1,6 +1,6 @@
 # Show what Firefox has confirmed in the toolbar popup
 
-**Status** · Implemented for review from [0.2.2](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.2)
+**Status** · Verified on a branch based on [0.2.2](https://github.com/GoldRobot/usable_multi_account_containers/releases/tag/v0.2.2)
 
 **Owner decision** · Keep the usual Firefox toolbar popup and improve the information it shows during loading. Firefox controls dismissal when focus changes. No floating window, automatic reopening, extra timer, permissions or stored preference.
 
@@ -20,3 +20,5 @@
 ## Results
 
 [Unit baseline](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51608872383) reproduced the missing state indicator. In the [signed 0.2.2 baseline](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51608872433), Firefox 162.0.2 on Ubuntu and Windows showed the old message in both cases. When the held GET finished, both lost the draft and showed a change warning. The popup test uses the real browser action. It does not invoke an operating system screenshot overlay.
+
+[Candidate browser checks](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51609100958) passed on Ubuntu 24.04 and Windows Server 2025 with Firefox 162.0.2. The browser displayed the new explanations, preserved the preview when the same request finished, and discarded stale controls on a different destination. Windows needed a second Firefox launch before the test began. The [unit suites](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51609100940) passed on both platforms. Local checks passed with `npm test` (236 tests), both Python unit suites, `npm run lint` and `python3 tools/build.py`. The candidate used a temporary installation. The public release remains unchanged.
