@@ -1,0 +1,36 @@
+name: Mozilla MAC proxy comparison
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
+        id: firefox
+        with:
+          firefox-version: latest
+      - run: python -m pip install websockets==16.0
+      - name: Compare proxy behavior in a separate profile with signed Multi-Account Containers
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: |
+          curl --retry 4 -fsSL --proto '=https' --max-time 60 \
+            https://addons.mozilla.org/firefox/downloads/file/5272233/multi_account_containers-8.4.1.xpi -o mac.xpi
+          python -u tests/browser/page_failure.py --mozilla --firefox "$FIREFOX" --addon mac.xpi
