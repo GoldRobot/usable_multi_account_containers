@@ -4,6 +4,16 @@ The GitHub repository is public. Anyone can download the XPI. Mozilla signs the 
 
 Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
 
+## Updating to 0.2.3
+
+Firefox checks the GitHub feed automatically. To check now, use **about:addons → gear → Check for Updates**. Your rules, proxy settings and permissions stay the same.
+
+- A service worker can return a page request to Firefox. UMAC now keeps the selected container and verifies the reported proxy even when Firefox delivers events in a different order. This fixes a false proxy error when opening links in background tabs. A required proxy still blocks fallback to Firefox’s global proxy or a direct connection.
+- The toolbar distinguishes **Waiting for Firefox…** from **Connecting to**. If the same page finishes loading, your draft and preview stay in place. If a GET fails, the popup shows Firefox’s error and offers **Retry** in the same tab when the route is still valid. UMAC never retries automatically.
+- If the page was already loaded when UMAC started, **Reopen once** and **Assign and reopen** can issue a fresh GET. Known form submissions stay protected against replay.
+
+Before signing, both systems exercise the [toolbar](../tests/browser/popup_loading.py), [failed requests and retries](../tests/browser/page_failure.py), [service worker links](../tests/browser/worker_navigation.py) and [proxy fallback](../tests/browser/proxy_fallback.py). The signed installation check repeats the toolbar trial. The live update checks start from 0.2.2 with enabled and inactive assignments.
+
 ## Updating to 0.2.2
 
 Firefox checks the GitHub feed automatically. To check now, use **about:addons → gear → Check for Updates**. The first visit to **Site rules → Assignments** shows **Both** sources. Each installation remembers its own filter. [Copy individual or selected sites](../README.md#copy-firefox-assignments) without changing the Firefox originals. No new permissions or configuration migration are required.

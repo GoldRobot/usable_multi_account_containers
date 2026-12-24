@@ -9,7 +9,7 @@ on:
       tag:
         description: Candidate version tag (tests only by default)
         required: true
-        default: v0.2.0
+        default: v0.2.3
         type: string
       publish_existing_tag:
         description: Publish this version after all checks pass
@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.2.0' }}
+  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.2.3' }}
 
 jobs:
   verify:
@@ -86,6 +86,13 @@ jobs:
         run: |
           python tests/browser/downloads.py --firefox "$FIREFOX" --addon "dist/candidate/umac-${TAG#v}.xpi"
           python tests/browser/release_trials.py --firefox "$FIREFOX"
+      - name: Verify toolbar loading, fresh GET, failure details and manual retry
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: |
+          python -u tests/browser/popup_loading.py --firefox "$FIREFOX" --addon dist/candidate/src
+          python -u tests/browser/page_failure.py --firefox "$FIREFOX" --addon "dist/candidate/umac-${TAG#v}.xpi"
       - name: Check sync with disposable Firefox profiles before signing
         shell: bash
         env:
@@ -202,6 +209,11 @@ jobs:
           echo "$EXPECTED  $file" | sha256sum --check
           python -m pip install websockets==16.0
           python tests/browser/signed_install.py --firefox "$FIREFOX" --addon "$file"
+      - name: Check the toolbar on the signed installation
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: python -u tests/browser/popup_loading.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
       - name: Check signed downloads and middle-clicks on assigned bookmarks
         shell: bash
         env:
@@ -292,7 +304,17 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "target=$TAG" >> "$GITHUB_OUTPUT"
           notes="Experimental. Download the signed XPI and install it from about:addons. See docs/acceptance.md before relying on proxy isolation."
-          if [[ "$TAG" == v0.2.2 ]]; then
+          if [[ "$TAG" == v0.2.3 ]]; then
+            notes="Fixed a false proxy error when opening background links on sites with service workers. UMAC checks the proxy Firefox reports, even when events arrive in a different order. A required proxy still blocks fallback to Firefox’s global proxy or a direct connection.
+
+          The toolbar shows loading progress and preserves your draft when the same page finishes loading. On eligible failed page requests it shows Firefox’s error and offers **Retry** in the same tab. UMAC never retries automatically.
+
+          You can reopen a page loaded before UMAC started with a fresh GET. Known form submissions stay protected against replay.
+
+          No new permissions or settings migration are required. To update now, choose **about:addons → gear → Check for Updates**.
+
+          $notes"
+          elif [[ "$TAG" == v0.2.2 ]]; then
             notes="**Settings → Site rules → Assignments** now shows Firefox and UMAC rules together. Choose **Both**, **UMAC** or **Firefox**. Each installation remembers its view.
 
           Copy one Firefox site or select several to import as exact or subdomain rules. Free copies save immediately. Conflicts let you replace or skip each rule. Cancel leaves the whole batch unchanged.
