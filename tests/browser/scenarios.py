@@ -357,14 +357,15 @@ def scenario(browser, lab, blank, args):
     if case == "accounts":
         for batch in (["A"], ["B"], ["A", "B"], ["A", "B"]):
             trial = trial_id()
-            pending = []
+            # Firefox can replace the selected blank tab while BiDi creates
+            # the next one. Create the whole batch before starting any request.
+            pending = [(browser.new(), lab.url(label.lower(), trial + "-" + label), label)
+                       for label in batch]
             if len(batch) == 2:
                 lab.rendezvous[trial] = threading.Barrier(2)
-            for label in batch:
-                url = lab.url(label.lower(), trial + "-" + label)
-                browser.go(browser.new(), url, "none")
-                pending.append((url, label))
-            for url, label in pending:
+            for ctx, url, _ in pending:
+                browser.go(ctx, url, "none")
+            for _, url, label in pending:
                 tab_for(browser, url, label)
                 rows = lab.hits(path=trial + "-" + label)
                 require([e["account"] for e in rows if e["account"]] == [label], "Wrong account")
