@@ -55,7 +55,16 @@ jobs:
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
         run: python -u tests/ui_smoke.py --firefox "$FIREFOX" --addon src
+      - name: Compare proxy behavior in a separate profile with signed Multi-Account Containers
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: |
+          curl --retry 4 -fsSL --proto '=https' --max-time 60 \
+            https://addons.mozilla.org/firefox/downloads/file/5272233/multi_account_containers-8.4.1.xpi -o mac.xpi
+          python -u tests/browser/page_failure.py --mozilla --firefox "$FIREFOX" --addon mac.xpi
       - name: Check parallel failures, toolbar retry and mandatory proxy routing
+        if: ${{ !cancelled() }}
         shell: bash
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}

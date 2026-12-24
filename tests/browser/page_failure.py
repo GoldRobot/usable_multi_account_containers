@@ -5,17 +5,45 @@ from pathlib import Path
 import time
 
 from firefox import session
-from lab import Lab, require, until
+from firefox_priority import MAC, MAC_VERSION, verify_addon
+from lab import IP, Lab, require, until
 from scenarios import configure
-from signed_install import browser_window
+from signed_install import browser_window, install
+
+
+def mozilla_container(b, win, lab, addon):
+    """Signed reference extension alone, in a separate disposable profile."""
+    install(b, win, addon, MAC)
+    verify_addon(b, win, MAC, MAC_VERSION, True)
+    # Set the optional proxy permission before the add-on registers listeners.
+    b.evaluate(win, """(async()=>{
+        const {AddonManager:M}=ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+        const {ExtensionPermissions:P}=ChromeUtils.importESModule("resource://gre/modules/ExtensionPermissions.sys.mjs");
+        const a=await M.getAddonByID(%s);
+        await a.disable();
+        await P.add(a.id,{permissions:["proxy"],origins:[]});
+        await a.enable();
+        return true;
+    })()""" % json.dumps(MAC))
+    verify_addon(b, win, MAC, MAC_VERSION, True)
+    b.ui = b.new()
+    b.go(b.ui, b.extension + 'options.html')
+    require(b.evaluate(b.ui, 'browser.permissions.contains({permissions:["proxy"]})'), 'MAC proxy permission')
+    store = b.evaluate(b.ui, "browser.contextualIdentities.query({}).then(cs=>cs[0].cookieStoreId)")
+    entry = dict(cookieStoreId=store, proxy=dict(type='http', host=IP, port=lab.port('A')))
+    b.evaluate(b.ui, 'browser.storage.local.set({proxifiedContainersKey:[%s]})' % json.dumps(entry))
+    return store
 
 
 def trial(b, lab, args):
     win = browser_window(b)
     print('Firefox', b.evaluate(win, 'Services.appinfo.version'))
-    b.install(args.addon)
-    configure(b, lab, args)
-    store = b.stores['A']
+    if args.mozilla:
+        store = mozilla_container(b, win, lab, args.addon)
+    else:
+        b.install(args.addon)
+        configure(b, lab, args)
+        store = b.stores['A']
 
     def ui(expr):
         return b.evaluate(b.ui, expr)
@@ -53,23 +81,50 @@ def trial(b, lab, args):
     # Capture Firefox's actual error independently from the popup and server.
     ui("""(()=>{
         window.errors={};
+        window.attempts={};
+        browser.webRequest.onBeforeRequest.addListener(d=>{
+            (attempts[d.tabId]??=[]).push(d.requestId);
+        }, {urls:['<all_urls>'],types:['main_frame']});
         browser.webRequest.onErrorOccurred.addListener(d=>{errors[d.tabId]=d.error;},
             {urls:['<all_urls>'],types:['main_frame']});
         return true;
     })()""")
+    def report(tab, path):
+        print('CONTROL:', path, 'server hits', hit(path), 'top-level request IDs',
+              ui('window.attempts[%s]' % tab), 'error', error(tab))
+
+    lab.drop_once.add('transient')
+    single = new('transient')
+    until(lambda: loaded(single, 'transient') or error(single), 'transient drop')
+    report(single, 'transient')
+    require(hit('transient') and set(hit('transient')) == {'A'}, 'Container did not use A')
     lab.drop_paths.update(['drop-one', 'drop-two'])
     paths = ['ok-one', 'drop-one', 'ok-two', 'drop-two', 'ok-three', 'ok-four']
     tabs = {path:new(path) for path in paths}
     for path, tab in tabs.items():
         if path in lab.drop_paths:
-            until(lambda: error(tab), 'real Firefox error for '+path)
+            until(lambda: error(tab) or (args.mozilla and 'C' in hit(path)), 'Firefox outcome for '+path)
         else:
             until(lambda: loaded(tab, path), 'page loaded on A for '+path)
-            require(not state(tab).get('notice') and not badge(tab), 'Warning leaked to a sibling')
+            if not args.mozilla:
+                require(not state(tab).get('notice') and not badge(tab), 'Warning leaked to a sibling')
+        if args.mozilla and path in lab.drop_paths:
+            require('A' in hit(path), 'No initial attempt on proxy A')
+            continue
         require(hit(path) and set(hit(path)) == {'A'}, 'Unexpected route '+path+' '+str(hit(path)))
     tab, sibling = tabs['drop-one'], tabs['drop-two']
-    print('CONTROL: six same-host tabs, four loaded on A, two dropped',
-          [(p, hit(p), error(t)) for p, t in tabs.items()])
+    print('CONTROL: six same-host tabs, four loaded on A, two dropped')
+    report(tab, 'drop-one')
+    report(sibling, 'drop-two')
+    if args.mozilla:
+        lab.drop_paths.clear()
+        time.sleep(0.65)
+        report(tab, 'drop-one')
+        lab.stop_proxy('A')
+        offline = new('proxy-offline')
+        until(lambda: error(offline) or hit('proxy-offline'), 'MAC with offline proxy A')
+        report(offline, 'proxy-offline')
+        return
     current = state(tab)
     print('CONTROL: failed tab', error(tab), current.get('notice'), 'retry', current.get('canRetry'))
     require(error(tab) in current.get('notice', '') and current.get('canRetry') and badge(tab) == '!',
@@ -97,6 +152,7 @@ def trial(b, lab, args):
     lab.stop_proxy('A')
     offline = new('proxy-offline')
     until(lambda: error(offline), 'offline proxy error')
+    report(offline, 'proxy-offline')
     failed = state(offline)
     require(failed.get('canRetry') and error(offline) in failed.get('notice', ''), 'Offline diagnostics')
     ui('delete window.errors[%s]' % offline)
@@ -111,6 +167,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--firefox', required=True, type=Path)
     parser.add_argument('--addon', default=Path('src'), type=Path)
+    parser.add_argument('--mozilla', action='store_true', help='Compare signed Multi-Account Containers')
     args = parser.parse_args()
     args.addon, args.firefox = args.addon.resolve(), args.firefox.resolve()
     args.case, args.protocol, args.default_c = 'failures', 'http', True
