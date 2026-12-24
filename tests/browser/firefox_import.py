@@ -104,13 +104,17 @@ def preview(b, host, button):
     return text
 
 
-def choose(b, choice, *, expect_error=False):
+def press_dialog(b, choice):
     require(ui(b, """(()=>{
         const button=[...document.querySelectorAll('dialog[open] button:enabled')]
             .find(n=>n.textContent.trim()===%s);
         button?.click();
         return !!button;
     })()""" % json.dumps(choice)), 'Missing confirmation ' + choice)
+
+
+def choose(b, choice, *, expect_error=False):
+    press_dialog(b, choice)
     if expect_error:
         return until(lambda: ui(b, 'document.querySelector("dialog[open] #edit-error:not([hidden])")?.innerText'),
                      'refusal of stale confirmation')
@@ -402,6 +406,68 @@ def exercise(b, lab):
     print('PASS: conflict, both modes, unchanged inheritance and canceled removal')
 
 
+def continue_review(b, parent, target):
+    # A scrollable filtered group with the same UMAC destination.
+    for i in range(12):
+        bind(b, 'series-%02d.' % i + parent, target)
+    original=native_entries(b)
+    open_rules(b, fresh=True)
+    source_filter(b,'firefox')
+    b.call('browsingContext.activate',context=b.ui)
+    ui(b, """(()=>{const n=document.querySelector('[name=search]');
+        n.value='series-';n.dispatchEvent(new Event('input',{bubbles:true}));
+        document.querySelector('#review-redundant').click()})()""")
+    def wait(expr):
+        until(lambda: ui(b, '!!('+expr+')'), expr, 8)
+
+    def escape():
+        b.call('input.performActions',context=b.ui,actions=[dict(type='key',id='keyboard',
+               actions=[dict(type=k,value='\ue00c') for k in ('keyDown','keyUp')])])
+
+    def confirm(site):
+        ui(b, """(()=>{const n=[...document.querySelectorAll('[data-native-review]')]
+            .find(n=>n.dataset.nativeReview===%s);
+            n.scrollIntoView({block:'center'});n.focus();n.click()})()""" % json.dumps(site))
+        wait("document.querySelector('dialog[open] #firefox-review')?.innerText.includes(%s)" % json.dumps(site))
+        require(ui(b,"document.activeElement.textContent==='Cancel'"),'Focus on a destructive confirmation')
+
+    def back_at(site):
+        wait("document.activeElement.dataset.nativeReview===%s" % json.dumps(site))
+        require(ui(b,"""(()=>{const list=document.querySelector('.cleanup-list'),
+            r=document.activeElement.getBoundingClientRect(),box=list.getBoundingClientRect();
+            return list.scrollTop>0 && r.top>=box.top-1 && r.bottom<=box.bottom+1 &&
+                document.querySelector('[name=search]').value==='series-' &&
+                document.querySelector('[data-source=firefox][aria-pressed=true]')!==null})()"""),
+                'Lost scroll position, source or filter')
+
+    wait("document.querySelectorAll('dialog [data-native-review]').length===12")
+    order=ui(b,"[...document.querySelectorAll('dialog [data-native-review]')].map(n=>n.dataset.nativeReview)")
+    confirm(order[7])
+    escape()
+    back_at(order[7])
+    require(native_entries(b)==original,'Escape deleted an entry')
+    for i in [7,8]:
+        confirm(order[i])
+        press_dialog(b, 'Remove rule')
+        back_at(order[i+1])
+        original=[e for e in original if e['site']!=order[i]]
+        require(native_entries(b)==original,'Consecutive removal changed another Firefox rule')
+    confirm(order[9])
+    bind(b,order[9],b.stores['A'])
+    changed=native_entries(b)
+    choose(b,'Remove rule',expect_error=True)
+    press_dialog(b,'Refresh')
+    wait("document.querySelectorAll('dialog[open] [data-native-review]').length===9")
+    require(native_entries(b)==changed,'Stale review removed a changed target')
+    confirm(order[10])
+    escape()
+    back_at(order[10])
+    escape()
+    wait("!document.querySelector('dialog[open]')")
+    require(native_entries(b)==changed,'Escape wrote a change')
+    print('PASS: consecutive Firefox removals, scroll, focus, stale target, refresh and two levels of Escape')
+
+
 def review_firefox(b, lab, *, subdomains=False):
     parent='review-'+lab.id+'.example.org'
     child='www.'+parent
@@ -429,7 +495,8 @@ def review_firefox(b, lab, *, subdomains=False):
     ui(b, """document.querySelector('dialog [data-child="%s"]').click()""" % child)
     until(lambda: ui(b, """!!document.querySelector('dialog [type=submit]:enabled') &&
         !document.querySelector('dialog [data-native-review]:enabled')"""),'separate UMAC and Firefox actions')
-    choose(b,'Cancel')
+    ui(b,"document.querySelector('dialog').requestClose()")
+    until(lambda: ui(b, "!document.querySelector('dialog[open]')"),'close mixed review')
     require(native_entries(b)==original and state(b)['settings']==opened['settings'],'Cancelled mixed review wrote changes')
     source_filter(b,'firefox')
     ui(b, """(()=>{const n=document.querySelector('[name=search]');
@@ -437,8 +504,10 @@ def review_firefox(b, lab, *, subdomains=False):
     require(ui(b, "!!document.querySelector('#review-redundant') && !document.querySelector('#clean-www')"),
             'Missing Firefox review or visible local cleanup in Firefox view')
 
+    ui(b, """(()=>{window.reviewCloses=0;
+        document.querySelector('dialog').addEventListener('close',()=>reviewCloses++);
+        document.querySelector('#review-redundant').click()})()""")
     def review():
-        ui(b, "document.querySelector('#review-redundant').click()")
         text=until(lambda: ui(b, "document.querySelector('dialog[open] #cleanup-review')?.innerText"),
                    'Firefox review dialog')
         require(child in text and parent in text and exception not in text and 'Also covered by UMAC' in text,
@@ -451,10 +520,21 @@ def review_firefox(b, lab, *, subdomains=False):
                    'individual Firefox confirmation')
         require('before removal' in text and 'after removal' in text and parent in text, 'Missing route preview')
     review()
-    choose(b,'Cancel')
+    press_dialog(b,'Cancel')
+    until(lambda: ui(b,"!document.querySelector('dialog[open]') || !!document.querySelector('#cleanup-review')"),
+          'return from confirmation')
+    require(ui(b,"!!document.querySelector('dialog[open] #cleanup-review') && !reviewCloses && "
+                 "document.activeElement.dataset.nativeReview===%s" % json.dumps(child)),
+            'IMPORT-008 cancel should return to the same row without closing the review')
     require(native_entries(b)==original,'Cancelled confirmation changed Firefox')
     review()
-    choose(b,'Remove rule')
+    press_dialog(b,'Remove rule')
+    until(lambda: ui(b,"document.querySelector('dialog[open] #cleanup-review')?.innerText.includes("
+                        "'No more rules to review in this view') && document.activeElement.textContent==='Close'"),
+          'empty review stays open')
+    require(ui(b, "!reviewCloses && !document.querySelector('[data-firefox-site]')"),
+            'Review closed or underlying filtered table stayed stale')
+    choose(b,'Close')
     require(native_entries(b)==[e for e in original if e['site']!=child], 'Unexpected native deletion')
     require(state(b)['settings']==opened['settings'], 'Firefox review changed local rules')
     actual=b.message(op='test',input=dict(url='https://'+child+'/',sourceId='firefox-default'))['routes'][0]
@@ -462,6 +542,8 @@ def review_firefox(b, lab, *, subdomains=False):
             'Unexpected Firefox coverage after removal')
     print('PASS: filtered Firefox review, separate UMAC coverage, individual cancellation and removal, parent scope',
           'subdomains' if subdomains else 'exact')
+    continue_review(b,parent,target)
+    require(state(b)['settings']==opened['settings'], 'Repeated removals changed UMAC rules')
 
 
 def subdomain_trial(args):

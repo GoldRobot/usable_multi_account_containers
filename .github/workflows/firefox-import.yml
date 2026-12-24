@@ -2,7 +2,7 @@ name: Firefox assignment import
 
 on:
   push:
-    branches: ['spec/import-firefox-assignments', 'spec/unified-assignments', 'spec/assignment-cleanup', master]
+    branches: ['spec/import-firefox-assignments', 'spec/unified-assignments', 'spec/assignment-cleanup', 'spec/keep-redundant-review-open', master]
     paths:
       - 'src/**'
       - 'tests/browser/firefox_import.py'
@@ -45,18 +45,18 @@ jobs:
         with:
           firefox-version: ${{ matrix.firefox }}
       - run: python -m pip install websockets==16.0
-      - name: Use signed 0.2.5 for its exact source tree, otherwise test the candidate
+      - name: Use signed 0.2.6 for its exact source tree, otherwise test the candidate
         id: package
         shell: bash
         run: |
           set -euo pipefail
           tree=$(git rev-parse HEAD:src)
           echo "Extension source tree $tree"
-          # v0.2.5, commit 8dc11243a9494bbc3daca9e2e94cbda959df70f4
-          if [[ "$tree" == 2932811fc075803ef8df0f0e889c56de6a78909b ]]; then
+          # v0.2.6, commit 081bd1c272d47e45bbba184a97c0da26b59ada32
+          if [[ "$tree" == 09a543776013c4cae052d6d394fd87a5f8ce481c ]]; then
             curl --retry 4 -fsSL --proto '=https' --max-time 60 \
-              https://github.com/GoldRobot/usable_multi_account_containers/releases/download/v0.2.5/umac-0.2.5.xpi -o baseline.xpi
-            echo "7cc70bf8dd68044dcafeae6b7279854fa977a133def00d9abfaf84c7628fdf19  baseline.xpi" | sha256sum --check
+              https://github.com/GoldRobot/usable_multi_account_containers/releases/download/v0.2.6/umac-0.2.6.xpi -o baseline.xpi
+            echo "c168c3985852c17bdf0f59f45231e4f04e7f5f1c3ef98511be4b8954fd7d6b62  baseline.xpi" | sha256sum --check
             echo 'addon=baseline.xpi' >> "$GITHUB_OUTPUT"
           else
             echo 'addon=src' >> "$GITHUB_OUTPUT"

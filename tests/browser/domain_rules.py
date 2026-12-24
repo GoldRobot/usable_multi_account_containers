@@ -209,6 +209,56 @@ def trial(b, lab, args):
     require(state(b)['settings']['assignments']==s['assignments'],'Cancel modified assignments')
     click('#review-redundant')
     wait("$('#cleanup-review')")
+    js("window.closedReviews=0; $('dialog').addEventListener('close',()=>closedReviews++)")
+    click('dialog [data-child="'+media+'"]')
+    wait("!$('dialog [type=submit]').disabled")
+    click('dialog [type=submit]')
+    wait("!$('dialog').open || document.querySelectorAll('dialog [data-child]').length===1")
+    require(js("""return !!$('dialog[open] #cleanup-review') && !closedReviews &&
+        document.activeElement.dataset.child===%s && !$('dialog input:checked') &&
+        $('dialog [type=submit]').disabled && $('dialog [data-parent]').dataset.parent===%s""" %
+        (json.dumps(child),json.dumps(parent))), 'SET-007 keep review open, focus the child and update its parent')
+    require(state(b)['settings']['assignments']==[r for r in s['assignments'] if r['host']!=media],
+            'Only the checked parent should have been removed')
+    click('dialog [data-child="'+child+'"]')
+    wait("!$('dialog [type=submit]').disabled")
+    # Fail the list reload after the actual verified write. A refresh must never repeat it.
+    js("""const send=browser.runtime.sendMessage.bind(browser.runtime);
+        window.writes=0;
+        browser.runtime.sendMessage=async (m,...rest)=>{
+            if(m.op==='cleanupApply') writes++;
+            if(m.op==='cleanupPreview' && writes && !window.failedOnce){
+                window.failedOnce=true;
+                return {error:'Synthetic review failure'};
+            }
+            return send(m,...rest);
+        }""")
+    click('dialog [type=submit]')
+    wait("$('dialog[open] #edit-error:not([hidden])')?.innerText.includes('Synthetic review failure')")
+    require(js("return /saved|removed/i.test($('#edit-error').innerText) && writes===1"),
+            'A failed refresh must distinguish the successful save')
+    js("[...document.querySelectorAll('dialog button')].find(n=>n.textContent==='Refresh').click()")
+
+    def finish_review():
+        wait("""$('dialog[open] #cleanup-review')?.innerText.includes('No more rules to review in this view')
+             && document.activeElement.textContent==='Close'""")
+        require(js("return !$('dialog [data-child]') && $('[name=search]').value==='media.'"),
+                'Expected empty filtered review')
+        js("document.activeElement.click()")
+        wait("!$('dialog').open")
+
+    finish_review()
+    expected=[r for r in s['assignments'] if r['host'] not in (child,media)]
+    require(js('return writes')==1 and state(b)['settings']['assignments']==expected,
+            'Refresh repeated a removal or changed the wrong rule')
+    print('PASS: consecutive UMAC removals, fresh parent, focus, failed refresh without replay and explicit Close')
+
+    # Restore the fixture to keep the independent two-rule batch and backup checks.
+    b.message(op='save',revision=state(b)['revision'],settings=s)
+    settings()
+    fill('[name=search]', 'media.')
+    click('#review-redundant')
+    wait("$('#cleanup-review')")
     for host in (child,media):
         click('dialog [data-child="'+host+'"]')
     wait("!$('dialog [type=submit]').disabled && $('dialog [type=submit]').textContent.includes('2')")
@@ -216,8 +266,7 @@ def trial(b, lab, args):
         && document.querySelectorAll('dialog [data-parent]').length===2 && $('dialog').innerText.includes('Test A')""" %
                json.dumps(parent)), 'Surviving parent and route preview')
     click('dialog [type=submit]')
-    wait("!$('dialog').open")
-    expected=[r for r in s['assignments'] if r['host'] not in (child,media)]
+    finish_review()
     require(state(b)['settings']['assignments']==expected, 'Changed hidden row, survivor or exception')
     require(js("return $('[name=search]').value")== 'media.', 'Filter lost')
     backup=b.message(op='export')['backup']

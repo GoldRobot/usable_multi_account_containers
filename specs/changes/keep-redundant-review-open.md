@@ -1,6 +1,8 @@
 # Keep Review redundant rules open
 
-**Status** · Proposed on 2026-12-25. Awaiting approval.
+**Status** · Approved for 0.2.7 on 2026-12-25.
+
+**Owner decision** · Keep the review open for both sources, including when the last match is removed. Keep Firefox confirmation individual.
 
 **Requirements** · [SET-007](../settings.md#set-007-reviewed-removal-of-redundant-assignments) and [IMPORT-008](../firefox-import.md#import-008-review-firefox-coverage). Preserve [IMPORT-003](../firefox-import.md#import-003-local-removal) and [Sync](../sync.md).
 
@@ -10,7 +12,7 @@ Reviewing several Firefox rules takes a series of trips back to the assignments 
 
 Keep **Review redundant rules** open until the user chooses **Close** or presses Escape in the list. Keep the current source, search and filters. Preserve the position in the list when rows disappear. Do not change **Clean up www.**, the ordinary assignments table actions or the eligibility rules.
 
-## Proposed interaction
+## Agreed interaction
 
 - **Firefox** · **Review removal…** shows the existing one-site confirmation inside the same window, including the route previews and local removal warning. **Cancel** or Escape returns to that row. **Remove rule** removes only that site after the existing live checks. Never offer bulk removal of Firefox originals.
 - **UMAC** · **Remove selected** applies only the checked rules in one verified save. Keep Firefox actions unavailable while a UMAC selection is pending. Clear the selection after success. No other rule becomes selected automatically.
@@ -32,6 +34,7 @@ Keep **Review redundant rules** open until the user chooses **Close** or presses
 
 1. Reproduce the closure in the [domain trial](../../tests/browser/domain_rules.py) and [Firefox review trial](../../tests/browser/firefox_import.py). Exercise two consecutive removals without reopening, mixed sources, scrolling, keyboard focus, cancellation, stale data and the final empty state.
 2. Keep the review and confirmation inside the existing Settings dialog. Refresh from the verified state and request a fresh preview for each new action. Retain the single-use checks and existing failure handling. Leave unrelated editors unchanged.
-3. On approval, update the current requirements and user guide. Run the unit suites and disposable Firefox trials on Linux and Windows, including native parent coverage on Nightly.
+3. Update the current requirements and user guide. Run the unit suites and disposable Firefox trials on Linux and Windows, including native parent coverage on Nightly.
+4. Recheck the merged commit. Follow [REL-001 through REL-003](../releases.md) for signing, installation, file upgrade and automatic updates from 0.2.6. Verify both rule states on both systems after restart.
 
 No new permissions, saved preferences, migration or backup changes. UMAC removals follow existing Sync settings. Firefox originals stay local and cannot be restored from a UMAC backup.
