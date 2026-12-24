@@ -44,7 +44,7 @@ Remember a failed GET destination in memory for its tab, even if Firefox display
 
 **Given** parallel links to one host through proxy A, **when** two connections keep failing and the user retries one successfully, **then** the same tab loads through A, its warning clears and the other failed tab still offers its own retry. If A is offline, neither attempt may reach the destination through the browser's default route.
 
-Checks · [NET-005 one failed page](../tests/request-failure.test.js) · [NET-005 only a successful](../tests/request-failure.test.js) · [NET-005 aborted loads](../tests/request-failure.test.js) · [NET-005 a required proxy](../tests/request-failure.test.js) · [NET-005 diagnostic codes](../tests/request-failure.test.js) · [trial](../tests/browser/page_failure.py)
+Checks · [NET-005 one failed page](../tests/request-failure.test.js) · [NET-005 only a successful](../tests/request-failure.test.js) · [NET-005 aborted loads](../tests/request-failure.test.js) · [NET-005 a required proxy](../tests/request-failure.test.js) · [NET-005 Firefox error page](../tests/request-failure.test.js) · [NET-005 failure expires](../tests/request-failure.test.js) · [NET-005 diagnostic codes](../tests/request-failure.test.js) · [trial](../tests/browser/page_failure.py)
 
 ## Limits of the evidence
 

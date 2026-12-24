@@ -145,6 +145,48 @@ test('NET-005 a required proxy cannot silently change or disappear before or dur
   }
 });
 
+test('NET-005 Firefox error page can reset the badge after reporting the failure',async()=>{
+  const {request,begin,fail,api,badge,current,tabs,retry,done,title}=await fixture();
+  const d=request(1,'error-page');
+  begin(d);fail(d);
+  const first=await current();
+  const tab=tabs.get(1);
+  tab.url=d.url;
+  for (const change of [{url:d.url},{status:'complete'}]) {
+    badge.delete(1);
+    title.delete(1);
+    api.tabs.onUpdated.fire(1,change,tab);
+    assert.equal(badge.get(1),'!');
+    assert.match(title.get(1),/NS_ERROR_NET_RESET/);
+    assert.equal((await current()).token,first.token);
+  }
+  const next=request(1,'after');
+  begin(next);done(next);
+  api.tabs.onUpdated.fire(1,{status:'complete'},tab);
+  assert.equal(badge.get(1),'');
+  assert.ok((await retry(first)).error);
+});
+
+test('NET-005 failure expires on navigation outside the web and rolls back a rejected tab update',async()=>{
+  const {api,begin,request,fail,current,retry,actions,tabs}=await fixture();
+  const d=request(1,'unavailable');
+  begin(d);fail(d);
+  const first=await current();
+  const update=api.tabs.update;
+  api.tabs.update=async()=>{throw Error('Extension exception');};
+  assert.match((await retry(first)).error,/could not start/);
+  api.tabs.update=update;
+  assert.equal((await current()).canRetry,true);
+  const tab=tabs.get(1);
+  tab.url='about:preferences';
+  api.tabs.onUpdated.fire(1,{url:tab.url},tab);
+  assert.ok((await retry(first)).error);
+  assert.equal((await current()).url,undefined);
+  const next=request(1,'later');
+  begin(next);
+  assert.deepEqual(actions,[]);
+});
+
 test('NET-005 diagnostic codes distinguish failures and exclude arbitrary error text',async()=>{
   const {request,begin,fail,current}=await fixture();
   for (const [code,description] of [

@@ -131,18 +131,22 @@ def trial(b, lab, args):
         report(offline, 'proxy-offline')
         return
     current = state(tab)
-    print('CONTROL: failed tab', error(tab), current.get('notice'), 'retry', current.get('canRetry'))
-    require(error(tab) in current.get('notice', '') and current.get('canRetry') and badge(tab) == '!',
+    print('CONTROL: failed tab', error(tab), current.get('notice'), 'retry', current.get('canRetry'),
+          'badge', repr(badge(tab)))
+    require(error(tab) in current.get('notice', '') and current.get('canRetry'),
             'Missing Firefox code or retry')
+    until(lambda: badge(tab) == '!', 'failed tab badge')
     require(current.get('url') == lab.url('a', 'drop-one'), 'Lost failed URL')
     ui('browser.tabs.update(%s,{active:true}).then(()=>true)' % tab)
     ui('browser.browserAction.openPopup().then(()=>true)')
     until(lambda: popup("!!$('#retry') && !$('#retry').disabled"), 'Retry in toolbar')
     require(error(tab) in popup("$('#content').innerText"), 'Firefox code not visible')
+    require(popup("$('.url').textContent") == lab.url('a', 'drop-one'), 'Wrong address in toolbar')
     lab.drop_paths.clear()
     count = len(hit('drop-one'))
     time.sleep(0.65)
     require(len(hit('drop-one')) == count, 'Unrequested retry')
+    require(badge(tab) == '!', 'Badge lost after displaying error page')
     popup("($('#retry').click(),true)")
     until(lambda: loaded(tab, 'drop-one') and not badge(tab), 'retry on A, cleared badge')
     require(len(hit('drop-one')) == count+1 and set(hit('drop-one')) == {'A'}, 'Retry route or count')

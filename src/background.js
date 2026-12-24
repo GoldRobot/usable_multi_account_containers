@@ -23,6 +23,9 @@ function notify(tabId,message,network=false) {
   if (tabId<0) return;
   if (message) notices.set(tabId,{message,network});
   else notices.delete(tabId);
+  showNotice(tabId,message);
+}
+function showNotice(tabId,message) {
   b.browserAction.setBadgeText({tabId,text:message?'!':''}).catch(()=>{});
   b.browserAction.setTitle({tabId,title:message || 'Usable Multi-Account Containers'}).catch(()=>{});
 }
@@ -337,10 +340,17 @@ b.tabs.onCreated.addListener(tab=>{engine.created(tab);moves.created(tab);});
 b.tabs.onUpdated.addListener((id,change,tab)=>{
   checkExisting(id,tab);
   const record=nav.get(id);
-  if (record?.failure && change.url && change.url.split('#')[0]!==record.input.url.split('#')[0] &&
-      !change.url.startsWith('about:neterror?') && !change.url.startsWith('about:certerror?')) {
-    nav.clear(id);
-    engine.disarm(id);
+  if (record?.failure && !record.failure.retrying) {
+    if (change.url && change.url.split('#')[0]!==record.input.url.split('#')[0] &&
+        !change.url.startsWith('about:neterror?') && !change.url.startsWith('about:certerror?')) {
+      nav.clear(id);
+      recovered(id);
+    } else if (change.url || change.status==='complete') {
+      // Firefox resets per-tab action properties when it displays an
+      // error page, sometimes after onErrorOccurred has set the badge.
+      const notice=notices.get(id);
+      if (notice?.network) showNotice(id,notice.message);
+    }
   }
   moves.updated(id,change,tab);
 },{properties:['url','status','pinned']});
