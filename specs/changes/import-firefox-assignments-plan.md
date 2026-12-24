@@ -44,4 +44,15 @@ All actions use fresh disposable profiles, synthetic data and controlled lab end
 
 ## Baseline evidence
 
-Run the new assertions against the unchanged 0.2.0 source and the signed package. Record failures separately from any setup failures. Later assertions requiring successful import can only run once the feature exists.
+[Test commit 5da454e](https://github.com/GoldRobot/usable_multi_account_containers/commit/5da454e7343d80be4f5569cdedbb26a9eaf5c345) uses the unchanged 0.2.0 extension source. Each Firefox job verified the signed XPI digest. The following failures are expected before implementation.
+
+| Platform | Node 24 | Firefox 162.0.2 with Multi-Account Containers 8.4.1 disabled | Two Firefox profiles |
+| --- | --- | --- | --- |
+| Ubuntu 24.04 | [196 passed, 24 failed](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51571964311/job/159392591871) | [Missing tester results and row controls](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51571964280/job/159392591073) | [No exact import action](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51571964280/job/159392591631) |
+| Windows Server 2025 | [196 passed, 24 failed](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51571964311/job/159392592437) | [Missing tester results and row controls](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51571964280/job/159392591683) | [No exact import action](https://github.com/GoldRobot/usable_multi_account_containers/actions/runs/51571964280/job/159392591465) |
+
+All 195 existing Node tests and the new Firefox priority control passed on each platform. Three new cases failed on missing structured or batch results. The other 21 stopped at the missing `nativePreview` command. No Node tests were skipped. The native jobs ran all ten Python unit tests successfully.
+
+The browser controls verified the actual proxy and tab, default and named downloads, and preservation of the original assignments after restart. With four stored hosts, the tester lacked separate sources and the list lacked the shared batch, buttons and colors. The paired profiles kept different Firefox targets for the same site. Delivery used a simulated relay of real sync keys. An earlier setup timeout was excluded. The harness now opens a fresh Settings document after creating the native entries.
+
+**Remaining verification** · Successful copies, conflict handling, later color changes, removal and sync of a copied rule still require implementation. Start with IMPORT-006 and rerun the same assertions unchanged.
