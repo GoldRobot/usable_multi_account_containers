@@ -422,8 +422,12 @@ def continue_review(b, parent, target):
         until(lambda: ui(b, '!!('+expr+')'), expr, 8)
 
     def escape():
+        ui(b, """(()=>{window.escapeEvents=[];
+            for(const type of ['keydown','keyup','cancel','close']) document.querySelector('dialog').addEventListener(type,
+                e=>escapeEvents.push([type,e.key,e.cancelable,e.defaultPrevented]),{once:true})})()""")
         b.call('input.performActions',context=b.ui,actions=[dict(type='key',id='keyboard',
                actions=[dict(type=k,value='\ue00c') for k in ('keyDown','keyUp')])])
+        print('CONTROL: Escape',ui(b,"[escapeEvents,document.hasFocus(),document.querySelector('dialog[open] form')?.id,document.activeElement.tagName]"),flush=True)
 
     def confirm(site):
         ui(b, """(()=>{const n=[...document.querySelectorAll('[data-native-review]')]
@@ -444,9 +448,9 @@ def continue_review(b, parent, target):
     wait("document.querySelectorAll('dialog [data-native-review]').length===12")
     order=ui(b,"[...document.querySelectorAll('dialog [data-native-review]')].map(n=>n.dataset.nativeReview)")
     confirm(order[7])
-    escape()
+    press_dialog(b,'Cancel')
     back_at(order[7])
-    require(native_entries(b)==original,'Escape deleted an entry')
+    require(native_entries(b)==original,'Cancel deleted an entry')
     for i in [7,8]:
         confirm(order[i])
         press_dialog(b, 'Remove rule')
@@ -460,6 +464,7 @@ def continue_review(b, parent, target):
     press_dialog(b,'Refresh')
     wait("document.querySelectorAll('dialog[open] [data-native-review]').length===9")
     require(native_entries(b)==changed,'Stale review removed a changed target')
+    print('PASS: consecutive Firefox removals, scroll, focus and refresh after stale target',flush=True)
     confirm(order[10])
     escape()
     back_at(order[10])
