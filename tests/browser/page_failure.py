@@ -71,6 +71,15 @@ def trial(b, lab, args):
             t.url===%s && t.cookieStoreId===%s && t.title===%s)""" %
                   (tab, json.dumps(lab.url('a', path)), json.dumps(store), json.dumps(endpoint)))
 
+    def recovered(tab, path):
+        # Firefox may reset the badge and mark a tab complete before dispatching
+        # webRequest.onCompleted. Check the actual completed request as well.
+        if not loaded(tab, path) or not ui('window.completed[%s]' % tab):
+            return False
+        current = state(tab)
+        return (current.get('url') == lab.url('a', path) and current.get('pending') is False and
+                not current.get('notice') and not current.get('canRetry') and not badge(tab))
+
     def popup(expr):
         return ui("""(()=>{
             const view=browser.extension.getViews({type:'popup'})[0];
@@ -83,9 +92,12 @@ def trial(b, lab, args):
     ui("""(()=>{
         window.errors={};
         window.attempts={};
+        window.completed={};
         browser.webRequest.onBeforeRequest.addListener(d=>{
             (attempts[d.tabId]??=[]).push(d.requestId);
         }, {urls:['<all_urls>'],types:['main_frame']});
+        browser.webRequest.onCompleted.addListener(d=>{completed[d.tabId]=d.requestId;},
+            {urls:['<all_urls>'],types:['main_frame']});
         browser.webRequest.onErrorOccurred.addListener(d=>{errors[d.tabId]=d.error;},
             {urls:['<all_urls>'],types:['main_frame']});
         return true;
@@ -95,6 +107,8 @@ def trial(b, lab, args):
         print('CONTROL:', path, 'server hits', hit(path), 'top-level request IDs',
               ui('window.attempts[%s]' % tab), 'error', error(tab))
 
+    warmup = new('warmup')
+    until(lambda: loaded(warmup, 'warmup'), 'healthy page through A')
     lab.drop_once.add('transient')
     single = new('transient')
     until(lambda: loaded(single, 'transient') or error(single), 'transient drop')
@@ -147,20 +161,20 @@ def trial(b, lab, args):
     time.sleep(0.65)
     require(len(hit('drop-one')) == count, 'Unrequested retry')
     require(badge(tab) == '!', 'Badge lost after displaying error page')
+    ui('delete window.errors[%s]' % tab)
     popup("($('#retry').click(),true)")
-    until(lambda: loaded(tab, 'drop-one') and not badge(tab), 'retry on A, cleared badge')
+    until(lambda: recovered(tab, 'drop-one'), 'retry completed on A, cleared notice and badge')
     require(len(hit('drop-one')) == count+1 and set(hit('drop-one')) == {'A'}, 'Retry route or count')
-    require(not state(tab).get('notice') and not state(tab).get('canRetry'), 'Old warning survived')
+    report(tab, 'drop-one')
     require(badge(sibling) == '!' and state(sibling).get('canRetry'), 'Other failure lost')
     print('PASS: Retry in the same tab, one GET through A, other warning untouched')
     ui('browser.tabs.update(%s,{url:%s}).then(()=>true)' % (sibling, json.dumps(lab.url('a', 'recovered'))))
-    until(lambda: loaded(sibling, 'recovered') and not badge(sibling), 'manual recovery')
-    require(not state(sibling).get('notice'), 'Manual navigation kept a warning')
+    until(lambda: recovered(sibling, 'recovered'), 'manual navigation completed, cleared notice and badge')
 
     # C and the direct origin are both reachable. A is now offline.
     lab.stop_proxy('A')
     offline = new('proxy-offline')
-    until(lambda: error(offline), 'offline proxy error')
+    until(lambda: error(offline) and state(offline).get('canRetry'), 'offline proxy error')
     report(offline, 'proxy-offline')
     failed = state(offline)
     require(failed.get('canRetry') and error(offline) in failed.get('notice', ''), 'Offline diagnostics')
