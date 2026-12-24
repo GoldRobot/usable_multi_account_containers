@@ -66,4 +66,4 @@ Share the [new rule preference](settings.md#set-008-default-for-new-rules) only 
 
 **Given** Work has different local IDs, **when** starring Work on the first computer, **then** the other marks its own Work. Clearing that star propagates in reverse. Competing choices require review.
 
-Checks · [SYNC-008 outgoing](../tests/default-assignment.test.js) · [SYNC-008 incoming](../tests/default-assignment.test.js) · [SYNC-008 concurrent](../tests/default-assignment.test.js) · [SYNC-008 reviewed](../tests/default-assignment.test.js) · [SYNC-008 starring](../tests/default-assignment.test.js) · [paired](../tests/browser/domain_rules.py)
+Checks · [SYNC-008 outgoing](../tests/default-assignment.test.js) · [SYNC-008 incoming](../tests/default-assignment.test.js) · [SYNC-008 concurrent](../tests/default-assignment.test.js) · [SYNC-008 reviewed](../tests/default-assignment.test.js) · [SYNC-008 starring](../tests/default-assignment.test.js) · [SYNC-008 missing](../tests/default-assignment.test.js) · [SYNC-008 opting out](../tests/default-assignment.test.js) · [paired](../tests/browser/domain_rules.py)

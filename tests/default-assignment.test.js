@@ -171,3 +171,50 @@ test('SYNC-008 starring a local-only container links it and honors read-only pau
   assert.ok(result.error);
   assert.equal((await h.state()).settings.assignmentDefault,'extra');
 });
+
+test('SYNC-008 missing local store stays unselected across restart without clearing the peer',async()=>{
+  const d=disk();
+  d.identities=d.identities.filter(c=>c.cookieStoreId!=='W');
+  d.identities.push({cookieStoreId:'different',name:'Work',color:'blue',icon:'circle'});
+  const h=await boot(d);
+  const updated=await h.deliver(packet(work));
+  assert.equal(updated.sync.status,'ready');
+  assert.equal(updated.settings.assignmentDefault,undefined);
+  assert.equal(updated.settings.containers.find(c=>c.id==='W').missing,true);
+  const restarted=await boot(d);
+  assert.equal((await restarted.state()).settings.assignmentDefault,undefined);
+  await restarted.save({keepOriginalTab:false});
+  assert.equal(d.sync['sync.head.pc'].assignmentDefault,work);
+  assert.deepEqual(d.removed,[]);
+});
+
+test('SYNC-008 opting out keeps later changes local and ignores an incoming clear',async()=>{
+  const h=await boot();
+  await star(h,'W');
+  const saved=structuredClone(h.d.sync);
+  await h.options('syncDisable');
+  await star(h,'P');
+  assert.deepEqual(h.d.sync,saved);
+  const result=await h.deliver(packet(null,3));
+  assert.equal(result.settings.assignmentDefault,'P');
+  assert.equal(result.sync.enabled,false);
+  assert.equal((await (await boot(h.d)).state()).settings.assignmentDefault,'P');
+});
+
+test('SET-008 a stronger local rule and Firefox priority survive a starred domain preview',async()=>{
+  const h=await boot(local());
+  await h.save({assignmentDefault:'W',assignments:[rule('login.example.org','P')]});
+  const preview=async()=>{
+    const {token,revision}=await h.message('current');
+    return h.message('plan',{token,command:{kind:'assign',mode:'domain',host:'example.org',
+      target:'W',useDefault:true,revision}});
+  };
+  assert.equal((await preview()).routes[0].target,'P');
+  await h.save({assignments:[]});
+  h.d.associations.push({site:'login.example.org',cookieStoreId:'P'});
+  h.api.contextualIdentities.onSiteAssociationChanged.fire({});
+  assert.ok((await preview()).routes[0].native);
+  assert.equal((await preview()).routes[0].target,'P');
+  assert.equal((await h.state()).settings.assignments.length,0);
+  assert.deepEqual(h.actions,[]);
+});

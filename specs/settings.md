@@ -68,4 +68,4 @@ Prefill new assignments and the toolbar, tab and link **Assign and reopen** prev
 
 **Given** Work is starred, **when** saving a new assignment to Personal, **then** the saved rule targets Personal and the next new rule starts in Work. A disabled assignment with the same host and mode still requires an explicit replacement.
 
-Checks · [SET-008 optional](../tests/default-assignment.test.js) · [SET-008 backup](../tests/default-assignment.test.js) · [SET-008 automatic](../tests/default-assignment.test.js) · [SET-008 tab](../tests/default-assignment.test.js) · [trial](../tests/browser/domain_rules.py) · [check_install](../tests/browser/signed_install.py)
+Checks · [SET-008 optional](../tests/default-assignment.test.js) · [SET-008 backup](../tests/default-assignment.test.js) · [SET-008 automatic](../tests/default-assignment.test.js) · [SET-008 tab](../tests/default-assignment.test.js) · [SET-008 a stronger](../tests/default-assignment.test.js) · [trial](../tests/browser/domain_rules.py) · [check_install](../tests/browser/signed_install.py)
