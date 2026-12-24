@@ -1,14 +1,14 @@
 import {network} from "../network.js";
 import {syncPanel} from "./sync.js";
-import {firefoxList} from "./firefox-import.js";
+import {firefoxRows,conflicts,removal,importSummary} from "./firefox-import.js";
 import {$, el, div, row, strong, note, button, field, input, check, select, ruleMode, call, status, result} from "./common.js";
 import {DEFAULT, modes, modeName, named, targets, nameOf, profileOf, users,
-        credentialNeeded, searchRules, patchRules, profileFromFields} from "./model.js";
+        credentialNeeded, assignmentRows, searchRules, patchRules, profileFromFields} from "./model.js";
 
 $("#extension-version").textContent = "Version " + browser.runtime.getManifest().version;
 
 let state, settings, busy = false;
-let list = "assignments";
+let list = "assignments", source = "both";
 const pages = {rules, containers, profiles, tester, backup, sync:()=>syncPanel(state,change)};
 const content = $("#content"), dialog = $("#editor");
 const submit = (label, cls="primary") => el("button",{type:"submit",class:cls},label);
@@ -29,7 +29,7 @@ function render() {
   content.replaceChildren(pages[page]());
   if (state.sync?.readOnly && !["sync","tester"].includes(page)) {
     for (const node of content.querySelectorAll("input,select,button")) {
-      if (!["export-settings","export-recovery"].includes(node.id)) node.disabled=true;
+      if (!["export-settings","export-recovery"].includes(node.id) && !node.closest(".filters,.views")) node.disabled=true;
     }
   }
   document.body.dataset.revision = state.revision;
@@ -64,7 +64,7 @@ async function change(op, payload, message=saved) {
     const next = await call(op,{revision:state.revision, ...payload});
     if (dialog.open) dialog.close();
     apply(next);
-    status(message);
+    status(typeof message==="function" ? message(next) : message);
   } catch (e) {
     status(e.message, true, dialog.open ? $("#edit-error") : $("#status"));
   } finally { busy = false; }
@@ -92,28 +92,33 @@ function edit(id, title, controls, label, action, cls="primary", cancelLabel="Ca
 dialog.oncancel = e => { if (busy) e.preventDefault(); };
 dialog.onclose = () => { if (!dialog.open) dialog.replaceChildren(); };
 
-async function reviewFirefox(entry,mode,describe) {
-  if (busy || dialog.open) return;
-  const snapshot=state;
+async function reviewFirefox(panel,sites,mode,bulk=false) {
+  if (busy || dialog.open || !panel.isConnected) return;
+  const removing=mode==="remove";
+  const request=removing ? {site:sites[0]} : {sites};
   try {
-    const p=await call("nativePreview",{site:entry.site,revision:snapshot.revision,mode});
+    busy=true;
+    const p=await call("nativePreview",{...request,revision:state.revision,mode});
+    busy=false;
     const skip=()=>call("nativeApply",{token:p.token,choice:"skip"}).catch(()=>{});
-    if (busy || dialog.open || state!==snapshot || list!=="assignments" ||
-        (location.hash && location.hash!=="#rules")) return skip();
-    const {title,controls,confirm,choice,cancel}=describe(p);
-    const message = mode==="remove" ? "Firefox rule removed on this computer." :
-      p.action==="same" ? "Already copied. No changes made." : "Assignment saved locally. Firefox kept its original rule.";
+    if (dialog.open || !panel.isConnected) return skip();
+    const review=removing ? removal(settings,state.associations.find(a=>a.site===p.site),p) :
+      conflicts(settings,p.items,bulk);
+    const applyCopies=replace=>change("nativeApply",{token:p.token,choice:"import",replace},importSummary);
+    if (!review) return applyCopies([]);
     let submitted=false;
-    edit("firefox-review",title,controls,confirm,async()=>{
-      if (submitted) throw Error("Close this dialog and review the current rule again.");
+    edit("firefox-review",review.title,review.controls,review.confirm,async()=>{
+      if (submitted) throw Error("Close this dialog and review the current list again.");
       submitted=true;
-      await change("nativeApply",{token:p.token,choice},message);
-    },mode==="remove"?"danger-fill":"primary",cancel);
+      if (removing) await change("nativeApply",{token:p.token,choice:"remove"},"Firefox rule removed on this computer.");
+      else await applyCopies(review.replacements());
+    },removing?"danger-fill":"primary",review.cancel);
     dialog.addEventListener("close",async()=>{
       if (!submitted) await skip();
       await refresh();
     },{once:true});
   } catch (e) {
+    busy=false;
     await refresh();
     status(e.message,true);
   }
@@ -141,59 +146,91 @@ function rules() {
     render();
   },id === list ? "selected" : "",{"aria-pressed":String(id === list)});
 
+  const sourceButton=(id,label)=>button(label,()=>{
+    source=id;
+    render();
+    browser.storage.local.set({assignmentSource:id}).catch(()=>status("Could not remember this view.",true));
+  },source===id ? "selected" : "",{"aria-pressed":String(source===id),"data-source":id});
   const search = input("search",filters.search,{type:"search",placeholder:"Search host or container",required:false,"aria-label":"Search rules"});
   const filter = (key,label,options) => select(key,[["",label], ...options],filters[key],{"aria-label":label});
   const toolbar = div("filters",search,filter("mode","All match types",modes),
     filter("status","All states",[["on","Enabled"],["off","Disabled"]]),
     assigning ? filter("target","All containers",targets(settings)) : null);
   const table = div("table");
-  const count = strong("");
-  const selection = new Set();
-  const modify = button("Edit selected",() => editMany(selection));
-  const remove = button("Delete selected",() => deleteRules(selection),"danger");
-  const bulk = div("row bulk",count,modify,remove);
+  const count = el("strong",{"aria-live":"polite"});
+  const selection = new Set(), sites = new Set();
+  const modify = button("",() => editMany(new Set(selection)),"",{id:"edit-umac"});
+  const remove = button("",() => deleteRules(new Set(selection)),"danger",{id:"delete-umac"});
+  const imports = assigning ? ["exact","domain"].map(mode=>button("",
+    ()=>reviewFirefox(table.querySelector("tbody"),[...sites],mode,true),"",{"data-import-mode":mode})) : [];
+  const bulk = div("row bulk",count,modify,remove,...imports);
+  const readOnly=state.sync.readOnly;
   const update = () => {
-    count.textContent = selection.size + " selected";
-    remove.disabled = modify.disabled = !selection.size;
+    const local=selection.size, native=sites.size;
+    count.textContent = assigning ? "Selected · "+local+" UMAC · "+native+" Firefox" : local+" selected";
+    modify.textContent="Edit UMAC ("+local+")";
+    remove.textContent="Delete UMAC ("+local+")";
+    remove.disabled = modify.disabled = readOnly || !local;
+    for (const btn of imports) {
+      const mode=btn.dataset.importMode==="exact" ? "exact" : "subdomain";
+      btn.textContent="Import selected as "+mode+" rules ("+native+" Firefox)";
+      btn.disabled=readOnly || !native;
+      btn.hidden=source==="umac" || !state.associations.length;
+    }
+    remove.hidden=modify.hidden=assigning && source==="firefox";
   };
 
   function show() {
     selection.clear();
+    sites.clear();
     update();
-    const rows = searchRules(settings,list,filters);
+    const rows = assigning ? assignmentRows(state,filters,source) : searchRules(settings,list,filters);
     if (!rows.length) {
-      table.replaceChildren(div("empty",strong(settings[list].length ? "No rules match these filters" : "No rules yet"),
-        note(settings[list].length ? "Change your search or filters." : "Add a hostname here without opening the site.")));
+      const any=settings[list].length || (assigning && state.associations.length);
+      table.replaceChildren(div("empty",strong(any ? "No rules match these filters" : "No rules yet"),
+        note(any ? "Change your search or filters." : "Add a hostname here without opening the site.")));
       return;
     }
-    const all = el("input",{type:"checkbox","aria-label":"Select all visible rules"});
+    const all = el("input",{type:"checkbox",disabled:readOnly,"aria-label":"Select all visible rules"});
     const body = el("tbody");
+    const firefox = assigning && source!=="umac" ? firefoxRows(state,
+      (sites,mode)=>reviewFirefox(body,sites,mode),refresh) : null;
+    const mark=(r,checked)=>{
+      const set=r.entry ? sites : selection;
+      const key=r.entry ? r.entry.site : r.id;
+      if (checked) set.add(key);
+      else set.delete(key);
+    };
     all.onchange = () => {
-      selection.clear();
-      if (all.checked) rows.forEach(r => selection.add(r.id));
+      rows.forEach(r=>mark(r,all.checked));
       for (const box of body.querySelectorAll("input")) box.checked = all.checked;
       update();
     };
     for (const r of rows) {
-      const box = el("input",{type:"checkbox","aria-label":"Select "+r.host});
+      const box = el("input",{type:"checkbox",disabled:readOnly,"aria-label":"Select "+(r.entry?"Firefox ":"UMAC ")+r.host+" "+modeName(r.mode)});
       box.onchange = () => {
-        if (box.checked) selection.add(r.id);
-        else selection.delete(r.id);
-        all.indeterminate = selection.size > 0 && selection.size < rows.length;
-        all.checked = selection.size === rows.length;
+        mark(r,box.checked);
+        const size=selection.size+sites.size;
+        all.indeterminate = size > 0 && size < rows.length;
+        all.checked = size === rows.length;
         update();
       };
+      if (r.entry) {
+        body.append(firefox.render(r,box));
+        continue;
+      }
       const blocked = assigning && network(settings, r.target).blocked;
       const toggle = button(r.enabled ? "Enabled" : "Disabled", () =>
         save({[list]:patchRules(settings[list],new Set([r.id]),{enabled:!r.enabled})}),
-        r.enabled ? "pill" : "pill muted",{"aria-pressed":String(r.enabled),title:"Toggle "+r.host});
-      const cells = [box,div("host",strong(r.host),div("note",modeName(r.mode)))];
+        r.enabled ? "pill" : "pill muted",{disabled:readOnly,"aria-pressed":String(r.enabled),title:"Toggle "+r.host});
+      const cells = [box,div("host",strong(r.host),div("note",(assigning?"UMAC · ":"")+modeName(r.mode)))];
       if (assigning) cells.push(div(blocked ? "blocked" : "", nameOf(settings,r.target),blocked ? " · blocked" : ""));
-      cells.push(toggle,row(button("Edit",()=>editRule(r)),button("Delete",()=>deleteRules(new Set([r.id])),"danger")));
-      body.append(el("tr",{},cells.map(node => el("td",{},node))));
+      cells.push(toggle,row(button("Edit",()=>editRule(r),"",{disabled:readOnly}),button("Delete",()=>deleteRules(new Set([r.id])),"danger",{disabled:readOnly})));
+      body.append(el("tr",{"data-umac-id":r.id},cells.map(node => el("td",{},node))));
     }
-    const headers = [all,"Hostname",...(assigning ? ["Destination"] : []),"State","Actions"];
+    const headers = [all,"Hostname",...(assigning ? ["Destination","State / match"] : ["State"]),"Actions"];
     table.replaceChildren(el("table",{},el("thead",{},el("tr",{},headers.map(h=>el("th",{scope:"col"},h)))),body));
+    firefox?.check(body);
   }
   toolbar.oninput = e => {
     filters[e.target.name] = e.target.value;
@@ -207,12 +244,12 @@ function rules() {
       "Keep the page and its Back history. Turn off to close it once the new page opens. Downloads keep the original page either way."),
     tabPreference("keepEmptyDestinationTabs","keep-empty-destination-tabs","Keep empty destination tabs open",
       "Keep a blank destination after a download or blocked installation. Turn off to close unused background tabs. The active tab always stays open."),
-    row(switchList("assignments","Assignments"),switchList("inheritance","Inheritance"),
-      assigning && state.associations.length ? button("Firefox assignments · "+state.associations.length,
-        ()=>$("#firefox-title").focus()) : null),
-    note(assigning ? "Choose a named container or an explicit No Container exception." :
+    div("row views",switchList("assignments","Assignments"),switchList("inheritance","Inheritance")),
+    assigning ? el("div",{class:"row views",role:"group","aria-label":"Assignment source"},
+      sourceButton("both","Both"),sourceButton("umac","UMAC"),sourceButton("firefox","Firefox")) : null,
+    note(assigning ? "Copying keeps Firefox rules and their priority. Green means a saved UMAC rule matches, even if disabled or assigned elsewhere. Yellow means no UMAC match." :
       "Keep the named source container for matching destinations, including links, redirects and typed addresses. Without a named source, the local assignment or No Container applies."),
-    toolbar,bulk,table,assigning ? firefoxList(state,reviewFirefox,refresh) : null);
+    toolbar,bulk,table);
 }
 
 function editRule(old) {
@@ -473,6 +510,8 @@ function backup() {
 if (browser.extension?.inIncognitoContext) {
   document.body.replaceChildren("Private windows are excluded.");
 } else {
+  const preference=await browser.storage.local.get("assignmentSource").catch(()=>({}));
+  if (["umac","firefox"].includes(preference.assignmentSource)) source=preference.assignmentSource;
   window.addEventListener("hashchange",()=>{
     if (dialog.open) dialog.close();
     if (state) { status(); render(); }

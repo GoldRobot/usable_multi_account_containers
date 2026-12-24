@@ -210,8 +210,8 @@ async function dispatch(m,sender) {
     if (sender.url.split(/[?#]/)[0]!==b.runtime.getURL('ui/options.html'))
       throw Error('Review Firefox assignments in Settings.');
     if (m.op==='nativePreview') return importer.preview(m);
-    await importer.apply(m);
-    return state();
+    const report=await importer.apply(m);
+    return {...state(),report};
   }
   if (['identity','save','restore','undo'].includes(m.op)) shared.writable();
   if (['identity','save','restore'].includes(m.op) && m.revision!==model.revision)

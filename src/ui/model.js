@@ -1,4 +1,5 @@
 // Display logic only. Decisions, including previews, come from the background.
+import {normalizeHost} from "../routing.js";
 export const DEFAULT = "firefox-default";
 export const modes = [["exact", "Exact host"], ["domain", "Domain and subdomains"]];
 export const modeName = id => modes.find(([v]) => v === id)?.[1];
@@ -61,13 +62,31 @@ export function routeDetails(s, r, matches) {
   return text;
 }
 
-export function searchRules(s, list, filters) {
-  return s[list].filter(row =>
+function filterRows(s, rows, filters) {
+  const search=filters.search.trim().toLowerCase();
+  return rows.filter(row =>
     (!filters.mode || filters.mode === row.mode) &&
     (!filters.status || filters.status === (row.enabled ? "on" : "off")) &&
     (!filters.target || filters.target === row.target) &&
     [row.host, row.target && nameOf(s, row.target)].some(t =>
-      t?.toLowerCase().includes(filters.search.trim().toLowerCase())));
+      t?.toLowerCase().includes(search)));
+}
+
+export function searchRules(s, list, filters) {
+  return filterRows(s,s[list],filters);
+}
+
+export function assignmentRows({settings,associations}, filters, source) {
+  const rows=source==="firefox" ? [] : [...settings.assignments];
+  if (source!=="umac") for (const entry of associations) {
+    let host;
+    try { host=normalizeHost(entry.site); } catch { /* Keep invalid rows visible with an explanation. */ }
+    rows.push({entry,host:host ?? entry.site,invalid:!host,target:entry.cookieStoreId,
+      enabled:true,mode:entry.includeSubdomains?"domain":"exact"});
+  }
+  return filterRows(settings,rows,filters).sort((a,b)=>
+    a.host.localeCompare(b.host) || Number(!!b.entry)-Number(!!a.entry) ||
+    Number(a.mode==="domain")-Number(b.mode==="domain"));
 }
 
 export function patchRules(rows, ids, patch) {
