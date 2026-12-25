@@ -1,0 +1,144 @@
+name: Verify Windows startup changes with signed releases
+on:
+  push:
+    branches: ['checks/windows-startup-9208aa3d']
+permissions:
+  contents: read
+
+# Verification only. Use the already published XPIs and the unmodified public update tests.
+env:
+  TAG: v0.2.8
+
+jobs:
+  install:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
+        id: firefox
+        with:
+          firefox-version: latest
+      - name: Retrieve the existing signed release
+        shell: bash
+        run: |
+          mkdir -p signed
+          curl --retry 4 -fsSL --proto '=https' --max-time 60 \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.2.8/umac-0.2.8.xpi" -o signed/umac-0.2.8.xpi
+      - name: Require a genuine signed install, restart and preserved test assignment
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+          EXPECTED: e6eee84be56aec6ce7d2095b07f56b547e96c917ca7a021eb1e45f754b76ba28
+        run: |
+          file="signed/umac-${TAG#v}.xpi"
+          echo "$EXPECTED  $file" | sha256sum --check
+          python -m pip install websockets==16.0
+          python tests/browser/signed_install.py --firefox "$FIREFOX" --addon "$file"
+      - name: Check the toolbar on the signed installation
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: python -u tests/browser/popup_loading.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
+      - name: Check URL entry, the default, both UMAC reviews and Sync in the signed installation
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: python -u tests/browser/domain_rules.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
+      - name: Check signed downloads and middle-clicks on assigned bookmarks
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: |
+          python tests/browser/downloads.py --firefox "$FIREFOX" --signed --addon "signed/umac-${TAG#v}.xpi"
+          python -u tests/browser/bookmark_handoff.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
+      - name: Check both directions of settings sync with the signed extension
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: |
+          python -u tests/browser/settings_sync.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
+          python -u tests/browser/sync_pair.py --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
+      - name: Check unified assignments, Firefox priority and bulk imports with the signed extension
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: |
+          set -euo pipefail
+          curl --retry 4 -fsSL --proto '=https' --max-time 60 \
+            https://addons.mozilla.org/firefox/downloads/file/5272233/multi_account_containers-8.4.1.xpi -o mac.xpi
+          python -u tests/browser/firefox_import.py --case native --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi" --mac mac.xpi
+          python -u tests/browser/firefox_import.py --case pair --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
+      - name: Fetch and verify the previous signed release for an in-place file upgrade
+        shell: bash
+        run: |
+          curl --retry 4 -fsSL --proto '=https' --max-time 60 \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.2.7/umac-0.2.7.xpi" -o previous.xpi
+          echo "86861573abc524a6cc46d0b6c8151eb6f9f0b3b42788b04f485d390113b911b1  previous.xpi" | sha256sum --check
+      - name: Verify typed addresses, links, redirects and no implicit same-site retention after file upgrade
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: |
+          python tests/browser/address.py --firefox "$FIREFOX" --local-dns --rules \
+            --upgrade-from previous.xpi --addon "signed/umac-${TAG#v}.xpi"
+      - name: Set up Firefox Nightly for native subdomain coverage
+        uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
+        id: nightly
+        with:
+          firefox-version: latest-nightly
+      - name: Verify native parent scope and individual review with the signed extension
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.nightly.outputs.firefox-path }}
+        run: python -u tests/browser/firefox_import.py --case subdomains --firefox "$FIREFOX" --addon "signed/umac-${TAG#v}.xpi"
+
+  priority:
+    uses: ./.github/workflows/firefox-priority.yml
+    with:
+      tag: v0.2.8
+      artifact: ''
+      digest: e6eee84be56aec6ce7d2095b07f56b547e96c917ca7a021eb1e45f754b76ba28
+
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        state: [enabled, inactive]
+    uses: ./.github/workflows/firefox-upgrade.yml
+    with:
+      previous: v0.2.7
+      target: v0.2.8
+      rule: ${{ matrix.state }}
+
+
+  smoke:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install websockets==16.0
+      - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
+        id: firefox
+        with:
+          firefox-version: latest
+      - name: Exercise one block of eight pairs in the manual comparison
+        shell: bash
+        env:
+          WORKER: '1'
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+        run: python -u tests/browser/startup_comparison.py --firefox "$FIREFOX" --worker "$WORKER" --pairs 8
