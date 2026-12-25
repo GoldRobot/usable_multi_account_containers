@@ -10,7 +10,7 @@ jobs:
   observe:
     if: ${{ !github.event.deleted }}
     runs-on: windows-2025
-    timeout-minutes: 7
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -29,7 +29,7 @@ jobs:
         id: firefox
         with:
           firefox-version: latest
-      - name: Compare working and missing IDs during normal startup in 32 fresh profiles
+      - name: Compare Windows startup with discarded output and temporary output in 32 pairs
         shell: bash
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}

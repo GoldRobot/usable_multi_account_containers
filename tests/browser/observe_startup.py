@@ -61,10 +61,10 @@ def inspect_window(browser):
     return result
 
 
-def observe(index):
+def observe(index, output):
     start = time.perf_counter()
     attempts = []
-    record = dict(index=index, attempts=attempts)
+    record = dict(index=index, output=output, attempts=attempts)
     args = SimpleNamespace(firefox=Path(os.environ["FIREFOX"]), case="inherit",
                            addon=Path("src").resolve(), protocol="http", headed=False,
                            doh=False, default_c=False, no_speculation=False)
@@ -73,9 +73,13 @@ def observe(index):
 
     def capture(*args, **kwargs):
         # Keep browser output private. Only count fixed categories per process.
-        stream = tempfile.TemporaryFile()
-        streams.append(stream)
-        kwargs.update(stdout=stream, stderr=stream)
+        if output == "file":
+            stream = tempfile.TemporaryFile()
+            streams.append(stream)
+            kwargs.update(stdout=stream, stderr=stream)
+        else:
+            require(kwargs["stdout"] == kwargs["stderr"] == firefox.subprocess.DEVNULL,
+                    "Expected the standard disposable launch settings")
         return popen(*args, **kwargs)
 
     def now():
@@ -126,17 +130,18 @@ def observe(index):
 
 def main():
     require(os.name == "nt", "Windows only")
-    limit = time.perf_counter() + 260
+    limit = time.perf_counter() + 390
     failures = 0
     launches = 0
-    for i in range(32):
-        if time.perf_counter() > limit or failures >= 3 or launches >= 40:
+    # Balanced order within each block. Keep the two-second pause for both.
+    for i in range(64):
+        if time.perf_counter() > limit or failures >= 3 or launches >= 76:
             sys.exit("Stopping at the investigation bound")
-        row = observe(i + 1)
+        row = observe(i + 1, ('discard', 'file', 'file', 'discard')[i % 4])
         launches += len(row["attempts"])
         if "error" in row or not row.get("usable") or not row.get("stable"):
             failures += 1
-    print("32 profiles,", launches, "processes,", failures, "failed usability or startup checks")
+    print("64 profiles,", launches, "processes,", failures, "failed usability or startup checks")
     sys.exit(int(failures != 0))
 
 
