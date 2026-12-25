@@ -295,11 +295,20 @@ def browser_process(firefox, profile, addon_uuid, *, lab=None, headed=False, res
 
             with startup_report(attempt, restart) as report:
                 port_file.unlink(missing_ok=True)
-                proc = subprocess.Popen(command + ["about:blank"],
-                                        env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS":"1"},
-                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                stack.callback(stop)
-                report["stage"] = "port"
+                env = {**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"}
+                with contextlib.ExitStack() as streams:
+                    stdout = stderr = subprocess.DEVNULL
+                    if windows:
+                        # NUL correlated with sandboxed child launch failures on Windows.
+                        # Close our handles after spawn and remove the files after Firefox exits.
+                        output = stack.enter_context(disposable_directory())
+                        stdout = streams.enter_context((output / "stdout").open("xb"))
+                        stderr = streams.enter_context((output / "stderr").open("xb"))
+                        env.pop("MOZ_LOG", None)
+                        env.pop("MOZ_LOG_FILE", None)
+                    proc = subprocess.Popen(command + ["about:blank"], env=env, stdout=stdout, stderr=stderr)
+                    stack.callback(stop)
+                    report["stage"] = "port"
                 port = until(debug_port, "WebDriver BiDi server", 35)
                 if windows:
                     windows_startup_pause()

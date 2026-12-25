@@ -3,6 +3,7 @@ from contextlib import nullcontext, redirect_stderr
 from io import StringIO
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -32,6 +33,7 @@ class Launch:
         self.chrome = []
         self.observation = None
         self.connection_error = None
+        self.environ = {}
         self.output = StringIO()
         self.now = 0
         self.bodies = 0
@@ -94,7 +96,7 @@ class Launch:
 
     def run(self, *, windows=True, restart=False, failure=None):
         clock = SimpleNamespace(monotonic=lambda: self.now, sleep=self.sleep)
-        system = SimpleNamespace(name="nt" if windows else "posix", environ={})
+        system = SimpleNamespace(name="nt" if windows else "posix", environ=self.environ)
         read = Path.read_bytes
 
         def port(path):
@@ -126,6 +128,79 @@ class Launch:
 
 
 class StartupTests(unittest.TestCase):
+    def watch_windows_output(self, trial, *, fail_spawn=False):
+        trial.environ = {"MOZ_LOG": "private", "MOZ_LOG_FILE": "private", "KEEP": "yes"}
+        start, connect = trial.start, trial.connect
+        streams = []
+
+        def capture(command, **options):
+            profile = Path(command[command.index("--profile") + 1])
+            out, err = options["stdout"], options["stderr"]
+            self.assertNotEqual(out, subprocess.DEVNULL)
+            self.assertNotEqual(err, subprocess.DEVNULL)
+            self.assertFalse(Path(out.name).samefile(err.name))
+            self.assertEqual(options["env"], {"KEEP": "yes", "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
+            self.assertNotIn("stdin", options)
+            for previous in streams:
+                self.assertFalse(Path(previous.name).exists())
+            for stream in (out, err):
+                self.assertFalse(Path(stream.name).is_relative_to(profile))
+                stream.write(b"private Firefox output")
+                streams.append(stream)
+            if fail_spawn:
+                raise OSError("private spawn error")
+            return start(command, **options)
+
+        def connected(*args, **kwargs):
+            for stream in streams[-2:]:
+                self.assertTrue(stream.closed)
+                self.assertTrue(Path(stream.name).is_file())
+            return connect(*args, **kwargs)
+
+        trial.start, trial.connect = capture, connected
+        return streams
+
+    def check_output_removed(self, trial, streams, attempts):
+        self.assertEqual(len(streams), 2 * attempts)
+        for stream in streams:
+            self.assertTrue(stream.closed)
+            self.assertFalse(Path(stream.name).exists())
+        self.assertNotIn("private", trial.output.getvalue())
+        self.assertEqual(trial.environ["MOZ_LOG"], "private")
+
+    def test_windows_output_is_disposable_per_process(self):
+        for restart in (False, True):
+            with self.subTest(restart=restart):
+                trial = Launch() if restart else Launch(NULL, recover=True)
+                streams = self.watch_windows_output(trial)
+                trial.run(restart=restart)
+                self.check_output_removed(trial, streams, 1 if restart else 2)
+                self.assertEqual(trial.bodies, 1)
+
+    def test_windows_output_cleanup_on_error(self):
+        for stage in ("spawn", "connect"):
+            with self.subTest(stage=stage):
+                trial = Launch()
+                streams = self.watch_windows_output(trial, fail_spawn=stage == "spawn")
+                trial.connection_error = TimeoutError("private connection error")
+                with self.assertRaisesRegex(OSError, "spawn" if stage == "spawn" else "connection"):
+                    trial.run()
+                self.check_output_removed(trial, streams, 1)
+                self.assertEqual(trial.reports()[0]["stage"], stage)
+                self.assertEqual(trial.reliability()["failed"], 1)
+                self.assertEqual(trial.bodies, 0)
+
+    def test_linux_keeps_null_output(self):
+        for restart in (False, True):
+            trial = Launch()
+            trial.environ = {"MOZ_LOG": "inherited", "MOZ_LOG_FILE": "inherited"}
+            trial.start = Mock(wraps=trial.start)
+            trial.run(windows=False, restart=restart)
+            trial.start.assert_called_once()
+            options = trial.start.call_args.kwargs
+            self.assertEqual((options["stdout"], options["stderr"]), (subprocess.DEVNULL,) * 2)
+            self.assertEqual(options["env"], {**trial.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
+
     def test_fresh_launch_checks_document_without_fixed_delay(self):
         trial = Launch()
         trial.run(windows=False)
