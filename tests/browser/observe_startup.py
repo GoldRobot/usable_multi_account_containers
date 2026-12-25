@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import tempfile
 import time
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -27,7 +28,7 @@ def shape(tabs):
 
 
 def inspect_window(browser):
-    # Only for a prolonged miss. Record state flags, never identifiers or addresses.
+    # Use the same state flags for both healthy and missing IDs. No identifiers or addresses.
     windows = browser.call("browsingContext.getTree", **{"moz:scope": "chrome", "maxDepth": 0})
     result = []
     for window in windows["contexts"]:
@@ -35,71 +36,68 @@ def inspect_window(browser):
             result.append(browser.evaluate(window["context"], """(() => {
                 const b = window.gBrowser?.selectedBrowser;
                 const c = b?.browsingContext;
+                const read = test => {
+                    try { return !!test(); } catch { return null; }
+                };
                 return {
                     tabs: window.gBrowser?.tabs?.length,
                     initialized: !!window.gBrowserInit?.delayedStartupFinished,
                     selected: !!b, key: !!b?.permanentKey,
                     context: !!c, embedded: !!b && c?.embedderElement === b,
                     global: !!c?.currentWindowGlobal,
+                    anyEmbedder: !!c?.top?.embedderElement,
+                    remote: !!b?.isRemoteBrowser,
+                    connected: !!b?.isConnected,
+                    loader: read(() => b.frameLoader),
+                    remoteTab: read(() => b.frameLoader.remoteTab),
+                    discarded: read(() => c.isDiscarded),
+                    crashed: read(() => window.gBrowser.selectedTab.hasAttribute("crashed")),
+                    pending: read(() => window.gBrowser.selectedTab.hasAttribute("pending")),
+                    hasChild: read(() => c.currentWindowGlobal.osPid > 0),
+                    isWeb: read(() => b.remoteType === "web"),
                     blank: b?.currentURI?.spec === "about:blank"
                 };
             })()"""))
     return result
 
 
-def launch(index, pause):
+def observe(index):
     start = time.perf_counter()
-    record = dict(index=index, pause=pause)
+    attempts = []
+    record = dict(index=index, attempts=attempts)
     args = SimpleNamespace(firefox=Path(os.environ["FIREFOX"]), case="inherit",
                            addon=Path("src").resolve(), protocol="http", headed=False,
                            doh=False, default_c=False, no_speculation=False)
+    popen = firefox.subprocess.Popen
+    streams = []
+
+    def capture(*args, **kwargs):
+        # Keep browser output private. Only count fixed categories per process.
+        stream = tempfile.TemporaryFile()
+        streams.append(stream)
+        kwargs.update(stdout=stream, stderr=stream)
+        return popen(*args, **kwargs)
 
     def now():
         return round(1000 * (time.perf_counter() - start))
 
-    def delay(seconds):
-        if seconds == 2:
-            require("port" not in record, "Unexpected second process")
-            record["port"] = now()
-            if pause:
-                time.sleep(seconds)
-        else:
-            time.sleep(seconds)
-
-    def context(browser):
-        record["session"] = now()
-        tabs = browser.tabs()
-        record.update(first=now(), count=len(tabs), shape=shape(tabs),
-                      otherIds=sum(bool(t.get("context")) for t in tabs[1:]),
-                      firstBlank=bool(tabs) and tabs[0].get("url") == "about:blank")
-        # No browser.close, new session, new tab or extension installation while waiting.
-        limit = time.perf_counter() + 15
-        samples = 1
-        while shape(tabs) != "id":
-            if time.perf_counter() >= limit:
-                record.update(last=shape(tabs), samples=samples, expired=now())
-                browser.call("browser.close")
-                raise TimeoutError("No usable first context in the original session")
-            if now() - record["first"] >= 250 and "window" not in record:
-                try:
-                    record["window"] = inspect_window(browser)
-                except Exception as exc:
-                    record["window"] = type(exc).__name__
-            time.sleep(0.05)
-            tabs = browser.tabs()
-            samples += 1
-        record.update(ready=now(), samples=samples, finalCount=len(tabs))
-        return tabs[0]["context"]
-
     def initial(browser):
         nonlocal tab
-        tab = context(browser)
+        tabs = browser.tabs()
+        tab = tabs[0].get("context") if tabs else None
+        check = dict(first=now(), count=len(tabs), shape=shape(tabs))
+        attempts.append(check)
+        check["state"] = inspect_window(browser)
+        if not tab:
+            time.sleep(0.25)
+            check["repeat"] = shape(browser.tabs())
+            check["repeatState"] = inspect_window(browser)
+        # Preserve the exact decision on the first tree, including relaunches.
         return tab
 
     tab = None
-    clock = SimpleNamespace(monotonic=time.monotonic, sleep=delay)
     try:
-        with (Lab() as lab, patch.object(firefox, "time", clock),
+        with (Lab() as lab, patch.object(firefox.subprocess, "Popen", capture),
               patch.object(firefox.Browser, "initial_context", initial),
               firefox.session(lab, args) as browser):
             record["version"] = lab.hits(kind="firefox")[0]["version"]
@@ -109,24 +107,36 @@ def launch(index, pause):
             record["checked"] = now()
     except Exception as exc:
         record["error"] = type(exc).__name__
+    finally:
+        record["signals"] = []
+        for stream in streams:
+            with stream:
+                stream.seek(0)
+                data = stream.read(1024 * 1024).lower()
+            record["signals"].append([key for key in (
+                "process launch failed", "failed to launch", "could not launch", "crash",
+                "ipc error", "channel error", "access denied", "failed to load",
+                "content process", "minidump", "exception", "abnormal", "fatal",
+                "assertion", "javascript error", "couldn't load", "failed to create",
+                "sandbox", "failed to start", "error", "warning", "bidi") if key.encode() in data])
     record["end"] = now()
-    print("STARTUP", json.dumps(record, separators=(",", ":")), flush=True)
+    print("PROFILE", json.dumps(record, separators=(",", ":")), flush=True)
     return record
 
 
 def main():
     require(os.name == "nt", "Windows only")
-    limit = time.perf_counter() + 510
+    limit = time.perf_counter() + 260
     failures = 0
-    launch_errors = 0
-    for i in range(64):
-        if time.perf_counter() > limit or launch_errors >= 4:
+    launches = 0
+    for i in range(32):
+        if time.perf_counter() > limit or failures >= 3 or launches >= 40:
             sys.exit("Stopping at the investigation bound")
-        row = launch(i + 1, (2, 0, 0, 2)[i % 4])
-        launch_errors += "error" in row and "first" not in row
+        row = observe(i + 1)
+        launches += len(row["attempts"])
         if "error" in row or not row.get("usable") or not row.get("stable"):
             failures += 1
-    print("64 launches,", failures, "failed usability or startup checks")
+    print("32 profiles,", launches, "processes,", failures, "failed usability or startup checks")
     sys.exit(int(failures != 0))
 
 

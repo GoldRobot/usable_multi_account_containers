@@ -10,7 +10,7 @@ jobs:
   observe:
     if: ${{ !github.event.deleted }}
     runs-on: windows-2025
-    timeout-minutes: 11
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -29,7 +29,7 @@ jobs:
         id: firefox
         with:
           firefox-version: latest
-      - name: Measure 32 pairs of serial launches without loading an extension
+      - name: Compare working and missing IDs during normal startup in 32 fresh profiles
         shell: bash
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
