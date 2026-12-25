@@ -1,0 +1,40 @@
+name: Windows tab investigation
+on:
+  push:
+    branches: ['diagnostics/windows-tabs-fa1f2b0']
+
+permissions:
+  contents: read
+
+jobs:
+  observe:
+    if: ${{ !github.event.deleted }}
+    runs-on: windows-2025
+    timeout-minutes: 11
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [passive, events]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Rebuild the original unsigned development candidate
+        shell: bash
+        run: |
+          python -m pip install websockets==16.0
+          python tools/release.py build v0.2.7
+          python -c "from tools.release import package, fingerprint; assert fingerprint(package('dist/candidate/umac-0.2.7.xpi')) == '4f40482d6d96bfd332033a4d489a770b74751d4d7d714096850e186d654044e4'"
+      - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795
+        id: firefox
+        with:
+          firefox-version: latest
+      - name: Repeat native assignment removal and the assigned redirect
+        shell: bash
+        env:
+          FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+          MODE: ${{ matrix.mode }}
+        run: python -u tests/browser/diagnose_windows_tabs.py
