@@ -1,4 +1,4 @@
-name: Windows startup timing comparison
+name: Windows Firefox process launch signals
 on:
   push:
     branches: ['diagnostics/windows-tabs-fa1f2b0']
@@ -10,7 +10,7 @@ jobs:
   observe:
     if: ${{ !github.event.deleted }}
     runs-on: windows-2025
-    timeout-minutes: 16
+    timeout-minutes: 18
     strategy:
       fail-fast: false
       matrix:
@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: 44de0dbf5e505e6bf7c086aef7c4948c7d4b87d4
+          ref: 76bb63c29566aa64dc37f2a7a0db419ef3b97ad1
           path: lab
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
@@ -33,10 +33,10 @@ jobs:
         id: firefox
         with:
           firefox-version: '162.0.2'
-      - name: Compare 64 ordered pairs of fresh profiles using the same Firefox launcher
+      - name: Observe process signals after readiness checks in up to 128 profiles
         shell: bash
         env:
           WORKER: ${{ matrix.worker }}
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
-        run: python -u ../probe/tests/browser/observe_startup.py
+        run: python -u ../probe/tests/browser/observe_process.py
         working-directory: lab
