@@ -27,7 +27,7 @@ def probe(browser, lab, blank, args):
         url = lab.url(owner.lower(), path)
         marker = len(lab.hits())
         lab.record('runner', 'protected', owner=owner, secure=secure)
-        browser.go(blank if index == 0 else browser.new(),
+        browser.go(blank if index == 0 else browser.new_source(),
                    url.replace('http:', 'https:') if secure else url, 'none')
         until(lambda: [v for v in lab.hits()[marker:] if v['kind'] in ('connect','request')],
               'first proxy attempt')
@@ -47,7 +47,7 @@ def probe(browser, lab, blank, args):
     browser.message(op='save', revision=state['revision'], settings=settings)
     lab.require_auth = False
     lab.record('runner', 'anonymous')
-    browser.go(browser.new(), lab.url('a','anonymous'),'none')
+    browser.go(browser.new_source(), lab.url('a','anonymous'),'none')
     until(lambda: lab.hits(endpoint='A', path='anonymous'), 'anonymous GET')
     time.sleep(args.observe)
     require(not any(e['account'] or e['originAuth'] for e in lab.hits(path='anonymous')),

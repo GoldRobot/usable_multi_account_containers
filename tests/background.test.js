@@ -15,8 +15,10 @@ async function bookmark({foreground=true,keep=true,change=''}={}) {
     incognito:false,pinned:false,status:'loading',active:foreground});
   // A toolbar click need not supply an opener. A pre-existing blank tab
   // has no fresh onCreated event associated with this request.
-  if (change!=='existing') api.tabs.onCreated.fire({...b});
-  if (foreground) api.tabs.onActivated.fire({tabId:b.id,windowId:1,previousTabId:a.id});
+  const delayed=change.startsWith('late ');
+  if (change!=='existing') api.tabs.onCreated.fire({...b,active:change==='late background'?false:b.active});
+  const activate=()=>api.tabs.onActivated.fire({tabId:b.id,windowId:1,previousTabId:a.id});
+  if (foreground && !delayed) activate();
   actions.length=0;
   const {create,update,remove}=api.tabs;
   const milestones=[];
@@ -28,6 +30,11 @@ async function bookmark({foreground=true,keep=true,change=''}={}) {
     if (change==='creation refused') throw Error(change);
     const c=await create(options);
     api.tabs.onCreated.fire({...c});
+    if (change==='late reselected') await update(a.id,{active:true});
+    if (change==='late other window') api.tabs.onActivated.fire({tabId:99,windowId:2});
+    if (change==='late reselected') await update(b.id,{active:true});
+    else if (change==='late unknown window') api.tabs.onActivated.fire({tabId:b.id});
+    else if (delayed && change!=='late request') activate();
     if (change==='pinned') {
       b.pinned=true;
       api.tabs.onUpdated.fire(b.id,{pinned:true},{...b});
@@ -56,6 +63,7 @@ async function bookmark({foreground=true,keep=true,change=''}={}) {
     await remove(id);
   };
   assert.equal(start({...eventData,tabId:b.id,cookieStoreId:b.cookieStoreId}).cancel,true);
+  if (change==='late request') activate();
   // Messages share the background work queue. Drain it without a sleep.
   await message('state');
   const c=[...tabs.values()].find(tab=>tab.id!==a.id && tab.id!==b.id);
@@ -77,6 +85,28 @@ for (const foreground of [true,false]) for (const keep of [true,false]) {
     assert.deepEqual(milestones,foreground?['accepted','selected','removed']:['accepted','removed']);
   });
 }
+
+test('TAB-004 delayed first activation of a known foreground blank still hands off before response',async()=>{
+  for (const change of ['late request','late creation','late other window']) {
+    const {tabs,a,b,c,milestones}=await bookmark({change});
+    assert.equal(c.cookieStoreId,'P');
+    assert.deepEqual(milestones,['accepted','selected','removed'],change);
+    assert.ok(tabs.has(a.id) && !tabs.has(b.id) && tabs.get(c.id).active);
+  }
+});
+
+test('TAB-004 protects a reselected or uncertain source even when the first event was delayed',async()=>{
+  for (const change of ['late reselected','late background','late unknown window']) {
+    const {tabs,b,c,api,start,eventData,message,milestones}=await bookmark({change});
+    assert.deepEqual(milestones,['accepted'],change);
+    const request={...eventData,tabId:c.id,cookieStoreId:c.cookieStoreId,requestId:'replacement'};
+    assert.ok(!start(request).cancel);
+    api.webRequest.onResponseStarted.fire(request);
+    api.tabs.onUpdated.fire(c.id,{url:c.url},c);
+    await message('state');
+    assert.ok(tabs.has(b.id) && b.active && !tabs.get(c.id).active,change);
+  }
+});
 
 for (const change of ['existing','pinned','moved','reused','reselected',
   'creation refused','navigation refused','activation refused']) {

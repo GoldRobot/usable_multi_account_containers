@@ -41,7 +41,11 @@ def run(args, lab):
             browser.install(args.addon)
             configure(browser, lab, args)
             lab.record("runner", "configured")
+            browser.trace.watch(browser)
+            browser.trace.phase = "scenario"
+            browser.trace.mark("configured")
             scenario(browser, lab, blank, args)
+            browser.trace.phase = "audit"
         finally:
             audit(lab, args)
 
@@ -51,6 +55,8 @@ def main():
     parser.add_argument("--firefox", required=True, type=Path)
     parser.add_argument("--addon", type=Path, default=Path("dist/umac-0.1.0.xpi"))
     parser.add_argument("--case", default="control", choices=CASES)
+    parser.add_argument("--immediate", action="store_true",
+                        help="Start native priority navigations immediately after tab creation")
     parser.add_argument("--normal", action="store_true", help="No custom proxy, exercise routing only")
     parser.add_argument("--protocol", choices=["http","https","socks4","socks5"], default="http")
     parser.add_argument("--headed", action="store_true")
@@ -61,6 +67,8 @@ def main():
     parser.add_argument("--observe", type=float, default=3.0)
     args = parser.parse_args()
     args.addon = args.addon.resolve()
+    if args.immediate and args.case != "native":
+        parser.error("--immediate is only for the native priority trial")
     if args.case == "unknown":
         args.default_c = True
     require(args.observe > 0, "positive observation window required")

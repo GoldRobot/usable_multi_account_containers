@@ -10,6 +10,7 @@ on:
       - 'tests/browser/downloads.py'
       - 'tests/browser/firefox_priority.py'
       - 'tests/browser/signed_install.py'
+      - 'tests/browser/diagnostics.py'
       - 'tests/browser/firefox.py'
       - 'tests/browser/lab.py'
       - '.github/workflows/firefox-sync.yml'

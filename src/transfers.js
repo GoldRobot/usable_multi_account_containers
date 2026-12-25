@@ -9,8 +9,8 @@ export function transfers({tabs,nav,queue,notice,notify}) {
   // Only fresh about:blank tabs can be Firefox's middle-click placeholders.
   // No opener is required for toolbar bookmarks. Expiry only removes eligibility.
   const fresh=new Map();
-  function watch({id,windowId,cookieStoreId},token) {
-    const entry={window:windowId,store:cookieStoreId,token};
+  function watch({id,windowId,cookieStoreId,active},token) {
+    const entry={window:windowId,store:cookieStoreId,token,startedActive:!token && active===true};
     fresh.set(id,entry);
     setTimeout(()=>{if (fresh.get(id)===entry) fresh.delete(id);},1500);
   }
@@ -26,9 +26,16 @@ export function transfers({tabs,nav,queue,notice,notify}) {
     if (pending.has(id)) forget(id);
   }
 
-  function activated({tabId:id}) {
+  function activated({tabId:id,windowId,previousTabId}) {
+    // Firefox can deliver the first activation after the GET. Once focus
+    // has left the new tab, a return is always a user selection.
+    for (const [other,item] of fresh) {
+      if (other!==id && item.startedActive &&
+          (other===previousTabId || windowId==null || item.window===windowId)) item.selected=true;
+    }
     const entry=fresh.get(id);
-    if (entry && !entry.selected && !entry.token) {
+    if (entry && !entry.selected && (!entry.token ||
+        (entry.startedActive && windowId!=null && entry.window===windowId))) {
       entry.selected=true;
       return;
     }

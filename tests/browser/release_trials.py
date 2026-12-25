@@ -7,7 +7,8 @@ import sys
 
 CASES = ["native", "inherit", "navigate", "redirect", "settings", "cookies", "unknown", "stall-assign", "stop-b --default-c",
          "invalid --default-c --protocol http", "invalid --default-c --protocol socks5",
-         "accounts --protocol http", "accounts --protocol socks4", "accounts --protocol socks5"]
+         "accounts --protocol http", "accounts --protocol socks4", "accounts --protocol socks5",
+         "native --immediate"]
 TLS = ["accounts --protocol https", "connect-accounts --protocol https"]
 
 
@@ -26,6 +27,8 @@ def main():
                "--addon", package, "--case", *case.split()]
         if tls:
             cmd.append("--doh")
+        # Keep the bounded failure trace on stderr. Full lab JSON on stdout
+        # belongs to local experiments and must stay out of public CI logs.
         result = subprocess.run(cmd, stdout=subprocess.DEVNULL)
         if result.returncode:
             failed.append(case)

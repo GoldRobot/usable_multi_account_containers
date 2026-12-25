@@ -2,10 +2,11 @@ name: Firefox TAB-004
 
 on:
   push:
-    branches: ['spec/temporary-tab-handoff', master]
+    branches: ['verify/firefox-tab-diagnostics', 'spec/temporary-tab-handoff', master]
     paths:
       - 'src/**'
       - 'tests/browser/bookmark_handoff.py'
+      - 'tests/browser/diagnostics.py'
       - 'tests/browser/firefox.py'
       - 'tests/browser/lab.py'
       - '.github/workflows/firefox-handoff.yml'

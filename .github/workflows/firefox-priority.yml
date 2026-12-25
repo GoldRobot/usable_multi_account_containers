@@ -1,9 +1,12 @@
 name: Firefox assignment priority
 on:
   push:
-    branches: [master]
+    branches: ['verify/firefox-tab-diagnostics', master]
     paths:
       - 'src/**'
+      - 'tests/browser/diagnostics.py'
+      - 'tests/browser/firefox.py'
+      - 'tests/browser/lab.py'
       - 'tests/browser/firefox_priority.py'
       - 'tests/browser/scenarios.py'
       - '.github/workflows/firefox-priority.yml'

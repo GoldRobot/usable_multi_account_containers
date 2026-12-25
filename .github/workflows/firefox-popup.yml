@@ -12,6 +12,7 @@ on:
       - 'tests/browser/proxy_fallback.py'
       - 'tests/browser/socks.py'
       - 'tests/browser/scenarios.py'
+      - 'tests/browser/diagnostics.py'
       - 'tests/browser/firefox.py'
       - 'tests/browser/lab.py'
       - '.github/workflows/firefox-popup.yml'
