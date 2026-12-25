@@ -1,4 +1,4 @@
-name: Windows Firefox process launch signals
+name: Windows Firefox output and logging comparison
 on:
   push:
     branches: ['diagnostics/windows-tabs-fa1f2b0']
@@ -33,7 +33,7 @@ jobs:
         id: firefox
         with:
           firefox-version: '162.0.2'
-      - name: Observe process signals after readiness checks in up to 128 profiles
+      - name: Compare four output and logging configurations in 32 randomized blocks
         shell: bash
         env:
           WORKER: ${{ matrix.worker }}
