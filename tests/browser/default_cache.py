@@ -43,7 +43,7 @@ def probe(browser, lab, blank, args):
         browser.message(op='save', revision=state['revision'], settings=state['settings'])
     lab.record('runner', 'ordinary', removed=args.remove)
     ordinary = lab.url('b', 'ordinary')
-    browser.go(browser.new(), ordinary, 'none')
+    browser.go(browser.new_source(), ordinary, 'none')
     until(lambda: lab.hits(endpoint='C', path='ordinary'), 'ordinary traffic via default proxy')
     require(browser.evaluate(browser.ui, f"""browser.tabs.query({{}}).then(tabs=>
        tabs.some(t=>t.url==={json.dumps(ordinary)} && t.cookieStoreId==='firefox-default'))"""),

@@ -55,7 +55,7 @@ def check(browser, lab, blank, args):
         for owner in 'AB':
             path = 'visit-' + owner
             url = lab.url(owner.lower(), path).replace('http:', 'https:')
-            browser.go(blank if owner == 'A' else browser.new(), url, 'none')
+            browser.go(blank if owner == 'A' else browser.new_source(), url, 'none')
             _, ctx = tab_for(browser, url, owner)
             browser.evaluate(ctx, """(async()=>{
                 for (let i=0; i<3; i++)

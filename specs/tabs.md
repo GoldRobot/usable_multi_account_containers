@@ -36,4 +36,6 @@ For a fresh blank tab that needs a different container on its first automatic GE
 
 Never infer eligibility from a blank URL alone. Preserve the tab if setup fails or the user moves, pins, reselects or reuses it. Use TAB-002 for existing tabs. See the [change record](changes/temporary-tab-handoff.md) for the full acceptance cases.
 
-Checks · [TAB-004 requires a fresh](../tests/transfers.test.js) · [trial](../tests/browser/bookmark_handoff.py)
+**Given** Firefox reported a new blank tab as active at creation, **when** its first activation arrives in the same window after the GET with no intervening focus change, **then** continue the ordinary foreground handoff. Preserve the source if the user switched away and returned, or if the late activation lacks that evidence.
+
+Checks · [TAB-004 requires a fresh](../tests/transfers.test.js) · [TAB-004 delayed first activation](../tests/background.test.js) · [TAB-004 protects a reselected](../tests/background.test.js) · [trial](../tests/browser/bookmark_handoff.py)

@@ -156,7 +156,7 @@ def assert_downloads(b, win, lab, stage):
 
 def visit(b, lab, path, owner, context=None):
     url = lab.url('a', path)
-    b.go(context or b.new(), url, 'none')
+    b.go(context or b.new_source(), url, 'none')
     _, ctx = tab_for(b, url, owner)
     require(b.evaluate(ctx, 'document.title') == owner and
             [e['endpoint'] for e in lab.hits(path=path)] == [owner],
@@ -629,7 +629,7 @@ def native_trial(args):
                         assert_downloads(b, win, lab, 'removed')
                         visit(b, lab, 'from-default', 'B')
                         source = lab.url('stall', 'named-source')
-                        b.go(b.new(), source, 'none')
+                        b.go(b.new_source(), source, 'none')
                         _, ctx = tab_for(b, source, 'A')
                         visit(b, lab, 'inherited', 'A', ctx)
                         print('PASS: removal, import fallback and inheritance on the actual proxy')

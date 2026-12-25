@@ -29,3 +29,13 @@ The public feed must identify the signed version, version-specific HTTPS asset a
 Checks · [test_feed_uses_versioned_link_and_download_digest](../tests/release/test_release.py) · [background_update](../tests/browser/upgrade.py) · [check_package](../tests/browser/upgrade.py) · [check_limits](../tests/browser/signed_install.py)
 
 The [release workflow](../.github/workflows/firefox-release.yml) uses the [upgrade workflow](../.github/workflows/firefox-upgrade.yml) after publication. A failing live check leaves the release available. Report that state and investigate before taking further release action. Clicking a web link to an XPI exercises [tab behavior](tabs.md), a separate test from installing an update.
+
+## REL-004 Firefox trial evidence
+
+Run the immediate and ready-source priority cases in separate disposable profiles on both systems. Retain the nine-second tab deadline, the independent document and foreground checks, the observation interval and the network audit. A recognized Firefox cancellation permits the trial to continue collecting evidence. Any other navigation error fails immediately. Only an initial Windows launch without a context ID may be repeated before testing. Preserve the same process on a restart check.
+
+**Given** a failed browser trial, **when** CI reports the failure, **then** identify the phase and last command and retain bounded, sanitized trial evidence. Keep the failing result even if the observer is unavailable. Omit raw addresses, headers, credentials, cookies and profile data.
+
+**Given** a real assigned redirect, **when** the final page appears, **then** require the original GET, the expected Firefox 302 and the landing GET in their respective containers with the correct proxy responses. Reject missing, extra or reversed hops.
+
+Checks · [test_only_known_navigation_aborts](../tests/browser/test_trials.py) · [test_unrelated_driver_errors_fail_immediately](../tests/browser/test_trials.py) · [test_ready_source_and_immediate_navigation](../tests/browser/test_trials.py) · [test_native_variants_check_both_destinations](../tests/browser/test_trials.py) · [test_failure_evidence_is_bounded_and_redacted](../tests/browser/test_trials.py) · [test_startup_setup_and_navigation_are_distinct](../tests/browser/test_trials.py) · [test_redirect_milestones](../tests/browser/test_trials.py) · [check_redirect](../tests/browser/scenarios.py)

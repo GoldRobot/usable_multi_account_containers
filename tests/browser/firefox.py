@@ -3,6 +3,7 @@ import contextlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -12,21 +13,27 @@ import zipfile
 
 from websockets.sync.client import connect
 
+from diagnostics import Trace
 from lab import IP, make_tls, require, until
 
 
 class DriverError(RuntimeError):
-    pass
+    def __init__(self, message, *, error=None, code=None):
+        super().__init__(message)
+        self.error = error
+        self.code = code
 
 
 class Browser:
-    def __init__(self, client, lab, addon_uuid):
+    def __init__(self, client, lab, addon_uuid, trace=None):
         self.socket = client
         self.lab = lab
+        self.trace = trace or Trace(lab)
         self.number = 0
         self.extension = "moz-extension://" + addon_uuid + "/"
 
     def call(self, method, **params):
+        self.trace.command = method
         self.number += 1
         self.socket.send(json.dumps(dict(id=self.number, method=method, params=params)))
         while True:
@@ -34,10 +41,15 @@ class Browser:
             if response.get("id") != self.number:
                 continue
             if response["type"] == "error":
-                detail = ""
-                if method == "browsingContext.navigate" and response["error"] == "invalid argument":
-                    detail = ": " + response.get("message", "")[:240]
-                raise DriverError(method + " " + response["error"] + detail)
+                error = response["error"]
+                code = None
+                if method == "browsingContext.navigate" and error == "unknown error":
+                    # Preserve the Firefox result code without printing URLs or arguments.
+                    match = re.search(r"(?:^|[\s\[(])(NS_[A-Z0-9_]+)\b", response.get("message", ""))
+                    if match:
+                        code = match.group(1)
+                raise DriverError(method + " " + error + (" " + code if code else ""),
+                                  error=error, code=code)
             return response["result"]
 
     def tabs(self):
@@ -50,15 +62,33 @@ class Browser:
     def new(self):
         return self.call("browsingContext.create", type="tab")["context"]
 
+    def new_source(self):
+        """Observe the newly created foreground blank without forcing focus."""
+        self.trace.phase = "source readiness"
+        ctx = self.new()
+        def ready():
+            return self.evaluate(ctx, """location.href==='about:blank' &&
+                document.readyState==='complete' && !document.hidden && !window.opener""") and self.evaluate(
+                self.ui, """browser.tabs.query({currentWindow:true,active:true}).then(([t]) =>
+                    t?.url==='about:blank' && t.status==='complete' &&
+                    t.cookieStoreId==='firefox-default' && t.openerTabId==null)""")
+        until(ready, "active default blank source", timeout=9)
+        self.trace.mark("source ready")
+        return ctx
+
     def go(self, ctx, url, wait="complete"):
+        if wait == "none":
+            self.trace.phase = "navigation"
+            self.trace.mark("navigate")
         try:
             return self.call("browsingContext.navigate", context=ctx, url=url, wait=wait)
-        except DriverError:
-            if wait != "none":
+        except DriverError as exc:
+            if wait != "none" or exc.code not in ("NS_ERROR_ABORT", "NS_BINDING_ABORTED"):
                 raise
-            # Firefox can report NS_BINDING_ABORTED while replacing a tab.
-            # Every initiated navigation still requires independent positive evidence.
-            self.lab.record("runner", "navigate-interrupted")
+            # Firefox canceled the original channel. The trial must still
+            # independently verify the replacement or the intended block.
+            self.trace.mark("interrupted", exc.code)
+            self.lab.record("runner", "navigate-interrupted", code=exc.code)
 
     def evaluate(self, context, expr):
         result = self.call("script.evaluate", target={"context": context}, awaitPromise=True,
@@ -164,7 +194,7 @@ def browser_process(firefox, profile, addon_uuid, *, lab=None, headed=False, res
     """Retry only a Windows launch with no BiDi context, before any test operations."""
     launches = 5 if os.name == "nt" and not restart else 1
     for attempt in range(1, launches + 1):
-        with contextlib.ExitStack() as stack:
+        with contextlib.ExitStack() as stack, Trace(lab, attempt, restart) as trace:
             port_file = profile / "WebDriverBiDiServer.json"
             port_file.unlink(missing_ok=True)
             command = [str(firefox), "--no-remote", "--profile", str(profile),
@@ -198,7 +228,7 @@ def browser_process(firefox, profile, addon_uuid, *, lab=None, headed=False, res
                 time.sleep(2)
             client = stack.enter_context(connect(f"ws://{IP}:{port}/session", proxy=None,
                                                  open_timeout=10, close_timeout=2))
-            driver = Browser(client, lab, addon_uuid)
+            driver = Browser(client, lab, addon_uuid, trace)
             caps = driver.call("session.new", capabilities={})["capabilities"]
             if lab:
                 lab.record("runner", "firefox", version=caps["browserVersion"], os=caps["platformName"])
@@ -208,14 +238,17 @@ def browser_process(firefox, profile, addon_uuid, *, lab=None, headed=False, res
                 until(driver.initial_context, "initial WebDriver context after restart", 15)
             elif not driver.initial_context():
                 require(attempt < launches, "Firefox returned no initial WebDriver context ID")
-                print(f"Windows launch {attempt} returned no context ID. Restarting before tests.",
+                print(f"Firefox startup: Windows launch {attempt} returned no context ID. Restarting before tests.",
                       file=sys.stderr)
                 with contextlib.suppress(Exception):
                     driver.call("browser.close")
                     proc.wait(timeout=15)
                 continue
             # From here all failures propagate, including signed restart checks.
+            trace.phase = "setup"
+            trace.mark("initial context")
             yield driver
+            trace.phase = "shutdown"
             driver.call("browser.close")
             require(proc.wait(timeout=30) == 0, "Test Firefox did not exit cleanly")
             return

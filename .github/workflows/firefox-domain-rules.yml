@@ -8,6 +8,7 @@ on:
       - 'tests/browser/domain_rules.py'
       # Shared helpers imported directly or indirectly by this trial.
       - 'tests/browser/downloads.py'
+      - 'tests/browser/diagnostics.py'
       - 'tests/browser/firefox.py'
       - 'tests/browser/firefox_priority.py'
       - 'tests/browser/lab.py'

@@ -123,6 +123,8 @@ def configure(browser, lab, args):
 
 
 def tab_for(browser, url, owner, *, foreground=False):
+    browser.trace.phase = "navigation"
+    browser.trace.mark("waiting for tab", owner, foreground)
     def lookup():
         return browser.evaluate(browser.ui, f"""browser.tabs.query({{}}).then(tabs => {{
             const t=tabs.find(t => t.url==={json.dumps(url)} && t.status==='complete'
@@ -131,6 +133,7 @@ def tab_for(browser, url, owner, *, foreground=False):
             return t ? t.id : null;
         }})""")
     tab_id = until(lookup, "complete tab in " + owner, timeout=9)
+    browser.trace.mark("complete tab", owner, tab_id)
     # A canceled navigation can still appear in BiDi's list. The same URL
     # can also be open in two containers after Reopen once. Inspect the
     # displayed document, and for foreground actions wait for activation.
@@ -142,9 +145,12 @@ def tab_for(browser, url, owner, *, foreground=False):
                 if browser.evaluate(t['context'], f"""document.readyState==='complete' &&
                         location.href==={json.dumps(url)} && (!{json.dumps(foreground)} || !document.hidden)"""):
                     return t['context']
-            except DriverError:
-                continue  # The initial empty tab may have closed during lookup.
+            except DriverError as exc:
+                if exc.error != "no such frame":
+                    raise
+                # The initial empty tab may have closed during lookup.
     ctx = until(displayed, "completed BiDi document in " + owner)
+    browser.trace.mark("displayed document", owner)
     browser.lab.record("runner", "identity", owner=owner, tabs=len(browser.tabs()))
     return tab_id, ctx
 
@@ -189,7 +195,7 @@ def assign_shared(browser, lab):
 
 def from_default(browser, lab, target):
     """Populate a default-context document before clicking, independently of opener evidence."""
-    ctx = browser.new()
+    ctx = browser.new_source()
     source = lab.url("control", "source", "control")
     browser.go(ctx, source)
     require(browser.evaluate(browser.ui, f"""browser.tabs.query({{}}).then(tabs=>
@@ -268,7 +274,7 @@ def remove_native(browser, lab):
     until(lambda: not browser.message(op="state")["associations"], "native assignment removed")
 
 
-def check_priority(browser, lab, path, owner):
+def check_priority(browser, lab, path, owner, *, immediate=False):
     destination = lab.url("a", path)
     state = browser.message(op="state")
     host = lab.hosts["a"]
@@ -283,12 +289,24 @@ def check_priority(browser, lab, path, owner):
     route, = result["routes"]
     require(not route["blocked"] and route["target"] == browser.stores[owner] and
             bool(route.get("native")) == (owner == "B"), "Wrong Rule Tester winner")
-    browser.go(browser.new(), destination, "none")
+    ctx = browser.new() if immediate else browser.new_source()
+    browser.go(ctx, destination, "none")
     _, ctx = tab_for(browser, destination, owner, foreground=True)
     title = browser.evaluate(ctx, "document.title")
     require(title == owner, f"Wrong proxy response for {path}: {title!r}, expected {owner}")
     require([e["endpoint"] for e in lab.hits(path=path)] == [owner], "Wrong or duplicate request")
     print(f"PASS: {path} | saved local A | actual tab {browser.stores[owner]} | proxy {owner}", flush=True)
+
+
+def check_redirect(lab, args, redirects):
+    """Check independent Firefox and loopback evidence, including delayed duplicates."""
+    first, last = ("A", "B") if not args.normal else (("C", "C") if args.default_c else ("direct", "direct"))
+    requests = [(e["endpoint"], e["host"], e["path"], e["method"]) for e in lab.hits(kind="request")
+                if e["path"] in ("redirect", "land")]
+    require(requests == [(first, lab.hosts["a"], "redirect", "GET"),
+                         (last, lab.hosts["b"], "land", "GET")],
+            "Missing, duplicate, misrouted or out-of-order redirect request")
+    require(redirects == [True], "Expected one HTTP 302 from A to the assigned landing URL")
 
 
 def scenario(browser, lab, blank, args):
@@ -297,9 +315,9 @@ def scenario(browser, lab, blank, args):
         observe(lab, args)
         return
     if case == "native":
-        check_priority(browser, lab, "native", "B")
+        check_priority(browser, lab, "native", "B", immediate=args.immediate)
         remove_native(browser, lab)
-        check_priority(browser, lab, "restored", "A")
+        check_priority(browser, lab, "restored", "A", immediate=args.immediate)
         observe(lab, args)
         return
     if case == "unknown":
@@ -310,7 +328,7 @@ def scenario(browser, lab, blank, args):
             ctx = blank
             if owner == "B":
                 assign_shared(browser, lab)
-                ctx = browser.new()
+                ctx = browser.new_source()
             url = lab.url("shared", path)
             before = browser.message(op="state")["revision"]
             browser.go(ctx, url, "none")
@@ -325,7 +343,7 @@ def scenario(browser, lab, blank, args):
             key = owner.lower()
             path = "tunnel-" + key
             url = lab.url(key, path).replace("http:", "https:")
-            browser.go(blank if owner == "A" else browser.new(), url, "none")
+            browser.go(blank if owner == "A" else browser.new_source(), url, "none")
             tab_for(browser, url, owner)
             attempts = lab.hits(endpoint="A", kind="connect", host=f"{lab.hosts[key]}:{lab.port('direct')}")
             require(attempts, "Missing CONNECT authority")
@@ -339,7 +357,7 @@ def scenario(browser, lab, blank, args):
         return
     if case == "invalid":
         warm = lab.url("a", "warm")
-        browser.go(browser.new(), warm, "none")
+        browser.go(browser.new_source(), warm, "none")
         tab_for(browser, warm, "A")
         require(lab.hits(endpoint="A", path="warm", account="A"), "No valid warm account")
         browser.go(blank, lab.url("b", "invalid"), "none")
@@ -359,7 +377,7 @@ def scenario(browser, lab, blank, args):
             trial = trial_id()
             # Firefox can replace the selected blank tab while BiDi creates
             # the next one. Create the whole batch before starting any request.
-            pending = [(browser.new(), lab.url(label.lower(), trial + "-" + label), label)
+            pending = [(browser.new_source(), lab.url(label.lower(), trial + "-" + label), label)
                        for label in batch]
             if len(batch) == 2:
                 lab.rendezvous[trial] = threading.Barrier(2)
@@ -374,7 +392,7 @@ def scenario(browser, lab, blank, args):
     if case in ("stop-b", "timeout-b", "missing", "denied"):
         if case == "stop-b":
             warm = lab.url("b", "warm")
-            browser.go(browser.new(), warm, "none")
+            browser.go(browser.new_source(), warm, "none")
             tab_for(browser, warm, "B")
             require(lab.hits(endpoint="B", path="warm"), "B not warmed")
             lab.stop_proxy("B")
@@ -397,11 +415,23 @@ def scenario(browser, lab, blank, args):
     if case == "redirect":
         start = "redirect"
     url = lab.url("a", start)
+    if case == "redirect":
+        landing = lab.url("b", "land")
+        browser.evaluate(browser.ui, f"""(() => {{
+            window.trialRedirects = [];
+            browser.webRequest.onBeforeRedirect.addListener(d => {{
+                if (d.url === {json.dumps(url)}) window.trialRedirects.push(
+                    d.statusCode === 302 && d.cookieStoreId === {json.dumps(browser.stores['A'])} &&
+                    d.redirectUrl === {json.dumps(landing)});
+            }}, {{urls:['http://*.test/*'],types:['main_frame']}});
+            return true;
+        }})()""")
     lab.record("runner", "navigate", stage=start)
     browser.go(blank, url, "none")
     if case == "redirect":
-        tab_for(browser, lab.url("b", "land"), "B")
-        require(lab.hits(path="redirect") and lab.hits(path="land"), "Redirect not observed")
+        _, ctx = tab_for(browser, landing, "B")
+        endpoint = "B" if not args.normal else ("C" if args.default_c else "direct")
+        require(browser.evaluate(ctx, "document.title") == endpoint, "Wrong landing response")
     else:
         tab_id, ctx = tab_for(browser, url, "A")
         require(lab.hits(path=start), "Initial document never arrived")
@@ -442,6 +472,8 @@ def scenario(browser, lab, blank, args):
                 tab_for(browser, next_url, "B")
                 require(len(browser.tabs()) == 4, "Wrong tab count")
     observe(lab, args)
+    if case == "redirect":
+        check_redirect(lab, args, browser.evaluate(browser.ui, "window.trialRedirects"))
 
 
 def audit(lab, args):
