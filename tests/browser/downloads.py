@@ -12,9 +12,14 @@ from signed_install import browser_window, install, ID
 
 
 def download(b, win, url, store, browser_owned):
+    return download_result(b, win, url, store, browser_owned)[1]
+
+
+def download_result(b, win, url, store, browser_owned):
+    """Keep Firefox's success flag independent of the file contents or error text."""
     # Use Firefox's download service, so even the named request has no tab.
     context = 0 if store == 'firefox-default' else int(store.removeprefix('firefox-container-'))
-    result = b.evaluate(win, """(async () => {
+    return b.evaluate(win, """(async () => {
         const {Downloads} = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
         const target = PathUtils.join(PathUtils.profileDir, "trial-" + Services.uuid.generateUUID() + ".txt");
         const source = {url: %s, userContextId: %d};
@@ -23,12 +28,13 @@ def download(b, win, url, store, browser_owned):
                 Services.io.newURI(source.url), {userContextId: source.userContextId});
         }
         const item = await Downloads.createDownload({source, target});
+        let result;
         try {
             await item.start();
-            return item.succeeded && await IOUtils.readUTF8(target);
-        } catch (e) { return String(e); }
+            result = item.succeeded && await IOUtils.readUTF8(target);
+        } catch (e) { result = String(e); }
+        return [item.succeeded, result];
     })()""" % (json.dumps(url), context, json.dumps(browser_owned)))
-    return result
 
 
 def click_downloads(b, lab, win):

@@ -70,6 +70,12 @@ If a prepared source disappears before WebDriver supplies an error code, the obs
 
 The marks and traffic lists use milliseconds from the start of the lab. Browser events use milliseconds since attaching the observer in the disposable settings tab. The trace records only selected fields and short synthetic labels. A socket timeout or a closed observer can leave browser details unavailable. A missing trace cannot establish a successful transfer. Keep the original failure and investigate before repeating a job. See the [verification record](../specs/changes/firefox-trial-evidence.md).
 
+## Sync downloads
+
+The [Sync trial](../specs/changes/sync-download-observer.md) uses one passive listener for two Firefox downloads in the same container. Look for **Sync download control** before the rename and **Sync download blocked** after it. The control must succeed with the direct page and one server hit. The second download must fail with an unconfigured Office profile, no page title and no lab hits.
+
+`immediate` and `delayed` both require a unique event with the exact URL, tab ID `-1` and expected store. A delayed result means the observer needed another read. The trial reads immediately and polls missing evidence every 10 ms for up to one second per download. It never retries the download. Check `reads` and `elapsed_ms` for timing. Missing evidence, a late reply, malformed data, duplicates, the wrong tab or store and WebDriver errors all fail the trial. A `-control` suffix flags a problem with the earlier control evidence.
+
 ## Windows startup comparison
 
 Choose **Actions → Windows Firefox startup timing → Run workflow** on `master`. Select the Firefox version or leave `latest`. This [read-only workflow](../.github/workflows/firefox-startup.yml) runs only on request. Each of four Windows runners tries 64 pairs of new profiles without installing UMAC. Every eight pairs contain four of each order. Only the pause before connecting varies. Replacements use the same setting as their first attempt.

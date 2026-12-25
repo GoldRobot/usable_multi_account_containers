@@ -18,7 +18,9 @@ Keep the existing cookie store. A known named store keeps its own network route 
 
 **Given** a default-store download from a Work-assigned host, **when** it redirects to an unassigned host, **then** use Work's proxy for the first hop and Firefox settings for the second. Both use default-store cookies, which may therefore pass through Work's proxy.
 
-Checks · [Tabless named stores](../tests/network.test.js) · [Default-store background channels](../tests/network.test.js) · [Tabless channels reject](../tests/network.test.js) · [trials](../tests/browser/downloads.py)
+In the Sync trial, establish the named-store control before applying the incoming link. Require one exact request with integer tab ID `-1` and the original cookie store for each download. The control must succeed with the direct title and exactly one server hit.
+
+Checks · [Tabless named stores](../tests/network.test.js) · [Default-store background channels](../tests/network.test.js) · [Tabless channels reject](../tests/network.test.js) · [trials](../tests/browser/downloads.py) · [test_control_then_immediate_block](../tests/browser/test_sync_download.py) · [test_control_requires_success_content_and_one_hit](../tests/browser/test_sync_download.py)
 
 ## NET-003 Profiles and authentication
 

@@ -8,9 +8,11 @@ import argparse
 from copy import deepcopy
 import json
 from pathlib import Path
+import sys
+import time
 import uuid
 
-from downloads import download
+from downloads import download_result
 from firefox import manifest_for, session
 from firefox_priority import verify_addon
 from lab import Lab, require, until
@@ -121,6 +123,98 @@ def incompatible(b, base, check):
           else 'save accepted')
 
 
+def request_status(events, url, store):
+    if not isinstance(events, list):
+        return 'malformed'
+    matches = []
+    for row in events:
+        if (not isinstance(row, list) or len(row) != 3 or
+                not isinstance(row[0], str) or not row[0] or type(row[1]) is not int or
+                not isinstance(row[2], str) or not row[2]):
+            return 'malformed'
+        if row[0] == url:
+            matches.append(row)
+    if not matches:
+        return 'missing'
+    if len(matches) > 1:
+        return 'duplicate'
+    if matches[0][1] != -1:
+        return 'wrong-tab'
+    if matches[0][2] != store:
+        return 'wrong-store'
+    return 'match'
+
+
+def wait_for_download(b, url, store, control_url=None):
+    """Only sample the passive observer. Firefox may finish the download first."""
+    phase = 'blocked' if control_url else 'control'
+    start = time.monotonic()
+    deadline = start + 1
+    reads = 0
+
+    def report(outcome):
+        elapsed = (time.monotonic() - start) * 1000
+        summary = f'Sync download {phase} {outcome} reads={reads} elapsed_ms={elapsed:.1f}'
+        print(summary, file=sys.stderr, flush=True)
+        return summary
+
+    outcome = 'missing'
+    while time.monotonic() < deadline:
+        reads += 1
+        try:
+            events = b.evaluate(b.ui, 'window.syncRequests', deadline=deadline)
+        except Exception:
+            report('command-error')
+            raise
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            outcome = 'deadline'
+            break
+        outcome = request_status(events, url, store)
+        if outcome not in ('match', 'missing'):
+            break
+        if control_url:
+            # The same buffer must still contain the original, unique control.
+            previous = request_status(events, control_url, store)
+            if previous != 'match':
+                outcome = previous + '-control'
+                break
+        if outcome == 'match':
+            report('immediate' if reads == 1 else 'delayed')
+            return
+        time.sleep(min(.01, remaining))
+    raise AssertionError(report(outcome))
+
+
+def control_download(b, win, lab, work):
+    url = lab.url('a', 'control-download')
+    # Keep both observations and enough space to prove a duplicate.
+    ui(b, """(()=>{
+        const urls = %s;
+        const events = window.syncRequests = [];
+        browser.webRequest.onBeforeRequest.addListener(d=>{
+            if (urls.includes(d.url) && events.length < 3) {
+                events.push([d.url, d.tabId, d.cookieStoreId]);
+            }
+        }, {urls:['<all_urls>']});
+        return true;
+    })()""" % json.dumps([url, lab.url('a', 'missing-proxy')]))
+    succeeded, result = download_result(b, win, url, work, False)
+    wait_for_download(b, url, work)
+    require(succeeded is True and isinstance(result, str) and '<title>direct</title>' in result
+            and len(lab.hits(path='control-download')) == 1, 'Named download positive control failed')
+
+
+def blocked_download(b, win, lab, work, profiles, check):
+    url = lab.url('a', 'missing-proxy')
+    succeeded, result = download_result(b, win, url, work, False)
+    wait_for_download(b, url, work, lab.url('a', 'control-download'))
+    hits = [e['endpoint'] for e in lab.hits(path='missing-proxy')]
+    check(not hits and succeeded is False and isinstance(result, str) and '<title>' not in result and
+          any(p['name'] == 'Office' and p.get('unconfigured') for p in profiles),
+          'SYNC-005 missing Office blocks the download', hits)
+
+
 def incoming(b, lab, win, base, ids, stores, check):
     work, other = stores[WORK], stores[OTHER]
     host = lab.hosts['a']
@@ -150,9 +244,7 @@ def incoming(b, lab, win, base, ids, stores, check):
         return ui(b, 'browser.tabs.query({}).then(ts=>ts.map(t=>t.id))')
 
     require(set(tabs) <= set(remaining()), 'Missing multi-window tab control')
-    result = download(b, win, lab.url('a', 'control-download'), work, False)
-    require('<title>direct</title>' in result and len(lab.hits(path='control-download')) == 1,
-            'Named download positive control failed')
+    control_download(b, win, lab, work)
     next_state = deepcopy(base)
     target = next(c for c in next_state['containers'] if c['id'] == ids[WORK])
     target.update(name='Lab Team', profileName='Office')
@@ -163,19 +255,7 @@ def incoming(b, lab, win, base, ids, stores, check):
     check(name == 'Lab Team' and markers() == [1, 1] and set(tabs) <= set(remaining()) and
           any(r['target'] == work for r in updated['settings']['assignments']),
           'SYNC-003 rename in place and remap the assignment', name)
-    ui(b, """(()=>{
-        window.requests=[];
-        browser.webRequest.onBeforeRequest.addListener(d=>requests.push([d.url,d.tabId,d.cookieStoreId]),
-            {urls:['<all_urls>']});
-        return true;
-    })()""")
-    url = lab.url('a', 'missing-proxy')
-    result = download(b, win, url, work, False)
-    require([url, -1, work] in ui(b, 'window.requests'), 'Expected a real tabless download request')
-    hits = [e['endpoint'] for e in lab.hits(path='missing-proxy')]
-    check(not hits and '<title>' not in result and
-          any(p['name'] == 'Office' and p.get('unconfigured') for p in updated['settings']['profiles']),
-          'SYNC-005 missing Office blocks the download', hits)
+    blocked_download(b, win, lab, work, updated['settings']['profiles'], check)
     removed = deepcopy(next_state)
     removed['deleted'] = [ids[WORK]]
     removed['containers'] = [c for c in removed['containers'] if c['id'] != ids[WORK]]

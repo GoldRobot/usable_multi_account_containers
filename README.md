@@ -39,6 +39,8 @@ Lint fetches the pinned web-ext tool through npx if absent. The builder checks t
 
 The [Firefox lab guide](docs/lab.md#diagnosing-a-firefox-trial-failure) explains startup messages in CI. The Windows test launcher sends Firefox output to separate disposable files and waits two seconds after Firefox advertises its WebDriver port. It can replace a fresh process with a persistently missing first tab ID before the test starts. Restart checks and functional tests run once.
 
+The [Sync download checks](docs/lab.md#sync-downloads) distinguish delayed Firefox notifications from missing requests. Each download runs once.
+
 ## Try it in a disposable profile
 
 1. Make a separate Firefox test profile using `about:profiles`. Disable other container managers there. Keep your everyday profile closed during controlled network tests.
