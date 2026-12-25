@@ -11,10 +11,6 @@ jobs:
     if: ${{ !github.event.deleted }}
     runs-on: windows-2025
     timeout-minutes: 11
-    strategy:
-      fail-fast: false
-      matrix:
-        mode: [passive, events]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -32,9 +28,8 @@ jobs:
         id: firefox
         with:
           firefox-version: latest
-      - name: Repeat native assignment removal and the assigned redirect
+      - name: Run three independent observers on one Windows runner
         shell: bash
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
-          MODE: ${{ matrix.mode }}
         run: python -u tests/browser/diagnose_windows_tabs.py

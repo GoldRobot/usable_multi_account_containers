@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import re
 import sys
+import subprocess
+import tempfile
 import time
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -11,6 +13,7 @@ from unittest.mock import patch
 import product
 import scenarios
 from lab import Lab
+from firefox import Browser
 
 # No hosts, URL arguments, raw error messages, headers, credentials or profile paths.
 LABELS = r"""
@@ -121,7 +124,23 @@ def trial(case, i, mode):
         addon=Path('dist/candidate/umac-0.2.7.xpi').resolve(), case=case, headed=False,
         normal=False, protocol='http', default_c=False, no_speculation=False, doh=False,
         observe=3.0, certutil='certutil')
-    record = dict(i=i, case=case, mode=mode, waits=[])
+    record = dict(i=i, worker=sys.argv[1], case=case, mode=mode, waits=[], startup=[])
+    initial = Browser.initial_context
+
+    def observe_launch(b):
+        # Preserve the original launch decision even if the ID appears later.
+        first = initial(b)
+        check = [ms(b.lab), bool(first)]
+        record['startup'].append(check)
+        if not first:
+            limit = time.monotonic() + 2.5
+            while time.monotonic() < limit:
+                time.sleep(0.1)
+                if initial(b):
+                    check.append(ms(b.lab) - check[0])
+                    break
+        return first
+
     original = scenarios.tab_for
 
     def timed(b, url, owner, **kw):
@@ -151,7 +170,8 @@ def trial(case, i, mode):
 
     lab = Lab()
     try:
-        with lab, patch.object(product, 'scenario', observe), patch.object(scenarios, 'tab_for', timed):
+        with (lab, patch.object(Browser, 'initial_context', observe_launch),
+              patch.object(product, 'scenario', observe), patch.object(scenarios, 'tab_for', timed)):
             product.run(args, lab)
     except Exception as exc:
         record['failed'] = reason(exc)
@@ -165,10 +185,27 @@ def trial(case, i, mode):
 
 
 if __name__ == '__main__':
-    mode = os.environ['MODE']
+    if len(sys.argv) == 1:
+        # Keep each browser, its loopback servers and its Python instrumentation separate.
+        # Collect complete lines per worker, including every failure.
+        workers = []
+        for worker in ('1', '2', '3'):
+            stream = tempfile.TemporaryFile()
+            child = subprocess.Popen([sys.executable, '-u', __file__, worker], stdout=stream)
+            workers.append((child, stream))
+        failed = False
+        for child, stream in workers:
+            code = child.wait()
+            stream.seek(0)
+            for line in stream:
+                print(line.decode('utf-8', 'replace').rstrip())
+            stream.close()
+            failed |= code != 0
+        sys.exit(int(failed))
+
     failures = 0
-    for i in range(1, 17):
+    for i in range(1, 9):
         for case in ('native', 'redirect'):
-            failures += trial(case, i, mode)
-    print('RESULT', mode, '32 independent trials,', failures, 'failures')
+            failures += trial(case, i, 'events')
+    print('RESULT worker', sys.argv[1], '16 independent trials,', failures, 'failures')
     sys.exit(int(failures != 0))
