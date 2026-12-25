@@ -154,6 +154,7 @@ def trial(b, lab, args):
     ui('browser.tabs.update(%s,{active:true}).then(()=>true)' % tab)
     ui('browser.browserAction.openPopup().then(()=>true)')
     until(lambda: popup("!!$('#retry') && !$('#retry').disabled"), 'Retry in toolbar')
+    require(popup("!!$('#containers [data-store] input')"), 'SET-010 missing rows on a failed page')
     require(error(tab) in popup("$('#content').innerText"), 'Firefox code not visible')
     require(popup("$('.url').textContent") == lab.url('a', 'drop-one'), 'Wrong address in toolbar')
     lab.drop_paths.clear()

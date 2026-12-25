@@ -26,7 +26,9 @@ The public feed must identify the signed version, version-specific HTTPS asset a
 
 **Given** one limited and one unrestricted container on 0.2.7, **when** Firefox updates to 0.2.8 and restarts, **then** the checkbox values stay attached to their original containers. For an unmatched site the offline tester keeps the unrestricted source and sends the limited source to No Container.
 
-Checks · [test_feed_uses_versioned_link_and_download_digest](../tests/release/test_release.py) · [background_update](../tests/browser/upgrade.py) · [check_package](../tests/browser/upgrade.py) · [check_limits](../tests/browser/signed_install.py)
+**Given** existing container limits in 0.2.8, **when** Firefox updates to 0.2.9 and restarts, **then** the actual toolbar must list each available identity with its stored limit and a working new-tab control. Verify both enabled and inactive assignment cases.
+
+Checks · [test_feed_uses_versioned_link_and_download_digest](../tests/release/test_release.py) · [background_update](../tests/browser/upgrade.py) · [check_package](../tests/browser/upgrade.py) · [check_limits](../tests/browser/signed_install.py) · [toolbar_limits](../tests/browser/signed_install.py) · [container_actions](../tests/browser/popup_loading.py)
 
 The [release workflow](../.github/workflows/firefox-release.yml) uses the [upgrade workflow](../.github/workflows/firefox-upgrade.yml) after publication. A failing live check leaves the release available. Report that state and investigate before taking further release action. Clicking a web link to an XPI exercises [tab behavior](tabs.md), a separate test from installing an update.
 

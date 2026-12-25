@@ -29,6 +29,33 @@ def install(b, win, xpi, addon_id=ID):
     require(result == "installed", f"Firefox declined the signed install: {result}")
 
 
+def toolbar_limits(b, settings, *, read_only=False, toggle=None):
+    """Compare every real popup row with its Firefox identity and stored limit."""
+    def popup(expr):
+        return b.evaluate(b.ui, """(()=>{
+            const view=browser.extension.getViews({type:'popup'})[0];
+            if (!view) return null;
+            const rows=Array.from(view.document.querySelectorAll('#containers [data-store]'));
+            return (%s);
+        })()""" % expr)
+
+    b.evaluate(b.ui, 'browser.tabs.getCurrent().then(t=>browser.tabs.update(t.id,{active:true})).then(()=>true)')
+    until(lambda: b.evaluate(b.ui, '!document.hidden'), 'visible Settings tab')
+    b.evaluate(b.ui, 'browser.browserAction.openPopup().then(()=>true)')
+    expected = [[c['id'], c['limit'], read_only, False] for c in settings['containers'] if not c.get('missing')]
+    rows = until(lambda: popup("""rows.length && rows.map(r=>[r.dataset.store,r.querySelector('input').checked,
+        r.querySelector('input').disabled,r.querySelector('button').disabled])"""), 'container rows in toolbar')
+    require(rows == expected, 'Toolbar identities, limits or read-only controls differ from settings')
+    if toggle:
+        index = [row[0] for row in expected].index(toggle)
+        popup('(rows[%d].querySelector("input").click(),true)' % index)
+        until(lambda: any(c['id'] == toggle and c['limit'] != expected[index][1]
+                          for c in b.message(op='state')['settings']['containers']), 'popup edit stored')
+    popup('view.close()')
+    until(lambda: not popup('true'), 'closed toolbar')
+    print('PASS SET-010 toolbar rows match saved limits and write access', flush=True)
+
+
 def check_limits(b, settings, version, limits):
     saved = {c['id']: c['limit'] for c in settings['containers'] if not c.get('missing')}
     for source, limited in limits.items():
@@ -84,6 +111,8 @@ def check_install(b, win, version, rule, *, seed=False, check_label=False, seed_
             'The disposable profile lost its test rule or changed its target')
     if limits is not None:
         check_limits(b, s, current, limits)
+        if current >= (0, 2, 9):
+            toolbar_limits(b, s)
     if supports_default:
         expected = rule['target'] if seed_default else None
         require(s.get('assignmentDefault') == expected, 'Unexpected new-rule default')

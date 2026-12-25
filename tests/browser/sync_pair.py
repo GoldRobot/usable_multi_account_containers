@@ -7,7 +7,7 @@ from downloads import download
 from firefox import session
 from lab import Lab, require, until
 from settings_sync import prepare, state, ui, WORK, OTHER
-from signed_install import browser_window
+from signed_install import browser_window, toolbar_limits
 
 
 def click(b, selector):
@@ -108,8 +108,17 @@ def trial(args):
         require(final['settings']['profiles'][0]['port'] == second.port('B') and
                 not final['sync']['conflicts'], 'Rename lost local endpoint or caused conflict')
         print('PASS: changes in both directions between real Firefox profiles, simulated delivery')
+        # Edit a container with no open tabs. Transfer the resulting revision by UUID.
+        toolbar_limits(a, state(a)['settings'], toggle=left[WORK])
+        limit_seq = transfer(a, b, author, rename_seq)
+        until(lambda: [c['id'] for c in state(b)['settings']['containers'] if c['limit']] == [right[WORK]],
+              'toolbar limit mapped to the peer Work identity')
+        remote = state(b)['settings']
+        require(remote['profiles'] == final['settings']['profiles'], 'Limit changed the peer proxy')
+        toolbar_limits(b, remote)
+        print('PASS SET-010 toolbar change reached only the paired identity and preserved the local proxy')
         ui(a, 'browser.contextualIdentities.remove(%s).then(()=>true)' % json.dumps(left[WORK]))
-        transfer(a, b, author, rename_seq)
+        transfer(a, b, author, limit_seq)
         until(lambda: ui(b, 'browser.contextualIdentities.query({}).then(items=>!items.some(c=>'
                          'c.cookieStoreId===%s))' % json.dumps(right[WORK])), 'paired identity removal')
         final = state(b)
