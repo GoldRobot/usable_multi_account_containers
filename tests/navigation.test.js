@@ -126,17 +126,18 @@ test('Upserts preserve exact rule ID and stronger rules and reject unrelated hos
 });
 
 test('Rapid redirects invalidate old menus and route each intermediate host and callback from the previous hop', () => {
-  for (const start of ['typed', 'page', 'external']) {
+  for (const start of ['typed', 'page', 'external']) for (const explicit of [false, true]) {
     const s = policy(false);
+    if (explicit) s.assignments.push({id:'c', host:'unrelated.test', mode:'exact', target:DEFAULT, enabled:true});
     const tabs = new Navigation();
     const first = tabs.begin(1, 'a', {...input, action: start, manual: W}, W);
     const hop = tabs.redirect(1, 'a', 'https://unrelated.test/continue');
     assert.equal(hop.input.sourceId, W);
     assert.equal(hop.input.manual, undefined);
     hop.target = decide(s, hop.input).routes[0].target;
-    assert.equal(hop.target, DEFAULT);
+    assert.equal(hop.target, explicit ? DEFAULT : W);
     const last = tabs.redirect(1, 'a', 'https://callback.test/success');
-    assert.equal(last.input.sourceId, DEFAULT);
+    assert.equal(last.input.sourceId, hop.target);
     const result = decide(s, last.input).routes[0];
     assert.deepEqual([result.target, result.profileId], [W, 'A']);
     assert.throws(() => tabs.plan(s, 1, first.token, broad), /changed/);

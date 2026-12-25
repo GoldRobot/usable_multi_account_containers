@@ -50,6 +50,8 @@ def click_downloads(b, lab, win):
         state=b.message(op='state')
         state['settings']['keepOriginalTab']=keep
         state['settings']['keepEmptyDestinationTabs']=keep_empty
+        # Exercise the empty destination created by a redirect out of A.
+        next(c for c in state['settings']['containers'] if c['id']==b.stores['A'])['limit']=True
         b.message(op='save',settings=state['settings'],revision=state['revision'])
         for button in (0,1):
             name=f'attachment-{int(keep)}-{int(keep_empty)}-{button}'

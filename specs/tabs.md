@@ -22,7 +22,7 @@ Checks · [Switch only after a response](../tests/transfers.test.js) · [Do not 
 
 **Keep empty destination tabs open** defaults to on independently of the original-tab setting. The checkbox governs the final blank tab after a download, blocked installation or failed navigation. An active destination stays open and keeps focus in both modes. With the option off, remove only an untouched background destination that is still complete and blank after a delayed check. Respect user selection, moves and reuse.
 
-**Given** a named GitHub tab, both extension lists empty and the default settings, **when** a left or middle click redirects an XPI into No Container and no page appears, **then** the GitHub page stays active and one blank destination remains. Firefox may show no error.
+**Given** a limited GitHub container, both extension lists empty and both tab preferences on, **when** a left or middle click redirects an XPI into No Container and no page appears, **then** the GitHub page stays active and one blank destination remains. Firefox may show no error.
 
 Checks · [Empty destination preference](../tests/transfers.test.js) · [TAB-003 keeps an active blank](../tests/transfers.test.js) · [Delayed cleanup](../tests/transfers.test.js) · [probe](../tests/browser/release_clicks.py) · [click_downloads](../tests/browser/downloads.py)
 

@@ -9,7 +9,7 @@ on:
       tag:
         description: Candidate version tag (tests only by default)
         required: true
-        default: v0.2.7
+        default: v0.2.8
         type: string
       publish_existing_tag:
         description: Publish this version after all checks pass
@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.2.7' }}
+  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.2.8' }}
 
 jobs:
   verify:
@@ -323,7 +323,17 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "target=$TAG" >> "$GITHUB_OUTPUT"
           notes="Experimental. Download the signed XPI and install it from about:addons. See docs/acceptance.md before relying on proxy isolation."
-          if [[ "$TAG" == v0.2.7 ]]; then
+          if [[ "$TAG" == v0.2.8 ]]; then
+            notes="**Limit to designated sites** now controls automatic routing. With the box unchecked, links, typed or pasted addresses, new tabs and redirects stay in the source container when no rule matches. They use that container’s cookies and network settings.
+
+          **Existing unchecked containers change behavior.** To open unmatched sites in No Container, check **Settings → Containers → Routing → Limit to designated sites** for each affected container.
+
+          Firefox assignments, inheritance and local assignments still take priority, including explicit No Container rules. Your saved settings are preserved. No new permissions are required.
+
+          To update, choose **about:addons → gear → Check for Updates**.
+
+          $notes"
+          elif [[ "$TAG" == v0.2.7 ]]; then
             notes="**Review redundant rules** stays open after you remove UMAC rules or confirm a Firefox removal. Your filters stay in place and the list updates so you can continue with the next rule.
 
           **Cancel** or Escape in a Firefox confirmation returns to the list. Choose **Close** or press Escape in the list to finish. Each Firefox removal still requires individual confirmation and affects only this computer.

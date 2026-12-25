@@ -29,7 +29,17 @@ def install(b, win, xpi, addon_id=ID):
     require(result == "installed", f"Firefox declined the signed install: {result}")
 
 
-def check_install(b, win, version, rule, *, seed=False, check_label=False, seed_default=False):
+def check_limits(b, settings, version, limits):
+    saved = {c['id']: c['limit'] for c in settings['containers'] if not c.get('missing')}
+    for source, limited in limits.items():
+        require(saved.get(source) is limited, 'Container limit changed or lost its identity')
+        route, = b.message(op='test', input=dict(sourceId=source, url='https://unmatched.test/'))['routes']
+        expected = source if version >= (0, 2, 8) and not limited else 'firefox-default'
+        require(not route['blocked'] and route['target'] == expected, 'Unexpected unmatched site route')
+    print('PASS: both container limits and unmatched routes verified in the offline tester.', flush=True)
+
+
+def check_install(b, win, version, rule, *, seed=False, check_label=False, seed_default=False, limits=None):
     js = """(async () => {
         const {AddonManager:M} = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
         const a = await M.getAddonByID(%s);
@@ -55,21 +65,30 @@ def check_install(b, win, version, rule, *, seed=False, check_label=False, seed_
         print('PASS: Settings shows', label, flush=True)
     state = b.message(op='state')
     s = state['settings']
-    supports_default = tuple(map(int, version.split('.'))) >= (0, 2, 5)
+    current = tuple(map(int, version.split('.')))
+    supports_default = current >= (0, 2, 5)
     if seed:
         require(not s.get('assignmentDefault'), 'Fresh profile unexpectedly selected a default')
-        rule['target'] = next(c['id'] for c in s['containers'] if not c.get('missing'))
+        containers = [c for c in s['containers'] if not c.get('missing')]
+        rule['target'] = containers[0]['id']
+        if limits is not None:
+            require(len(containers) >= 2 and all(c['limit'] is False for c in containers[:2]),
+                    'Expected two unrestricted containers on fresh install')
+            containers[1]['limit'] = True
+            limits.update({c['id']: c['limit'] for c in containers[:2]})
         if supports_default and seed_default:
             s['assignmentDefault'] = rule['target']
         s['assignments'].append(rule)
         s = b.message(op='save', settings=s, revision=state['revision'])['settings']
     require(any(rule.items() <= a.items() for a in s['assignments']),
             'The disposable profile lost its test rule or changed its target')
+    if limits is not None:
+        check_limits(b, s, current, limits)
     if supports_default:
         expected = rule['target'] if seed_default else None
         require(s.get('assignmentDefault') == expected, 'Unexpected new-rule default')
         print('PASS: new-rule default', 'retained by identity' if seed_default else 'unset on upgrade', flush=True)
-    if not seed and tuple(map(int, version.split('.'))) >= (0, 2, 2):
+    if not seed and current >= (0, 2, 2):
         def visible():
             return b.evaluate(b.ui, """(() => {
                 const f = document.querySelector('[data-source][aria-pressed=true]');
@@ -85,6 +104,8 @@ def check_install(b, win, version, rule, *, seed=False, check_label=False, seed_
 
 def run(ff, xpi, profile, *, upgrade=None, rule_enabled=True):
     version = manifest_for(xpi)['version']
+    # Older standalone update trials keep their original fixtures.
+    limits = {} if tuple(map(int, version.split('.'))) >= (0, 2, 7) else None
     browser_uuid = str(uuid.uuid4())
     rule = dict(id=str(uuid.uuid4()), host='umac-check.test', mode='exact', enabled=rule_enabled)
     seed_default = not upgrade or (rule_enabled and tuple(map(int,version.split('.'))) >= (0,2,5))
@@ -105,14 +126,15 @@ def run(ff, xpi, profile, *, upgrade=None, rule_enabled=True):
     with browser_process(ff, profile, browser_uuid) as b:
         win = browser_window(b)
         install(b, win, xpi)
-        check_install(b, win, version, rule, seed=True, seed_default=seed_default)
+        check_install(b, win, version, rule, seed=True, seed_default=seed_default, limits=limits)
         if upgrade:
             b.call('browsingContext.close', context=b.ui)
             version = upgrade(b, win)
-            check_install(b, win, version, rule, check_label=True, seed_default=seed_default)
+            check_install(b, win, version, rule, check_label=True, seed_default=seed_default, limits=limits)
     print('Restarting Firefox in the same profile without installing anything.', flush=True)
     with browser_process(ff, profile, browser_uuid, restart=True) as b:
-        check_install(b, browser_window(b), version, rule, check_label=bool(upgrade), seed_default=seed_default)
+        check_install(b, browser_window(b), version, rule, check_label=bool(upgrade),
+                      seed_default=seed_default, limits=limits)
 
 
 if __name__ == '__main__':

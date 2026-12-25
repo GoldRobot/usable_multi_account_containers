@@ -17,6 +17,8 @@ def probe(args, button, keep_empty, assigned):
     package = args.addon.resolve()
     version = manifest_for(package)['version']
     asset = args.asset
+    # The release index is paginated. Keep the chosen asset in view across releases.
+    page = f'{RELEASES}/tag/v{asset}'
     link = f'{RELEASES}/download/v{asset}/umac-{asset}.xpi'
     mode = 'middle' if button else 'left'
     with disposable_directory() as profile:
@@ -42,6 +44,8 @@ def probe(args, button, keep_empty, assigned):
             state=b.message(op='state')
             s=state['settings']
             store=s['containers'][0]['id']
+            # This trial needs a cross-container transfer on the first unmatched hop.
+            s['containers'][0]['limit']=True
             require(s['keepOriginalTab'] is True, 'Keep original tab must default to on')
             if not args.legacy:
                 require(s['keepEmptyDestinationTabs'] is True, 'Keep empty destination tabs must default to on')
@@ -49,13 +53,12 @@ def probe(args, button, keep_empty, assigned):
                     s['keepEmptyDestinationTabs']=False
             if assigned:
                 s['assignments'].append(dict(id='local',host='github.com',mode='domain',target=store,enabled=True))
-            if assigned or not keep_empty:
-                b.message(op='save',settings=s,revision=state['revision'])
+            b.message(op='save',settings=s,revision=state['revision'])
             assoc=dict(site='github.com',cookieStoreId=store)
             ui(f'browser.contextualIdentities.setSiteAssociation({json.dumps(assoc)})')
             until(lambda:any(n['site']=='github.com' and n['cookieStoreId']==store for n in b.message(op='state')['associations']),'native rule')
-            origin=ui("browser.tabs.create({cookieStoreId:"+json.dumps(store)+",url:"+json.dumps(RELEASES)+"}).then(t=>t.id)")
-            ctx=until(lambda:next((t['context'] for t in b.tabs() if t['url']==RELEASES),None),'release page',35)
+            origin=ui("browser.tabs.create({cookieStoreId:"+json.dumps(store)+",url:"+json.dumps(page)+"}).then(t=>t.id)")
+            ctx=until(lambda:next((t['context'] for t in b.tabs() if t['url']==page),None),'release page',35)
             b.call('browsingContext.activate',context=ctx)
             def position():
                 return b.evaluate(ctx,"""(()=>{
@@ -141,7 +144,7 @@ def probe(args, button, keep_empty, assigned):
             require(b.evaluate(ctx,"[history.length,location.hash,document.querySelector('#umac-unsaved')?.value]")
                     ==[marker,'#umac-test','draft'], 'Document or history changed')
             b.call('browsingContext.traverseHistory',context=ctx,delta=-1)
-            until(lambda:b.evaluate(ctx,"location.href") == RELEASES,'Back on original page')
+            until(lambda:b.evaluate(ctx,"location.href") == page,'Back on original page')
             require(b.evaluate(ctx,"document.querySelector('#umac-unsaved')?.value")=='draft','Back lost document')
             print(f'PASS: {mode} click on umac-{asset}.xpi, keep empty destination={keep_empty}, '
                   f'original tab, focus, draft and Back preserved. Firefox channel status={response[4]}. '

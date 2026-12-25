@@ -117,14 +117,25 @@ def smoke(b, lab):
     wait(f"""!$('[data-container="{other_id}"]').textContent.includes('Proxy UI test')""")
     print("PASS  Store a proxy profile and select it independently")
 
-    click('a[href="#tester"]')
-    wait("$('#tester')")
     start = len(lab.events)
-    fill("url", lab.url("a", "offline"), "#tester")
-    fill("sourceId", test_id, "#tester")
-    click("#tester [type=submit]")
-    wait("document.querySelectorAll('#results .route').length===1")
-    wait("$('#results .route strong').textContent==='No Container'")
+    for step, limited in enumerate((False, True, False)):
+        if step:
+            click('a[href="#containers"]')
+            click(card + ' [data-edit]')
+            require(js("return $('dialog [name=limit]').checked") != limited, "Limit was not saved")
+            click("dialog [name=limit]")
+            submit()
+        click('a[href="#tester"]')
+        wait("$('#tester')")
+        fill("url", lab.url("a", "offline"), "#tester")
+        fill("sourceId", test_id, "#tester")
+        click("#tester [type=submit]")
+        wait("document.querySelectorAll('#results .route').length===1")
+        expected = 'No Container' if limited else 'UI test'
+        wait(f"$('#results .route strong').textContent==={json.dumps(expected)}")
+        require(('Proxy UI test' in js("return $('#results .route .detail').textContent")) == (not limited),
+                "Unmatched route has the wrong network profile")
+    print("PASS  Limit to designated sites changes the unmatched route and network profile")
     fill("url", "https://example.org/", "#tester")
     fill("sourceId", "", "#tester")
     click("#tester [type=submit]")

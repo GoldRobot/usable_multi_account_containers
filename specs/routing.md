@@ -22,30 +22,33 @@ Checks · [Firefox wins for all launch types](../tests/routing.test.js) · [Fire
 
 ## ROUTE-003 Automatic priority
 
-With no Firefox match, inherit a known named source only for an enabled inheritance match. This beats a local assignment, even an explicit No Container rule. Otherwise follow the local assignment, then fall back to No Container. Never prompt for an automatic choice. A missing target or required proxy [blocks its route](network.md#net-001-route-and-isolation).
+With no Firefox match, an enabled inheritance rule keeps a known named source even over a local assignment to No Container. Otherwise follow the local assignment, including an explicit No Container rule. Only when none of these rules applies, keep a known named source with **Limit to designated sites** off. Use No Container if the limit is on or the source is missing, unknown or No Container. Never prompt for an automatic choice. A missing target or required proxy [blocks its route](network.md#net-001-route-and-isolation).
 
 **Given** Work is the source and a site has inheritance plus an assignment to Personal, **when** typing the address, **then** it stays in Work. Starting in No Container uses Personal.
 
-These examples run against the production decision function in [the spec tests](../tests/specs.test.js). Each row describes one destination. A dash means no assignment. Unknown means the source could not be identified.
+**Given** Work with **Limit to designated sites** unchecked, **when** clicking a link with no matching rule, **then** the page stays in Work using its network profile. Checking the limit sends the same link to No Container.
 
-| Source | Firefox | Inherit | Local | Destination | Winner |
-| --- | --- | --- | --- | --- | --- |
-| Work | Personal | yes | None | Personal | Firefox |
-| Unknown | Work | no | Personal | Work | Firefox |
-| Work | - | yes | Personal | Work | Inheritance |
-| Work | - | yes | None | Work | Inheritance |
-| Personal | - | yes | - | Personal | Inheritance |
-| None | - | yes | Personal | Personal | Local |
-| Unknown | - | yes | Work | Work | Local |
-| Work | - | no | Personal | Personal | Local |
-| Work | - | no | None | None | Local |
-| Work | - | no | - | None | Default |
-| Unknown | - | yes | - | None | Default |
-| None | - | no | - | None | Default |
+These examples run against the production decision function in [the spec tests](../tests/specs.test.js). Each row describes one destination. A dash means no assignment or no applicable limit. Unknown means the source could not be identified.
+
+| Source | Limit | Firefox | Inherit | Local | Destination | Winner |
+| --- | --- | --- | --- | --- | --- | --- |
+| Work | off | Personal | yes | None | Personal | Firefox |
+| Unknown | - | Work | no | Personal | Work | Firefox |
+| Work | off | - | yes | Personal | Work | Inheritance |
+| Work | off | - | yes | None | Work | Inheritance |
+| Personal | on | - | yes | - | Personal | Inheritance |
+| None | - | - | yes | Personal | Personal | Local |
+| Unknown | - | - | yes | Work | Work | Local |
+| Work | off | - | no | Personal | Personal | Local |
+| Work | off | - | no | None | None | Local |
+| Work | off | - | no | - | Work | Source |
+| Work | on | - | no | - | None | Default |
+| Unknown | - | - | yes | - | None | Default |
+| None | - | - | no | - | None | Default |
 
 `None` means No Container. An explicit local `None` and an unmatched destination have distinct winners.
 
-Checks · [ROUTE-003 decision table](../tests/specs.test.js) · [A known named tab inherits](../tests/network.test.js) · [rules](../tests/browser/address.py)
+Checks · [ROUTE-003 decision table](../tests/specs.test.js) · [ROUTE-003 only a known](../tests/routing.test.js) · [smoke](../tests/ui_smoke.py) · [A known named tab inherits](../tests/network.test.js) · [rules](../tests/browser/address.py)
 
 ## ROUTE-004 Sources and redirects
 
@@ -55,9 +58,9 @@ An internal continuation with status zero, the same request and tab, and an iden
 
 **Given** a page explicitly reopened in Work, **when** its service worker passes that same navigation to Firefox, **then** it stays in Work in either event order. The next real redirect uses the normal rules.
 
-**Given** GitHub opens in Work, **when** it redirects to unassigned `release-assets.githubusercontent.com` without an inheritance match, **then** the destination opens in No Container. A matching inheritance rule would keep Work.
+**Given** GitHub opens in Work, **when** it redirects to unassigned `release-assets.githubusercontent.com` without an inheritance match, **then** the destination stays in Work with the limit off and opens in No Container with the limit on. A matching inheritance rule keeps Work in either case.
 
-Checks · [A redirect inherits the last effective hop](../tests/network.test.js) · [A known opener supplies its store once](../tests/network.test.js) · [A late redirect event](../tests/network.test.js) · [ROUTE-004 internal](../tests/network.test.js) · [ROUTE-004 real](../tests/network.test.js) · [A matching host or registrable domain](../tests/routing.test.js) · [probe](../tests/browser/release_clicks.py)
+Checks · [ROUTE-004 unmatched links](../tests/network.test.js) · [ROUTE-004 unmatched new tabs](../tests/network.test.js) · [A redirect inherits the last effective hop](../tests/network.test.js) · [A known opener supplies its store once](../tests/network.test.js) · [A late redirect event](../tests/network.test.js) · [ROUTE-004 internal](../tests/network.test.js) · [ROUTE-004 real](../tests/network.test.js) · [A matching host or registrable domain](../tests/routing.test.js) · [probe](../tests/browser/release_clicks.py)
 
 ## ROUTE-005 Explicit commands
 

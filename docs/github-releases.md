@@ -4,6 +4,14 @@ The GitHub repository is public. Anyone can download the XPI. Mozilla signs the 
 
 Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
 
+## Updating to 0.2.8
+
+Review **Settings → Containers → Routing → Limit to designated sites** for each container. When no rule matches, an unchecked container now keeps links, typed or pasted addresses, new tabs and redirects with its cookies and network settings. Check the box to open those destinations in No Container. Firefox assignments, inheritance and local assignments still take priority. See [How routing works](../README.md#how-routing-works).
+
+The update preserves the existing checkbox values. No new permissions or settings migration are required. To check now, use **about:addons → gear → Check for Updates** on each computer.
+
+The live tests start from signed 0.2.7 on Linux and Windows. Each profile has one limited and one unrestricted container. Firefox must preserve both settings, the original assignment and its enabled or inactive state across the update and restart. The offline tester checks the new routing decision for each container. The signed file upgrade separately checks live requests and their proxy endpoints.
+
 ## Updating to 0.2.7
 
 Choose **about:addons → gear → Check for Updates**. No new permissions or settings migration are required.

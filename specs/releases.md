@@ -24,6 +24,8 @@ The public feed must identify the signed version, version-specific HTTPS asset a
 
 **Given** a previous installation with a saved rule, **when** Firefox checks the public feed, **then** the installed, active add-on matches the published bytes and version and the rule retains its target and state after restart.
 
-Checks · [test_feed_uses_versioned_link_and_download_digest](../tests/release/test_release.py) · [background_update](../tests/browser/upgrade.py) · [check_package](../tests/browser/upgrade.py)
+**Given** one limited and one unrestricted container on 0.2.7, **when** Firefox updates to 0.2.8 and restarts, **then** the checkbox values stay attached to their original containers. For an unmatched site the offline tester keeps the unrestricted source and sends the limited source to No Container.
+
+Checks · [test_feed_uses_versioned_link_and_download_digest](../tests/release/test_release.py) · [background_update](../tests/browser/upgrade.py) · [check_package](../tests/browser/upgrade.py) · [check_limits](../tests/browser/signed_install.py)
 
 The [release workflow](../.github/workflows/firefox-release.yml) uses the [upgrade workflow](../.github/workflows/firefox-upgrade.yml) after publication. A failing live check leaves the release available. Report that state and investigate before taking further release action. Clicking a web link to an XPI exercises [tab behavior](tabs.md), a separate test from installing an update.
