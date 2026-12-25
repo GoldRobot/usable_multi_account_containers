@@ -8,11 +8,13 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
+import diagnostics
 import firefox
 
 
 READY = [{"context": "private-id", "url": "about:blank"}]
 NULL = [{"context": None, "url": "https://private.test/"}]
+CHROME = [{"context": "private-window", "url": "chrome://browser/content/browser.xhtml"}]
 
 
 class Launch:
@@ -25,6 +27,11 @@ class Launch:
         self.processes = []
         self.commands = []
         self.sleeps = []
+        self.connections = []
+        self.ports = []
+        self.chrome = []
+        self.observation = None
+        self.connection_error = None
         self.output = StringIO()
         self.now = 0
         self.bodies = 0
@@ -50,6 +57,12 @@ class Launch:
         self.processes.append(proc)
         return proc
 
+    def connect(self, *args, **kwargs):
+        self.connections.append(self.now)
+        if self.connection_error:
+            raise self.connection_error
+        return nullcontext(self.socket)
+
     def reply(self, timeout):
         command = json.loads(self.socket.send.call_args.args[0])
         method = command["method"]
@@ -63,8 +76,13 @@ class Launch:
 
         if method == "session.new":
             result = {"capabilities": {}}
+        elif method == "browsingContext.getTree" and command["params"].get("moz:scope") == "chrome":
+            result = {"contexts": self.chrome}
         elif method == "browsingContext.getTree":
             result = {"contexts": sample(self.trees)}
+        elif method == "script.evaluate" and command["params"]["target"]["context"] == "private-window":
+            self.window_expression = command["params"]["expression"]
+            result = {"type": "success", "result": {"value": json.dumps(sample([self.observation]))}}
         elif method == "script.evaluate":
             self.probe = command["params"]
             result = {"type": "success", "result": {"value": json.dumps(sample(self.documents))}}
@@ -77,13 +95,20 @@ class Launch:
     def run(self, *, windows=True, restart=False, failure=None):
         clock = SimpleNamespace(monotonic=lambda: self.now, sleep=self.sleep)
         system = SimpleNamespace(name="nt" if windows else "posix", environ={})
+        read = Path.read_bytes
+
+        def port(path):
+            self.ports.append(self.now)
+            return read(path)
+
         self.socket = Mock()
         self.socket.recv.side_effect = self.reply
         with (tempfile.TemporaryDirectory() as directory,
               patch.object(firefox, "os", system), patch.object(firefox, "time", clock),
               patch("lab.time", clock), patch("diagnostics.time", clock),
               patch("firefox.subprocess.Popen", self.start),
-              patch("firefox.connect", side_effect=lambda *a, **k: nullcontext(self.socket)),
+              patch.object(Path, "read_bytes", port),
+              patch("firefox.connect", side_effect=self.connect),
               redirect_stderr(self.output),
               firefox.browser_process("firefox", Path(directory), "private-addon", restart=restart)):
             self.bodies += 1
@@ -94,21 +119,43 @@ class Launch:
         return [json.loads(line.removeprefix("Firefox startup ")) for line in
                 self.output.getvalue().splitlines() if line.startswith("Firefox startup ")]
 
+    def reliability(self):
+        summary, = [json.loads(line.removeprefix("Firefox reliability ")) for line in
+                    self.output.getvalue().splitlines() if line.startswith("Firefox reliability ")]
+        return summary
+
 
 class StartupTests(unittest.TestCase):
     def test_fresh_launch_checks_document_without_fixed_delay(self):
+        trial = Launch()
+        trial.run(windows=False)
+        self.assertEqual(trial.sleeps, [])
+        self.check_fresh_document(trial)
+
+    def check_fresh_document(self, trial):
+        self.assertEqual(trial.commands, ["session.new", "browsingContext.getTree",
+                          "script.evaluate", "browsingContext.getTree", "browser.close"])
+        self.assertEqual(trial.probe["target"], {"context": "private-id"})
+        self.assertIn("document.readyState", trial.probe["expression"])
+        self.assertIn("about:blank", trial.probe["expression"])
+        self.assertEqual(trial.bodies, 1)
+        self.assertEqual(trial.reports()[0]["result"], "ready")
+
+    def test_windows_pause_follows_port_and_precedes_each_connection(self):
+        trial = Launch()
+        trial.run()
+        self.check_fresh_document(trial)
+        self.assertEqual((trial.ports, trial.sleeps, trial.connections), ([0], [2], [2]))
         for windows in (True, False):
-            with self.subTest(windows=windows):
-                trial = Launch()
-                trial.run(windows=windows)
-                self.assertEqual(trial.sleeps, [])
-                self.assertEqual(trial.commands, ["session.new", "browsingContext.getTree",
-                                  "script.evaluate", "browsingContext.getTree", "browser.close"])
-                self.assertEqual(trial.probe["target"], {"context": "private-id"})
-                self.assertIn("document.readyState", trial.probe["expression"])
-                self.assertIn("about:blank", trial.probe["expression"])
-                self.assertEqual(trial.bodies, 1)
-                self.assertEqual(trial.reports()[0]["result"], "ready")
+            restart = Launch()
+            restart.run(windows=windows, restart=True)
+            self.assertEqual(restart.sleeps, [2] if windows else [])
+            self.assertEqual(restart.connections, [2 if windows else 0])
+        trial = Launch(NULL, recover=True)
+        trial.run()
+        self.assertEqual(len(trial.connections), 2)
+        for opened, advertised in zip(trial.connections, trial.ports, strict=True):
+            self.assertAlmostEqual(opened - advertised, 2)
 
     def test_transient_empty_and_null_are_distinct(self):
         for tree, label in (([], "empty"), (NULL, "null")):
@@ -118,7 +165,7 @@ class StartupTests(unittest.TestCase):
                 self.assertEqual(len(trial.processes), 1)
                 report, = trial.reports()
                 self.assertEqual((report["first"], report["last"]), (label, "id"))
-                self.assertGreater(report["elapsed_ms"], 0)
+                self.assertEqual(report["elapsed_ms"], 2050)
                 self.assertEqual(report["samples"], 2)
 
     def test_persistent_miss_recovers_before_setup_once(self):
@@ -132,7 +179,7 @@ class StartupTests(unittest.TestCase):
                 first, second = trial.reports()
                 self.assertEqual(first["result"], "relaunch")
                 self.assertGreater(first["samples"], 1)
-                self.assertLessEqual(first["elapsed_ms"], 1000)
+                self.assertTrue(500 <= first["elapsed_ms"] - 2000 <= 550)
                 self.assertEqual((second["attempt"], second["result"]), (2, "recovered"))
                 self.assertNotIn("private", trial.output.getvalue())
 
@@ -158,7 +205,7 @@ class StartupTests(unittest.TestCase):
                     trial.run(windows=windows, restart=restart)
                 self.assertEqual((len(trial.processes), trial.bodies), (1, 0))
                 if windows:
-                    self.assertGreaterEqual(trial.now, 15)
+                    self.assertTrue(15 <= trial.now - trial.connections[0] <= 15.051)
 
     def test_document_must_be_readable_and_stable(self):
         trial = Launch(documents=(False, True))
@@ -211,3 +258,107 @@ class StartupTests(unittest.TestCase):
         report, = trial.reports()
         self.assertEqual((report["attempt"], report["samples"], report["result"]), (1, 0, "failed"))
         self.assertNotIn("private", trial.output.getvalue())
+
+    def test_only_confirmed_misses_collect_sanitized_window_state(self):
+        trial = Launch(NULL, recover=True)
+        trial.chrome = CHROME
+        trial.observation = dict(initialized=True, frameLoader=True, remoteTab=False, embedded=False,
+                                 windowGlobal=False, contentProcess="private-pid", frameSignal=True,
+                                 url="private-url", title="private-title", extra={"key": "private-key"})
+        trial.run()
+        first, recovered = trial.reports()
+        self.assertEqual(first["window"], dict(initialized=True, frameLoader=True, remoteTab=False,
+                         embedded=False, windowGlobal=False, contentProcess=None, frameSignal=True))
+        self.assertNotIn("window", recovered)
+        self.assertNotIn("private", trial.output.getvalue())
+        self.assertIn("currentWindowGlobal", trial.window_expression)
+        self.assertIn("frameLoader", trial.window_expression)
+        self.assertNotIn("browsingContext.create", trial.commands)
+        self.assertEqual(trial.commands.count("script.evaluate"), 2)
+        transient = Launch(NULL, READY)
+        transient.chrome = CHROME
+        transient.run()
+        self.assertFalse(hasattr(transient, "window_expression"))
+        self.assertNotIn("window", transient.reports()[0])
+
+    def test_unavailable_observer_never_supplies_a_tab(self):
+        for value in (None, "private", firefox.DriverError("private")):
+            trial = Launch(NULL, recover=True)
+            trial.chrome, trial.observation = CHROME, value
+            trial.run()
+            self.assertEqual(trial.reports()[0]["window"], "unavailable")
+            self.assertEqual((len(trial.processes), trial.bodies), (2, 1))
+            self.assertNotIn("private", trial.output.getvalue())
+        restart = Launch(NULL)
+        restart.chrome, restart.observation = CHROME, firefox.DriverError("private")
+        with self.assertRaisesRegex(AssertionError, "no initial WebDriver context"):
+            restart.run(restart=True)
+        self.assertEqual(len(restart.processes), 1)
+        self.assertNotIn("private", restart.output.getvalue())
+
+    def test_connection_errors_are_terminal_and_separate(self):
+        socket = Launch()
+        socket.connection_error = TimeoutError("private")
+        observation = Launch(NULL, recover=True)
+        observation.chrome, observation.observation = CHROME, TimeoutError("private")
+        for trial, stage in ((socket, "connect"), (observation, "observer"), (Launch(TimeoutError("private")), "tree")):
+            with self.subTest(stage=stage), self.assertRaises(TimeoutError):
+                trial.run()
+            self.assertEqual((len(trial.processes), trial.bodies), (1, 0))
+            self.assertNotIn("browser.close", trial.commands)
+            self.assertNotIn("private", trial.output.getvalue())
+            failure, = trial.reports()
+            self.assertEqual((failure["stage"], failure["result"]), (stage, "failed"))
+            self.assertEqual(trial.reliability(), dict(mode="fresh", sessions=1, first_failures=1,
+                             replacements=0, recovered=0, connection_errors=1, exhausted=0, failed=1))
+        bad = Launch(firefox.DriverError("private"))
+        with self.assertRaises(firefox.DriverError):
+            bad.run()
+        self.assertEqual(bad.reliability()["connection_errors"], 0)
+
+    def test_spawn_failure_does_not_count_an_unstarted_replacement(self):
+        trial = Launch(NULL)
+        start = trial.start
+
+        def fail_second(*args, **kwargs):
+            if trial.processes:
+                raise OSError("private")
+            return start(*args, **kwargs)
+
+        trial.start = fail_second
+        with self.assertRaises(OSError):
+            trial.run()
+        self.assertEqual((len(trial.processes), trial.bodies), (1, 0))
+        self.assertEqual(trial.reports()[-1]["stage"], "spawn")
+        self.assertEqual(trial.reliability(), dict(mode="fresh", sessions=1, first_failures=1,
+                         replacements=0, recovered=0, connection_errors=0, exhausted=0, failed=1))
+        self.assertNotIn("private", trial.output.getvalue())
+
+    def test_reliability_counts_sessions_replacements_and_exhaustion(self):
+        trial = Launch(NULL)
+        with self.assertRaises(AssertionError):
+            trial.run()
+        self.assertEqual(trial.reliability(), dict(mode="fresh", sessions=1, first_failures=1,
+                         replacements=4, recovered=0, connection_errors=0, exhausted=1, failed=1))
+        self.assertEqual(len(trial.ports), 5)
+        for opened, advertised in zip(trial.connections, trial.ports, strict=True):
+            self.assertAlmostEqual(opened - advertised, 2)
+        observed = Launch([], READY)
+        observed.run()
+        self.assertEqual(observed.reliability()["first_failures"], 0)
+        recovered = Launch(NULL, recover=True)
+        recovered.run()
+        self.assertEqual(recovered.reliability(), dict(mode="fresh", sessions=1, first_failures=1,
+                         replacements=1, recovered=1, connection_errors=0, exhausted=0, failed=0))
+        restart = Launch(NULL)
+        with self.assertRaises(AssertionError):
+            restart.run(restart=True)
+        self.assertEqual((restart.reliability()["mode"], restart.reliability()["replacements"]), ("restart", 0))
+        lines = ["prefix " + line for t in (trial, observed, recovered, restart)
+                 for line in t.output.getvalue().splitlines()]
+        totals = diagnostics.startup_totals(lines)
+        self.assertEqual(totals["fresh"], dict(sessions=3, first_failures=2, replacements=5,
+                         recovered=1, connection_errors=0, exhausted=1, failed=1))
+        self.assertEqual(totals["restart"], dict(sessions=1, first_failures=1, replacements=0,
+                         recovered=0, connection_errors=0, exhausted=0, failed=1))
+        self.assertNotIn("private", json.dumps(totals))

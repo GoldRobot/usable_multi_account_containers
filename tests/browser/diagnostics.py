@@ -5,6 +5,8 @@ import json
 import sys
 import time
 
+from websockets.exceptions import WebSocketException
+
 
 # Only the disposable extension's settings page holds this short event history.
 # Capture values at delivery time. A replaced tab can disappear before a timeout.
@@ -69,18 +71,98 @@ def traffic(lab):
             for e in lab.hits() if e['endpoint'] in ENDPOINTS and e['kind'] in KINDS][-32:]
 
 
+WINDOW_FIELDS = ("initialized", "frameLoader", "remoteTab", "embedded",
+                 "windowGlobal", "contentProcess", "frameSignal")
+WINDOW_STATE = """(() => {
+    const b = window.gBrowser?.selectedBrowser;
+    const c = b?.browsingContext;
+    const read = test => {
+        try { return !!test(); } catch { return null; }
+    };
+    return {
+        initialized: !!window.gBrowserInit?.delayedStartupFinished,
+        frameLoader: read(() => b.frameLoader),
+        remoteTab: read(() => b.frameLoader.remoteTab),
+        embedded: !!b && c?.embedderElement === b,
+        windowGlobal: !!c?.currentWindowGlobal,
+        contentProcess: read(() => b.isRemoteBrowser && c.currentWindowGlobal.osPid > 0),
+        frameSignal: read(() => Services.console.getMessageArray().slice(-64).some(
+            m => /frame.?loader|remotetab|browserparent/i.test(m.message || "")))
+    };
+})()"""
+
+
+def startup_window(browser):
+    """Observe the browser window once. Never evaluate in a substitute content tab."""
+    deadline = time.monotonic() + 2
+    try:
+        tree = browser.call("browsingContext.getTree", deadline=deadline,
+                            **{"moz:scope": "chrome", "maxDepth": 0})
+        windows = [w["context"] for w in tree["contexts"]
+                   if w.get("url") == "chrome://browser/content/browser.xhtml" and w.get("context")]
+        if len(windows) != 1:
+            return "unavailable"
+        state = browser.evaluate(windows[0], WINDOW_STATE, deadline=deadline)
+        if not isinstance(state, dict):
+            return "unavailable"
+        return {key: state[key] if isinstance(state.get(key), bool) else None for key in WINDOW_FIELDS}
+    except (OSError, WebSocketException):
+        # A lost connection or outstanding reply must stop the launch.
+        raise
+    except Exception:
+        return "unavailable"
+
+
+COUNTERS = ("sessions", "first_failures", "replacements", "recovered",
+            "connection_errors", "exhausted", "failed")
+
+
+def startup_totals(lines):
+    """Sum terminal session records from local stderr or timestamped Actions logs."""
+    totals = {}
+    for line in lines:
+        _, marker, data = line.partition("Firefox reliability ")
+        if not marker or not data.startswith("{"):
+            continue
+        record = json.loads(data)
+        mode = record["mode"]
+        if mode not in ("fresh", "restart"):
+            raise ValueError("Invalid Firefox startup mode")
+        counts = totals.setdefault(mode, dict.fromkeys(COUNTERS, 0))
+        for key in COUNTERS:
+            if type(record[key]) is not int or record[key] < 0:
+                raise ValueError("Invalid Firefox startup count")
+            counts[key] += record[key]
+    return totals
+
+
 @contextmanager
 def startup_report(attempt, restart):
-    """One summary per process, including launches that never get a session."""
+    """One record per attempt, including failures before Firefox creates a process."""
     start = time.monotonic()
     report = dict(mode="restart" if restart else "fresh", attempt=attempt,
-                  samples=0, result="failed")
+                  samples=0, result="failed", stage="spawn")
     try:
         yield report
+    except (OSError, WebSocketException):
+        if report["stage"] not in ("spawn", "port"):
+            report["connection_error"] = True
+        raise
     finally:
         report["elapsed_ms"] = round(1000 * (time.monotonic() - start))
         print("Firefox startup", json.dumps(report, separators=(",", ":")),
               file=sys.stderr, flush=True)
+        result = report["result"]
+        # Only a confirmed missing ID can be followed by another attempt.
+        # Every connection error is terminal, even on a replacement process.
+        if result != "relaunch":
+            processes = attempt - int(report["stage"] == "spawn")
+            summary = dict(mode=report["mode"], sessions=1, first_failures=int(result != "ready"),
+                           replacements=max(0, processes - 1), recovered=int(result == "recovered"),
+                           connection_errors=int(report.get("connection_error", False)),
+                           exhausted=int(result == "exhausted"), failed=int(result in ("failed", "exhausted")))
+            print("Firefox reliability", json.dumps(summary, separators=(",", ":")),
+                  file=sys.stderr, flush=True)
 
 
 class Trace:
@@ -142,3 +224,10 @@ class Trace:
             except Exception:
                 report['browser'] = 'unavailable'
         print('Firefox failure', json.dumps(report, separators=(',', ':')), file=sys.stderr, flush=True)
+
+
+if __name__ == "__main__":
+    counts = startup_totals(sys.stdin)
+    if not counts:
+        sys.exit("No Firefox reliability summaries found")
+    print(json.dumps(counts, indent=2))
