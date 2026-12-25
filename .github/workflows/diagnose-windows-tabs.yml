@@ -1,4 +1,4 @@
-name: Windows initial context investigation
+name: Windows startup timing comparison
 on:
   push:
     branches: ['diagnostics/windows-tabs-fa1f2b0']
@@ -10,7 +10,11 @@ jobs:
   observe:
     if: ${{ !github.event.deleted }}
     runs-on: windows-2025
-    timeout-minutes: 9
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -19,19 +23,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: 9becd57a6c80bc4a5a72eec2894f8c8f6e9f6c56
+          ref: 44de0dbf5e505e6bf7c086aef7c4948c7d4b87d4
           path: lab
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
-          python-version: '3.12'
+          python-version: '3.12.10'
       - run: python -m pip install websockets==16.0
       - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795
         id: firefox
         with:
-          firefox-version: latest
-      - name: Compare Windows startup with discarded output and temporary output in 32 pairs
+          firefox-version: '162.0.2'
+      - name: Compare 64 ordered pairs of fresh profiles using the same Firefox launcher
         shell: bash
         env:
+          WORKER: ${{ matrix.worker }}
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
         run: python -u ../probe/tests/browser/observe_startup.py
         working-directory: lab

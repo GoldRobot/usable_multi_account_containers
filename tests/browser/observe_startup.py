@@ -1,9 +1,9 @@
-"""Bounded Windows startup experiment. Disposable profiles, no extension or navigation."""
+"""Compare an immediate WebDriver connection and a two-second delay in matched pairs."""
 import json
 import os
 from pathlib import Path
 import sys
-import tempfile
+import random
 import time
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -39,8 +39,21 @@ def inspect_window(browser):
                 const read = test => {
                     try { return !!test(); } catch { return null; }
                 };
+                // Fixed categories only. Never return console text.
+                const signals = [];
+                try {
+                    const messages = Services.console.getMessageArray().map(m => m.message || "");
+                    for (const [label, pattern] of [
+                        ["launch", /failed to (launch|start).*(process|subprocess)|process launch fail/i],
+                        ["crash", /content process.*crash|abnormal shutdown|tabcrashed/i],
+                        ["ipc", /ipc error|channel error|ipc channel.*closed/i],
+                        ["frame", /frame.?loader|remotetab|browserparent/i],
+                    ]) {
+                        if (messages.some(m => pattern.test(m))) signals.push(label);
+                    }
+                } catch { signals.push("unavailable"); }
                 return {
-                    tabs: window.gBrowser?.tabs?.length,
+                    signals, tabs: window.gBrowser?.tabs?.length,
                     initialized: !!window.gBrowserInit?.delayedStartupFinished,
                     selected: !!b, key: !!b?.permanentKey,
                     context: !!c, embedded: !!b && c?.embedderElement === b,
@@ -61,87 +74,93 @@ def inspect_window(browser):
     return result
 
 
-def observe(index, output):
+def observe(pair, position, pause):
     start = time.perf_counter()
     attempts = []
-    record = dict(index=index, output=output, attempts=attempts)
+    record = dict(pair=pair, position=position, pause=pause, attempts=attempts)
     args = SimpleNamespace(firefox=Path(os.environ["FIREFOX"]), case="inherit",
                            addon=Path("src").resolve(), protocol="http", headed=False,
                            doh=False, default_c=False, no_speculation=False)
-    popen = firefox.subprocess.Popen
-    streams = []
-
-    def capture(*args, **kwargs):
-        # Keep browser output private. Only count fixed categories per process.
-        if output == "file":
-            stream = tempfile.TemporaryFile()
-            streams.append(stream)
-            kwargs.update(stdout=stream, stderr=stream)
-        else:
-            require(kwargs["stdout"] == kwargs["stderr"] == firefox.subprocess.DEVNULL,
-                    "Expected the standard disposable launch settings")
-        return popen(*args, **kwargs)
+    open_socket = firefox.connect
+    check_startup = firefox.initial_tab_ready
 
     def now():
         return round(1000 * (time.perf_counter() - start))
 
-    def initial(browser):
-        nonlocal tab
-        tabs = browser.tabs()
-        tab = tabs[0].get("context") if tabs else None
-        check = dict(first=now(), count=len(tabs), shape=shape(tabs))
-        attempts.append(check)
-        check["state"] = inspect_window(browser)
-        if not tab:
-            time.sleep(0.25)
-            check["repeat"] = shape(browser.tabs())
-            check["repeatState"] = inspect_window(browser)
-        # Preserve the exact decision on the first tree, including relaunches.
-        return tab
+    def connect(*args, **kwargs):
+        # The only intervention before the readiness decision.
+        attempts.append(dict(port=now()))
+        if pause:
+            time.sleep(pause)
+        attempts[-1]["connect"] = now()
+        return open_socket(*args, **kwargs)
 
-    tab = None
+    def check(browser, report, *, windows, restart):
+        t = attempts[-1]
+        t["session"] = now()
+        tabs = browser.tabs
+
+        def read_tree():
+            tree = tabs()
+            if "first" not in t:
+                t.update(first=now(), count=len(tree), shape=shape(tree),
+                         blank=bool(tree) and tree[0].get("url") == "about:blank")
+            return tree
+
+        with patch.object(browser, "tabs", read_tree):
+            ok = check_startup(browser, report, windows=windows, restart=restart)
+        # Freeze the measured result before any additional observation.
+        t.update(ok=ok, decision=now(), samples=report["samples"], last=report["last"])
+        try:
+            t["state"] = inspect_window(browser)
+            if not ok:
+                # Detect late recovery without changing the result or creating a tab.
+                time.sleep(max(0, (t["port"] + 3500 - now()) / 1000))
+                t["late"] = shape(tabs())
+                t["lateAt"] = now()
+                t["lateState"] = inspect_window(browser)
+        except Exception as exc:
+            t["observerError"] = type(exc).__name__
+        return ok
+
     try:
-        with (Lab() as lab, patch.object(firefox.subprocess, "Popen", capture),
-              patch.object(firefox.Browser, "initial_context", initial),
+        with (Lab() as lab, patch.object(firefox, "connect", connect),
+              patch.object(firefox, "initial_tab_ready", check),
               firefox.session(lab, args) as browser):
             record["version"] = lab.hits(kind="firefox")[0]["version"]
-            record["usable"] = browser.evaluate(tab, "location.href === 'about:blank'")
-            current = browser.tabs()
-            record["stable"] = bool(current) and current[0].get("context") == tab
-            record["checked"] = now()
+            require(record["version"] == "162.0.2", "Mismatched Firefox version")
+            record["ready"] = now()
     except Exception as exc:
         record["error"] = type(exc).__name__
-    finally:
-        record["signals"] = []
-        for stream in streams:
-            with stream:
-                stream.seek(0)
-                data = stream.read(1024 * 1024).lower()
-            record["signals"].append([key for key in (
-                "process launch failed", "failed to launch", "could not launch", "crash",
-                "ipc error", "channel error", "access denied", "failed to load",
-                "content process", "minidump", "exception", "abnormal", "fatal",
-                "assertion", "javascript error", "couldn't load", "failed to create",
-                "sandbox", "failed to start", "error", "warning", "bidi") if key.encode() in data])
     record["end"] = now()
-    print("PROFILE", json.dumps(record, separators=(",", ":")), flush=True)
+    print("PAIR", json.dumps(record, separators=(",", ":")), flush=True)
     return record
+
+
+def order(worker):
+    # Balance which arm goes first in every eight pairs to limit drift.
+    seed = random.Random(44000 + worker)
+    for _ in range(8):
+        block = [0, 2] * 4
+        seed.shuffle(block)
+        yield from block
 
 
 def main():
     require(os.name == "nt", "Windows only")
-    limit = time.perf_counter() + 390
+    worker = int(os.environ["WORKER"])
+    limit = time.perf_counter() + 810
     failures = 0
-    launches = 0
-    # Balanced order within each block. Keep the two-second pause for both.
-    for i in range(64):
-        if time.perf_counter() > limit or failures >= 3 or launches >= 76:
+    processes = 0
+    for pair, first in enumerate(order(worker), 1):
+        if time.perf_counter() > limit or failures >= 3 or processes >= 180:
             sys.exit("Stopping at the investigation bound")
-        row = observe(i + 1, ('discard', 'file', 'file', 'discard')[i % 4])
-        launches += len(row["attempts"])
-        if "error" in row or not row.get("usable") or not row.get("stable"):
-            failures += 1
-    print("64 profiles,", launches, "processes,", failures, "failed usability or startup checks")
+        for position, pause in enumerate([first, 2-first], 1):
+            row = observe(pair, position, pause)
+            processes += len(row["attempts"])
+            if "error" in row:
+                failures += 1
+    print("64 pairs,", processes, "connections,", failures, "failed sessions")
     sys.exit(int(failures != 0))
 
 
