@@ -43,14 +43,59 @@ class DriverTests(unittest.TestCase):
         b = Browser(None, Lab(), 'trial')
         b.ui = 'settings'
         b.new = Mock(return_value='new')
-        b.evaluate = Mock(side_effect=[False, True, False, True, True])
+        b.evaluate = Mock(side_effect=[False, True, False, True, 11])
         with patch('lab.time.sleep'):
             self.assertEqual(b.new_source(), 'new')
         self.assertEqual([c.args[0] for c in b.evaluate.call_args_list],
                          ['new', 'new', 'settings', 'new', 'settings'])
         b.new.assert_called_once()
+        self.assertEqual(b.sources, {'new': 11})
         self.assertIn('native', release_trials.CASES)
         self.assertIn('native --immediate', release_trials.CASES)
+
+    def test_interrupted_account_source_needs_independent_proof(self):
+        # A non-selected batch member can be removed before its BiDi
+        # navigate reply. Keep the error unless Firefox confirms the transfer.
+        for error, message, closed, events, accepted in [
+            ('unknown error', '', True, [[11, 'default', 'NS_ERROR_ABORT'], [13, 'A', 'start']], True),
+            ('unknown error', '', True, [[11, 'default', 'NS_ERROR_ABORT']], False),
+            ('unknown error', '', True, [[11, 'default', 'other'], [13, 'A', 'start']], False),
+            ('unknown error', '', False, [[11, 'default', 'NS_ERROR_ABORT'], [13, 'A', 'start']], False),
+            ('unknown error', '', True, [[12, 'default', 'NS_ERROR_ABORT'], [13, 'A', 'start']], False),
+            ('unknown error', '', True, [[11, 'default', 'NS_ERROR_ABORT'], [13, 'default', 'start']], False),
+            ('no such frame', '', True, [[11, 'default', 'NS_ERROR_ABORT'], [13, 'A', 'start']], False),
+            ('unknown error', 'NS_ERROR_FAILURE', True, [[11, 'default', 'NS_ERROR_ABORT'], [13, 'A', 'start']], False)
+        ]:
+            with self.subTest(error=error, message=message, closed=closed, events=events):
+                b = self.driver(error, message)
+                b.ui, b.stores = 'settings', {'A': 'store-A'}
+                b.new = Mock(return_value='new')
+                b.evaluate = Mock(side_effect=[True, True, 11] + [[closed, events]] * 3)
+                b.trace.watch(b)
+                ctx = b.new_source()
+                if accepted:
+                    b.go(ctx, 'http://a.test/pair-A', 'none')
+                    self.assertEqual(len(b.lab.hits(kind='navigate-interrupted')), 1)
+                    self.assertIn('http://a.test/pair-A', b.evaluate.call_args.args[1])
+                else:
+                    with patch('diagnostics.time') as clock, self.assertRaises(DriverError):
+                        clock.monotonic.side_effect = [0, 0, 1]
+                        b.go(ctx, 'http://a.test/pair-A', 'none')
+                b.socket.send.assert_called_once()
+
+    def test_delayed_abort_is_observed_without_resending_navigation(self):
+        b = self.driver('unknown error', '')
+        b.ui, b.stores = 'settings', {'A': 'store-A'}
+        b.new = Mock(return_value='new')
+        b.evaluate = Mock(side_effect=[True, True, 11, [True, []],
+                                      [True, [[11, 'default', 'NS_BINDING_ABORTED'], [13, 'A', 'start']]]])
+        b.trace.watch(b)
+        with patch('diagnostics.time.sleep') as sleep:
+            b.go(b.new_source(), 'http://a.test/pair-A', 'none')
+        sleep.assert_called_once()
+        b.socket.send.assert_called_once()
+        self.assertFalse(b.sources)
+        self.assertEqual(b.lab.hits(kind='navigate-interrupted')[0]['code'], 'NS_BINDING_ABORTED')
 
     def test_native_variants_check_both_destinations(self):
         for immediate in (False, True):

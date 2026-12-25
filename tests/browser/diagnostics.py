@@ -34,9 +34,22 @@ WATCH = """(() => {
     });
     browser.tabs.onActivated.addListener(t => record('active',t.tabId,t.previousTabId));
     browser.tabs.onRemoved.addListener(id => record('removed',id));
+    // Keep exact synthetic URLs inside this disposable page for correlation
+    // only. Never include these records in the snapshot sent to CI.
+    const channels = [];
+    window.trialTransfer = (id,url) => [
+        events.some(([,kind,tabId]) => kind === 'removed' && tabId === id),
+        channels.filter(c => c.url === url).map(c => c.fields)
+    ];
     for (const name of ['onBeforeRequest','onBeforeRedirect','onErrorOccurred','onCompleted']) {
         browser.webRequest[name].addListener(d => {
-            record(name,d.tabId,store(d.cookieStoreId),page(d.url),d.statusCode);
+            const owner = store(d.cookieStoreId);
+            const abort = ['NS_ERROR_ABORT','NS_BINDING_ABORTED'].includes(d.error) ? d.error : null;
+            record(name,d.tabId,owner,page(d.url),abort || d.statusCode);
+            if (name === 'onBeforeRequest' || abort) {
+                if (channels.length === 48) channels.shift();
+                channels.push({url:d.url,fields:[d.tabId,owner,abort || 'start']});
+            }
         },{urls:['*://*.test/*'],types:['main_frame']});
     }
     return true;
@@ -72,6 +85,28 @@ class Trace:
         labels = {value: key for key, value in browser.stores.items() if key in ('A', 'B')}
         browser.evaluate(browser.ui, WATCH.replace('STORE_LABELS', json.dumps(labels)))
         self.browser = browser
+
+    def replacement_abort(self, source, url):
+        """A missing BiDi reason alone is never evidence of a replacement."""
+        if not self.browser or source is None:
+            return None
+        b = self.browser
+        expression = f'window.trialTransfer({source},{json.dumps(url)})'
+        # Firefox may deliver the cancellation after it has closed the source.
+        # Only collect events for the one issued command. Never repeat the GET.
+        end = time.monotonic() + 0.5
+        while True:
+            closed, rows = b.evaluate(b.ui, expression)
+            if not closed:
+                return None
+            aborted = [code for tab, store, code in rows if tab == source and store == 'default'
+                       and code in ('NS_ERROR_ABORT', 'NS_BINDING_ABORTED')]
+            if len(aborted) == 1 and any(tab != source and owner in ('A', 'B') and code == 'start'
+                                         for tab, owner, code in rows):
+                return aborted[0]
+            if time.monotonic() >= end:
+                return None
+            time.sleep(0.05)
 
     def __enter__(self):
         return self

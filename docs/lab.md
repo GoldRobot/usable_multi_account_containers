@@ -54,6 +54,8 @@ Run `product.py --case native` using the browser and package options above. Veri
 
 In the job log, find the trial name and the **Firefox failure** line on standard error. Check the phase and last WebDriver command first. Startup and restart failures precede scenario navigation. A missing initial context can trigger a fresh Windows launch before tests only. A navigation interruption such as `NS_ERROR_ABORT` is common during replacement. Look for independent evidence of the intended outcome.
 
+If a prepared source disappears before WebDriver supplies an error code, the observer can correlate the same URL and source tab with Firefox's cancellation event and a new request in a different store. It checks already issued traffic for at most half a second after removal. Missing evidence fails the command. No navigation is replayed. The tab, document, proxy and concurrency checks still have to pass.
+
 The marks and traffic lists use milliseconds from the start of the lab. Browser events use milliseconds since attaching the observer in the disposable settings tab. The trace records only selected fields and short synthetic labels. A socket timeout or a closed observer can leave browser details unavailable. A missing trace cannot establish a successful transfer. Keep the original failure and investigate before repeating a job. See the [verification record](../specs/changes/firefox-trial-evidence.md).
 
 ## Product observations

@@ -29,6 +29,7 @@ class Browser:
         self.socket = client
         self.lab = lab
         self.trace = trace or Trace(lab)
+        self.sources = {}
         self.number = 0
         self.extension = "moz-extension://" + addon_uuid + "/"
 
@@ -72,25 +73,35 @@ class Browser:
                 document.readyState==='complete' && !document.hidden && !window.opener""") and self.evaluate(
                 self.ui, """browser.tabs.query({currentWindow:true,active:true}).then(([t]) =>
                     t?.url==='about:blank' && t.status==='complete' &&
-                    t.cookieStoreId==='firefox-default' && t.openerTabId==null)""")
-        until(ready, "active default blank source", timeout=9)
-        self.trace.mark("source ready")
+                    t.cookieStoreId==='firefox-default' && t.openerTabId==null && t.id)""")
+        self.sources[ctx] = until(ready, "active default blank source", timeout=9)
+        self.trace.mark("source ready", self.sources[ctx])
         self.trace.phase = "navigation"
         return ctx
 
     def go(self, ctx, url, wait="complete"):
+        source = self.sources.pop(ctx, None)
         if wait == "none":
             self.trace.phase = "navigation"
             self.trace.mark("navigate")
         try:
             return self.call("browsingContext.navigate", context=ctx, url=url, wait=wait)
         except DriverError as exc:
-            if wait != "none" or exc.error != "unknown error" or exc.code not in ("NS_ERROR_ABORT", "NS_BINDING_ABORTED"):
+            if wait != "none" or exc.error != "unknown error":
+                raise
+            code = exc.code
+            if code is None:
+                with contextlib.suppress(DriverError):
+                    code = self.trace.replacement_abort(source, url)
+                self.trace.command = "browsingContext.navigate"
+                if code:
+                    self.trace.mark("Firefox confirmed replacement", source)
+            if code not in ("NS_ERROR_ABORT", "NS_BINDING_ABORTED"):
                 raise
             # Firefox canceled the original channel. The trial must still
             # independently verify the replacement or the intended block.
-            self.trace.mark("interrupted", exc.code)
-            self.lab.record("runner", "navigate-interrupted", code=exc.code)
+            self.trace.mark("interrupted", code)
+            self.lab.record("runner", "navigate-interrupted", code=code)
 
     def evaluate(self, context, expr):
         result = self.call("script.evaluate", target={"context": context}, awaitPromise=True,
