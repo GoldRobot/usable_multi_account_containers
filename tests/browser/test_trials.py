@@ -1,5 +1,5 @@
 """Deterministic controls for the same driver and checks used by the Firefox trials."""
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 from types import SimpleNamespace
@@ -85,17 +85,54 @@ class DriverTests(unittest.TestCase):
         output = StringIO()
         with redirect_stderr(output), self.assertRaisesRegex(AssertionError, 'original failure'):
             with b.trace:
+                b.ui, b.stores = 'settings', {'A': 'store-A'}
+                b.evaluate = Mock(side_effect=[True, RuntimeError('observer secret')])
+                b.trace.watch(b)
                 b.trace.phase = 'navigation'
                 b.go('source', 'http://secret.test/', 'none')
-                b.ui = 'settings'
-                b.evaluate = Mock(side_effect=RuntimeError('observer secret'))
                 raise AssertionError('original failure secret')
         log = output.getvalue()
         self.assertNotIn('secret', log)
         self.assertIn('NS_ERROR_ABORT', log)
         self.assertIn('land', log)
         self.assertIn('navigation', log)
+        self.assertIn('unavailable', log)
         self.assertLess(len(log), 8192)
+
+    def test_tab_failure_keeps_evidence_and_deadline(self):
+        b = Browser(None, Lab(), 'trial')
+        b.ui, b.stores = 'settings', {'A': 'store-A'}
+        snapshot = dict(tabs=[[2, 'A', False, 'complete', 'restored', None]],
+                        events=[[125, 'active', 1, 3]])
+        b.evaluate = Mock(side_effect=[True, None, snapshot])
+        output = StringIO()
+        with redirect_stderr(output), self.assertRaisesRegex(AssertionError, 'complete tab in A'):
+            with b.trace:
+                b.trace.watch(b)
+                with patch('lab.time') as clock:
+                    clock.monotonic.side_effect = [0, 0, 9.01]
+                    scenarios.tab_for(b, 'http://a.test/restored', 'A', foreground=True)
+        report = json.loads(output.getvalue().removeprefix('Firefox failure '))
+        self.assertEqual(report['browser'], snapshot)
+        self.assertEqual(report['phase'], 'navigation')
+        self.assertEqual(report['marks'][-1][1:], ['waiting for tab', 'A', True])
+
+    def test_ci_keeps_a_failed_trial_and_runs_the_rest_once(self):
+        commands = []
+        def run(cmd, **kwargs):
+            self.assertNotIn('stderr', kwargs)
+            commands.append(cmd)
+            return SimpleNamespace(returncode=int(len(commands) == 1))
+        with (patch('sys.argv', ['release_trials.py', '--firefox', 'firefox']),
+              patch('release_trials.Path.glob', return_value=['test.xpi']),
+              patch('release_trials.subprocess.run', side_effect=run),
+              redirect_stdout(StringIO()), self.assertRaisesRegex(SystemExit, 'Failed Firefox trials: native')):
+            release_trials.main()
+        product = [c for c in commands if c[1] == 'tests/browser/product.py']
+        self.assertEqual(sum('--immediate' in c for c in product), 1)
+        self.assertEqual(sum('native' in c for c in product), 2)
+        self.assertEqual(sum('redirect' in c for c in product), 1)
+        self.assertEqual(commands[-1][commands[-1].index('--case') + 1], 'frame')
 
     def test_startup_setup_and_navigation_are_distinct(self):
         for phase in ('startup', 'setup', 'navigation'):

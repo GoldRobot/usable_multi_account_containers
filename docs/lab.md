@@ -48,6 +48,14 @@ The default product is `dist/umac-0.1.0.xpi`. Use `--addon` for another XPI or u
 
 `--doh` uses TRR-only mode with a disposable HTTPS DNS server returning loopback A records for the test names. It requires a real browser lookup of a control name. Without this option, `network.dns.localDomains` maps the generated names. Neither mode monitors the operating system resolver, outbound attempts, IPv6 or UDP. The driver accepts a BiDi interruption on a cancelled navigation and requires separate outcome evidence. It does not treat an interrupted command as proof of protection.
 
+## Diagnosing a Firefox trial failure
+
+Run `product.py --case native` using the browser and package options above. Verify a ready default blank with no opener, then check the selected tab, displayed title and proxy before and after Firefox assignment removal. Repeat with `--case native --immediate` in a new profile to exercise navigation immediately after tab creation. Both cases run in CI. For `--case redirect`, Firefox must report the 302 in A and complete the landing document in B. The lab checks both endpoint hits in order after the observation interval.
+
+In the job log, find the trial name and the **Firefox failure** line on standard error. Check the phase and last WebDriver command first. Startup and restart failures precede scenario navigation. A missing initial context can trigger a fresh Windows launch before tests only. A navigation interruption such as `NS_ERROR_ABORT` is common during replacement. Look for independent evidence of the intended outcome.
+
+The marks and traffic lists use milliseconds from the start of the lab. Browser events use milliseconds since attaching the observer in the disposable settings tab. The trace records only selected fields and short synthetic labels. A socket timeout or a closed observer can leave browser details unavailable. A missing trace cannot establish a successful transfer. Keep the original failure and investigate before repeating a job. See the [verification record](../specs/changes/firefox-trial-evidence.md).
+
 ## Product observations
 
 The [measured runs](../tests/browser/evidence.json) identify four development packages of version 0.1.0 by full SHA-256. The product driver completed 66 scoped trials across these builds. Four initial attempts were interrupted by the driver and one additional trial failed its notification check. Independent cache, forwarding and DNS probes have separate outcomes. These observations apply to those bytes. Run the cases again after changing the build. The event summaries begin after calibration and omit random host suffixes, request identifiers and all credentials. Time values are seconds from trial start. A null account means no proxy login was seen. The two unextended hint controls both caused a direct TCP accept without a GET. The DoH control also observed the destination A and AAAA queries.

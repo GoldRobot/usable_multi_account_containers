@@ -66,6 +66,7 @@ class Browser:
         """Observe the newly created foreground blank without forcing focus."""
         self.trace.phase = "source readiness"
         ctx = self.new()
+
         def ready():
             return self.evaluate(ctx, """location.href==='about:blank' &&
                 document.readyState==='complete' && !document.hidden && !window.opener""") and self.evaluate(
@@ -74,6 +75,7 @@ class Browser:
                     t.cookieStoreId==='firefox-default' && t.openerTabId==null)""")
         until(ready, "active default blank source", timeout=9)
         self.trace.mark("source ready")
+        self.trace.phase = "navigation"
         return ctx
 
     def go(self, ctx, url, wait="complete"):
@@ -83,7 +85,7 @@ class Browser:
         try:
             return self.call("browsingContext.navigate", context=ctx, url=url, wait=wait)
         except DriverError as exc:
-            if wait != "none" or exc.code not in ("NS_ERROR_ABORT", "NS_BINDING_ABORTED"):
+            if wait != "none" or exc.error != "unknown error" or exc.code not in ("NS_ERROR_ABORT", "NS_BINDING_ABORTED"):
                 raise
             # Firefox canceled the original channel. The trial must still
             # independently verify the replacement or the intended block.

@@ -24,10 +24,10 @@ WATCH = """(() => {
         } catch {}
         return 'other';
     };
-    const store = id => id === 'firefox-default' ? 'default' : stores[id] || 'other';
     const stores = STORE_LABELS;
+    const store = id => id === 'firefox-default' ? 'default' : stores[id] || 'other';
     const tab = t => [t.id,store(t.cookieStoreId),t.active,t.status,page(t.url),t.openerTabId];
-    window.trialSnapshot = async () => ({tabs:(await browser.tabs.query({})).map(tab),events});
+    window.trialSnapshot = async () => ({tabs:(await browser.tabs.query({})).slice(-24).map(tab),events});
     browser.tabs.onCreated.addListener(t => record('created',...tab(t)));
     browser.tabs.onUpdated.addListener((id,change,t) => {
         if (change.url || change.status) record('updated',...tab(t));
