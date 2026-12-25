@@ -37,7 +37,7 @@ Get-FileHash dist/umac-0.1.0.xpi -Algorithm SHA256
 
 Lint fetches the pinned web-ext tool through npx if absent. The builder checks the manifest identity, version and private-window policy, rejects unexpected package files, normalizes line endings and ZIP metadata, and prints the unsigned checksum. It reads only `src/`. All browser fixtures, credentials generated during tests, logs, signing material and build tools remain outside the XPI.
 
-The [Firefox lab guide](docs/lab.md#diagnosing-a-firefox-trial-failure) explains startup messages in CI. The Windows test launcher waits two seconds after Firefox advertises its WebDriver port. It can replace a fresh process with a persistently missing first tab ID before the test starts. Restart checks and functional tests run once.
+The [Firefox lab guide](docs/lab.md#diagnosing-a-firefox-trial-failure) explains startup messages in CI. The Windows test launcher sends Firefox output to separate disposable files and waits two seconds after Firefox advertises its WebDriver port. It can replace a fresh process with a persistently missing first tab ID before the test starts. Restart checks and functional tests run once.
 
 ## Try it in a disposable profile
 

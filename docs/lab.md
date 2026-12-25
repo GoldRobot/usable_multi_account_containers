@@ -54,6 +54,8 @@ Run `product.py --case native` using the browser and package options above. Veri
 
 In the job log, find the trial name and the **Firefox failure** line on standard error. Check the phase and last WebDriver command first. Startup and restart failures precede scenario navigation. A navigation interruption such as `NS_ERROR_ABORT` is common during replacement. Look for independent evidence of the intended outcome.
 
+On Windows, the launcher gives each Firefox process [separate disposable output files](../specs/changes/windows-firefox-output.md) outside the profile. It removes `MOZ_LOG` and `MOZ_LOG_FILE` from the child's environment and deletes the files after exit or failed launch. Raw Firefox output stays out of logs and artifacts. Linux still directs both streams to the null device. On both systems the Python launcher reports sanitized diagnostics on its own standard error.
+
 Each **Firefox startup** line summarizes one attempt. `empty` means Firefox listed no tabs. `null` means the first tab had no WebDriver ID. `id` means the launcher can check the document. The launcher waits for a complete document and verifies the first ID again before setup. A fresh launch requires `about:blank`. Restart checks can use a restored document.
 
 Count `relaunch` lines for discarded starts and `recovered` lines for sessions that reached setup after a relaunch. `ready` means the first process reached setup. A session can show a transient miss in `first` and still finish with `last` set to `id`. `samples` counts tree reads while looking for the first ID. `elapsed_ms` measures startup for that attempt. Investigate `exhausted` or `failed` alongside the failure trace. Startup success alone says nothing about the functional result.
