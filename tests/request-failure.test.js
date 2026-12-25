@@ -112,6 +112,19 @@ test('NET-005 aborted loads, forms, private tabs and policy refusals cannot be r
   }
 });
 
+test('SET-010 changing a limit invalidates Retry without resending the failed request',async()=>{
+  const {begin,request,fail,current,retry,message,actions}=await fixture();
+  const d=request(1,'limit');
+  begin(d);
+  fail(d);
+  const old=await current();
+  assert.equal(old.canRetry,true);
+  assert.ok((await message('setLimit',{revision:old.revision,id:'W',limit:false})).message);
+  assert.ok((await retry(old)).error);
+  assert.ok(!(await current()).canRetry);
+  assert.deepEqual(actions,[]);
+});
+
 test('NET-005 a required proxy cannot silently change or disappear before or during a retry',async()=>{
   for (const change of ['removed','different','identity','during','firefox']) {
     const {api,begin,request,fail,current,retry,tabs,message,actions}=await fixture();

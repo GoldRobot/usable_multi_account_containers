@@ -85,3 +85,15 @@ Start unchecked. Allow individual choices and Select all eligible rules. Preview
 **Given** a Work rule for `www.example.org` and no rule for `example.org`, **when** applying its rename, **then** the same ID targets Work on `example.org` and its subdomains. An existing Personal domain at the parent blocks this change even if hidden.
 
 Checks · [SET-009 classify](../tests/domain-rules.test.js) · [SET-009 rename](../tests/domain-rules.test.js) · [SET-009 nested](../tests/domain-rules.test.js) · [SET-009 all selections](../tests/domain-rules.test.js) · [SET-009 stale](../tests/domain-rules.test.js) · [SET-009 Sync](../tests/domain-rules.test.js) · [trial](../tests/browser/domain_rules.py) · [paired](../tests/browser/domain_rules.py)
+
+## SET-010 Toolbar container actions
+
+Show [one row per available Firefox container](changes/toolbar-container-actions.md) below the current container, including from No Container, blank, loading and failed tabs. Keep Firefox order, icons and colours. Highlight the current container and scroll long lists. Exclude No Container, deleted identities, private windows and link or tab menu previews. Offer Settings when no named containers exist.
+
+Clicking the name or **Limit** checkbox changes only that container’s [existing limit](routing.md#route-003-automatic-priority). Explain both states on hover and keyboard focus. Verify the identity, revision and write access, save once and read back the change. Preserve the popup, focus, list position and open tabs. Recheck Reopen once and recalculate any assignment draft for the same destination. A settings change invalidates prior retry and undo actions. Keep the existing backup and [opt-in Sync](sync.md#sync-001-optional-sharing) formats and defaults.
+
+**Given** only a No Container tab, **when** checking Work, **then** Work becomes limited without opening a tab. Clicking **＋** on Work opens one Work tab, closes the popup and preserves the limit.
+
+**Given** a stale row or failed write, **when** changing the limit, **then** show the error and refresh the stored state. During a read-only Sync pause, disable limit changes and leave new tabs available.
+
+Checks · [SET-010 change one limit](../tests/toolbar.test.js) · [SET-010 reject stale](../tests/toolbar.test.js) · [SET-010 disappearing](../tests/toolbar.test.js) · [SET-010 storage refusal](../tests/toolbar.test.js) · [SET-010 update unmatched](../tests/toolbar.test.js) · [SET-010 backup keeps](../tests/toolbar.test.js) · [SET-010 sync the limit](../tests/toolbar.test.js) · [SET-010 read-only](../tests/toolbar.test.js) · [SET-010 saving a limit](../tests/toolbar.test.js) · [SET-010 changing a limit](../tests/request-failure.test.js) · [container_actions](../tests/browser/popup_loading.py) · [trial](../tests/browser/popup_loading.py) · [trial](../tests/browser/page_failure.py) · [incompatible](../tests/browser/settings_sync.py) · [trial](../tests/browser/sync_pair.py)

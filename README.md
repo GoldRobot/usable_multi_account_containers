@@ -50,6 +50,15 @@ The [Sync download checks](docs/lab.md#sync-downloads) distinguish delayed Firef
 5. Under **Site rules** add assignments or global inheritance entries. Enter a hostname. Assignments also accept full HTTP and HTTPS addresses. New rules and **Assign and reopen** default to **Domain and subdomains**. IP addresses and single labels use **Exact host**. Editing an existing rule preserves its match mode. Search, filter and select UMAC rows to edit, enable, disable or delete them in bulk. Review the confirmation before deleting a rule.
 6. Use **Rule tester** before navigating. It lists Firefox, UMAC assignment and UMAC inheritance matches separately, including inactive and disabled rules. It shows the winning route, network consequences and permitted one-time choices without contacting the destination.
 
+## Toolbar container actions
+
+Open **Containers** on the Firefox toolbar. Each container has its own **Limit** checkbox and **＋** button, even if your only tab is in No Container. The current container is highlighted.
+
+- Click the name or checkbox to change **Limit to designated sites** immediately. The popup stays open so you can change several containers. Existing tabs stay where they are.
+- Click **＋** to open a new tab in that container. This closes the popup and keeps the checkbox unchanged.
+
+When [no rule matches](#how-routing-works), check **Limit** to send the next navigation to No Container. Leave it unchecked to stay in that container with its cookies and network settings. This is the same setting as **Settings → Containers → Routing**. It follows your existing backup and Firefox Sync choices.
+
 ## Default container for new rules
 
 In **Settings → Containers**, click ☆ beside one container. The filled star ★ marks the **Default for new rules**. Click a different star to move it or the filled star to clear it. A new installation or an upgrade from a version before 0.2.5 starts without a star. Later updates keep your choice.

@@ -65,7 +65,7 @@ async function save(settings,{verify=()=>true,readBack=false}={}) {
       const stored=await b.storage.local.get('settings').catch(()=>null);
       if (!equal(stored?.settings,next)) {
         if (equal(stored?.settings,model.settings))
-          throw Error('The assignment was not saved. Check local storage and try again.');
+          throw Error('The change was not saved. Check local storage and try again.');
         fatal='Routing stopped. Could not verify the saved settings. Restart the extension and review the rules.';
         throw Error(fatal);
       }
@@ -305,6 +305,17 @@ async function domainCommand(m) {
   return {items,token};
 }
 
+async function liveContainer({id,revision}) {
+  if (revision!==undefined && revision!==model.revision)
+    throw Error('Settings changed. Review the container again.');
+  const row=model.settings.containers.find(c=>c.id===id && !c.missing);
+  // Firefox may have removed or renamed this identity before delivering its event.
+  const live=row && (await identities.query({})).find(c=>c.cookieStoreId===id);
+  if (!live || live.name.trim()!==row.name || live.color!==row.color || live.icon!==row.icon)
+    throw Error('The container changed or is no longer available. Review the list again.');
+  return row;
+}
+
 async function dispatch(m,sender) {
   if (m.op==='state') return state();
   if (fatal || !model.settings) throw Error(fatal || 'Settings unavailable.');
@@ -325,6 +336,20 @@ async function dispatch(m,sender) {
   if (['identity','save','restore'].includes(m.op) && m.revision!==model.revision)
     throw Error('Settings changed. Reload and review before saving.');
   switch (m.op) {
+    case 'setLimit': {
+      shared.writable();
+      if (sender.url!==b.runtime.getURL('ui/popup.html') || typeof m.limit!=='boolean' ||
+          m.revision===undefined)
+        throw Error('Settings changed. Review the container again.');
+      await normalTab(m.tabId);
+      const row=await liveContainer(m);
+      // The popup has only a redacted snapshot. Patch the full local model by identity.
+      if (row.limit!==m.limit) {
+        const containers=model.settings.containers.map(c=>c===row?{...c,limit:m.limit}:c);
+        await save({...model.settings,containers},{readBack:true});
+      }
+      return {revision:model.revision,message:'Container limit saved.'};
+    }
     case 'save': {
       const next=validate(m.settings);
       const live=model.settings.containers.filter(c=>!c.missing);
@@ -368,7 +393,7 @@ async function dispatch(m,sender) {
       return {message:'Assignment undone. Existing tabs kept.'};
     }
     case 'open':
-      if (!model.settings.containers.some(c=>c.id===m.id && !c.missing)) throw Error('Choose a named container.');
+      await liveContainer(m);
       await b.tabs.create({cookieStoreId:m.id});
       return {message:'Opened a container tab.'};
     default: throw Error('Unknown command.');

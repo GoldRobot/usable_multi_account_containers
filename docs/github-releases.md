@@ -4,6 +4,12 @@ The GitHub repository is public. Anyone can download the XPI. Mozilla signs the 
 
 Start with persistent **test profiles**. A Mozilla signature verifies the package. Network isolation still has [open acceptance checks](acceptance.md), particularly for the first connections on startup. Keep sensitive traffic out of the test profiles.
 
+## Updating to 0.2.9
+
+Choose **about:addons → gear → Check for Updates**. Open the [toolbar popup](../README.md#toolbar-container-actions) from any regular tab. Click a container’s name or **Limit** checkbox to change its routing limit. Click **＋** to open a tab in that container.
+
+Existing limits, rules, proxy settings and Sync preferences are preserved. No new permissions or migration are required. The signed update checks start from 0.2.8 with one limited and one unrestricted container and compare every toolbar row against saved settings after updating and restarting Firefox.
+
 ## Updating to 0.2.8
 
 Review **Settings → Containers → Routing → Limit to designated sites** for each container. When no rule matches, an unchecked container now keeps links, typed or pasted addresses, new tabs and redirects with its cookies and network settings. Check the box to open those destinations in No Container. Firefox assignments, inheritance and local assignments still take priority. See [How routing works](../README.md#how-routing-works).

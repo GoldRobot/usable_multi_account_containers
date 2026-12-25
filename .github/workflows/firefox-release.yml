@@ -9,7 +9,7 @@ on:
       tag:
         description: Candidate version tag (tests only by default)
         required: true
-        default: v0.2.8
+        default: v0.2.9
         type: string
       publish_existing_tag:
         description: Publish this version after all checks pass
@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.2.8' }}
+  TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.2.9' }}
 
 jobs:
   verify:
@@ -323,7 +323,17 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "target=$TAG" >> "$GITHUB_OUTPUT"
           notes="Experimental. Download the signed XPI and install it from about:addons. See docs/acceptance.md before relying on proxy isolation."
-          if [[ "$TAG" == v0.2.8 ]]; then
+          if [[ "$TAG" == v0.2.9 ]]; then
+            notes="Open the **Containers** toolbar popup to see every container, even from No Container. Click **Limit** in a row to change **Limit to designated sites** immediately. The popup stays open so you can change several containers. Click **＋** to open a new tab in that container.
+
+          Existing tabs stay open. When no rule matches, checked containers send the next navigation to No Container. Unchecked containers keep it with their cookies and network settings.
+
+          Your existing limits, rules and proxy settings are preserved. Limit changes use Firefox Sync if you already enabled it. No new permissions or migration are required.
+
+          To update, choose **about:addons → gear → Check for Updates**.
+
+          $notes"
+          elif [[ "$TAG" == v0.2.8 ]]; then
             notes="**Limit to designated sites** now controls automatic routing. With the box unchecked, links, typed or pasted addresses, new tabs and redirects stay in the source container when no rule matches. They use that container’s cookies and network settings.
 
           **Existing unchecked containers change behavior.** To open unmatched sites in No Container, check **Settings → Containers → Routing → Limit to designated sites** for each affected container.

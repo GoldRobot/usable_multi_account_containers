@@ -16,7 +16,7 @@ from downloads import download_result
 from firefox import manifest_for, session
 from firefox_priority import verify_addon
 from lab import Lab, require, until
-from signed_install import browser_window, install, ID
+from signed_install import browser_window, install, toolbar_limits, ID
 
 
 WORK = 'Lab Work'
@@ -113,6 +113,7 @@ def incompatible(b, base, check):
     before = state(b)
     before_store = ui(b, 'browser.storage.local.get("settings")')
     deliver(b, base, 2, 999)
+    toolbar_limits(b, before['settings'], read_only=True)
     edit = dict(op='save', settings=before['settings'], revision=state(b)['revision'])
     edit['settings']['keepOriginalTab'] = False
     response = ui(b, 'browser.runtime.sendMessage(%s)' % json.dumps(edit))

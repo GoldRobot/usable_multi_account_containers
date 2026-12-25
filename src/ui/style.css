@@ -147,6 +147,34 @@ dialog::backdrop { background:#081a2563 }
 .popup .section { margin-top:.3rem; padding-top:.7rem; border-top:1px solid var(--line) }
 .popup .actions > select { flex:1 }
 .popup .route { margin-top:.4rem; background:var(--canvas) }
+.store-list { --limit-col:3.5rem; --open-col:4.4rem; min-width:0 }
+#containers {
+  max-height:14.5rem; overflow:auto; overscroll-behavior:contain;
+  border:1px solid var(--line); border-radius:10px; scroll-padding-top:2rem;
+}
+.store-head,.store-row {
+  display:grid; grid-template-columns:minmax(0,1fr) var(--limit-col) var(--open-col);
+  align-items:center;
+}
+.store-head {
+  position:sticky; top:0; z-index:1; padding-block:.35rem; padding-inline-start:.7rem;
+  font-size:.86em; font-weight:600; color:var(--soft); background:var(--canvas);
+}
+.store-head span,.store-row input,.store-open { justify-self:center }
+.limit-heading { cursor:help; text-decoration:underline dotted; text-underline-offset:.2em }
+.store-row { border-top:1px solid var(--line); min-height:2.6rem }
+.store-row[aria-current=true] { background:var(--tint); box-shadow:inset 3px 0 var(--accent) }
+.store-row label {
+  display:grid; grid-column:1/3; grid-template-columns:1.15rem minmax(0,1fr) var(--limit-col);
+  gap:0; align-items:center; padding-inline-start:.7rem; align-self:stretch;
+}
+.store-row label:has(input:enabled) { cursor:pointer }
+.store-icon { width:1.1rem; height:1.1rem; mask: center / contain no-repeat }
+.store-name { margin-inline-start:.55rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.store-open { width:2.2rem; height:1.85rem; padding:0; color:var(--accent); font:1.3rem/1 system-ui,sans-serif }
+.store-open:hover:enabled { background:var(--tint) }
+#limit-help { display:none; padding:.45rem .3rem 0 }
+.store-list:has(.limit-heading:hover,.limit-heading:focus-visible,input:focus-visible) #limit-help { display:block }
 .url { overflow-wrap:anywhere; max-height:4rem; overflow:auto; font: .85em/1.45 ui-monospace, monospace; color:var(--soft) }
 @media (max-width:980px) {
   .shell { display:block; padding:1.6rem }
