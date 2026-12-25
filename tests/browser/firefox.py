@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 import re
 import subprocess
-import sys
 import tempfile
 import time
 import uuid
@@ -13,7 +12,7 @@ import zipfile
 
 from websockets.sync.client import connect
 
-from diagnostics import Trace
+from diagnostics import Trace, startup_report
 from lab import IP, make_tls, require, until
 
 
@@ -202,10 +201,57 @@ def session(lab, args):
             yield driver
 
 
+def initial_tab_ready(driver, report, *, windows, restart):
+    """Only a confirmed missing first ID can make a fresh start retryable."""
+    def sample():
+        tabs = driver.tabs()
+        require(isinstance(tabs, list), "Invalid initial WebDriver tree")
+        ctx = None
+        state = "empty"
+        if tabs:
+            require(isinstance(tabs[0], dict) and "context" in tabs[0],
+                    "Malformed first WebDriver context")
+            ctx = tabs[0]["context"]
+            require(ctx is None or (isinstance(ctx, str) and ctx.strip()),
+                    "Invalid initial WebDriver context ID")
+            state = "null" if ctx is None else "id"
+        report.setdefault("first", state)
+        report["last"] = state
+        report["samples"] += 1
+        return ctx
+
+    ctx = sample()
+    if windows and ctx is None:
+        # A short confirmation catches a transient miss. A restart must
+        # keep its original session for the entire existing wait.
+        deadline = time.monotonic() + (15 if restart else 0.5)
+        while ctx is None and time.monotonic() < deadline:
+            time.sleep(0.05)
+            ctx = sample()
+    if ctx is None:
+        return False
+
+    # Read the original document without navigating or creating a substitute.
+    # A restart may restore a page from the previous session.
+    expression = "document.readyState === 'complete' && document.documentElement !== null"
+    if not restart:
+        expression += " && location.href === 'about:blank'"
+
+    def readable():
+        result = driver.evaluate(ctx, expression)
+        require(isinstance(result, bool), "Invalid initial document response")
+        return result
+
+    until(readable, "readable initial Firefox document", timeout=15)
+    require(driver.initial_context() == ctx, "Initial Firefox tab changed during startup")
+    return True
+
+
 @contextlib.contextmanager
 def browser_process(firefox, profile, addon_uuid, *, lab=None, headed=False, restart=False):
     """Retry only a Windows launch with no BiDi context, before any test operations."""
-    launches = 5 if os.name == "nt" and not restart else 1
+    windows = os.name == "nt"
+    launches = 5 if windows and not restart else 1
     for attempt in range(1, launches + 1):
         with contextlib.ExitStack() as stack, Trace(lab, attempt, restart) as trace:
             port_file = profile / "WebDriverBiDiServer.json"
@@ -235,28 +281,25 @@ def browser_process(firefox, profile, addon_uuid, *, lab=None, headed=False, res
                     return None
 
             stack.callback(stop)
-            port = until(debug_port, "WebDriver BiDi server", 35)
-            # On Windows the remote port can appear before browser startup completes.
-            if os.name == "nt":
-                time.sleep(2)
-            client = stack.enter_context(connect(f"ws://{IP}:{port}/session", proxy=None,
-                                                 open_timeout=10, close_timeout=2))
-            driver = Browser(client, lab, addon_uuid, trace)
-            caps = driver.call("session.new", capabilities={})["capabilities"]
-            if lab:
-                lab.record("runner", "firefox", version=caps["browserVersion"], os=caps["platformName"])
-            if restart and os.name == "nt":
-                # BiDi can connect before the first Windows tab has an ID.
-                # Keep the original process, session and profile for every restart check.
-                until(driver.initial_context, "initial WebDriver context after restart", 15)
-            elif not driver.initial_context():
-                require(attempt < launches, "Firefox returned no initial WebDriver context ID")
-                print(f"Firefox startup: Windows launch {attempt} returned no context ID. Restarting before tests.",
-                      file=sys.stderr)
-                with contextlib.suppress(Exception):
+            with startup_report(attempt, restart) as report:
+                port = until(debug_port, "WebDriver BiDi server", 35)
+                if windows and restart:
+                    time.sleep(2)
+                client = stack.enter_context(connect(f"ws://{IP}:{port}/session", proxy=None,
+                                                     open_timeout=10, close_timeout=2))
+                driver = Browser(client, lab, addon_uuid, trace)
+                caps = driver.call("session.new", capabilities={})["capabilities"]
+                if lab:
+                    lab.record("runner", "firefox", version=caps["browserVersion"], os=caps["platformName"])
+                if not initial_tab_ready(driver, report, windows=windows, restart=restart):
+                    if attempt == launches:
+                        report["result"] = "exhausted"
+                        raise AssertionError("Firefox returned no initial WebDriver context ID")
                     driver.call("browser.close")
-                    proc.wait(timeout=15)
-                continue
+                    require(proc.wait(timeout=15) == 0, "Failed Firefox launch did not exit cleanly")
+                    report["result"] = "relaunch"
+                    continue
+                report["result"] = "ready" if attempt == 1 else "recovered"
             # From here all failures propagate, including signed restart checks.
             trace.phase = "setup"
             trace.mark("initial context")

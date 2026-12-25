@@ -37,6 +37,8 @@ Get-FileHash dist/umac-0.1.0.xpi -Algorithm SHA256
 
 Lint fetches the pinned web-ext tool through npx if absent. The builder checks the manifest identity, version and private-window policy, rejects unexpected package files, normalizes line endings and ZIP metadata, and prints the unsigned checksum. It reads only `src/`. All browser fixtures, credentials generated during tests, logs, signing material and build tools remain outside the XPI.
 
+The [Firefox lab guide](docs/lab.md#diagnosing-a-firefox-trial-failure) explains startup messages in CI. On Windows the test launcher can replace a fresh Firefox process that has no usable first tab ID. This happens before the test starts. Restart checks and functional tests run once.
+
 ## Try it in a disposable profile
 
 1. Make a separate Firefox test profile using `about:profiles`. Disable other container managers there. Keep your everyday profile closed during controlled network tests.
