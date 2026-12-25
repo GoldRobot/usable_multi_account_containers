@@ -42,7 +42,9 @@ Compare unique trimmed names case-insensitively. Apply explicit old and new name
 
 **Given** an incoming Office link with no local match, **when** a request needs Office, **then** block it before any fallback until a valid local profile is configured.
 
-Checks · [SYNC-005 missing name](../tests/sync.test.js) · [SYNC-005 resolve a normalized](../tests/sync.test.js) · [SYNC-005 unconfigured](../tests/sync-pair.test.js) · [trial](../tests/browser/sync_pair.py)
+An incoming Office link with no local configuration must leave an unconfigured Office profile. For a known named store, verify the real tabless download failed, returned no page title and reached no lab endpoint.
+
+Checks · [SYNC-005 missing name](../tests/sync.test.js) · [SYNC-005 resolve a normalized](../tests/sync.test.js) · [SYNC-005 unconfigured](../tests/sync-pair.test.js) · [trial](../tests/browser/sync_pair.py) · [test_block_requires_all_network_evidence](../tests/browser/test_sync_download.py) · [test_delayed_callback_never_replays_download](../tests/browser/test_sync_download.py) · [incoming](../tests/browser/settings_sync.py)
 
 ## SYNC-006 Offline and conflicting changes
 
