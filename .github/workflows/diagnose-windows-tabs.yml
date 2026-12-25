@@ -1,4 +1,4 @@
-name: Windows tab investigation
+name: Windows initial context investigation
 on:
   push:
     branches: ['diagnostics/windows-tabs-fa1f2b0']
@@ -15,21 +15,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          path: probe
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: 9becd57a6c80bc4a5a72eec2894f8c8f6e9f6c56
+          path: lab
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - name: Rebuild the original unsigned development candidate
-        shell: bash
-        run: |
-          python -m pip install websockets==16.0
-          python tools/release.py build v0.2.7
-          python -c "from tools.release import package, fingerprint; assert fingerprint(package('dist/candidate/umac-0.2.7.xpi')) == '4f40482d6d96bfd332033a4d489a770b74751d4d7d714096850e186d654044e4'"
+      - run: python -m pip install websockets==16.0
       - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795
         id: firefox
         with:
           firefox-version: latest
-      - name: Run three independent observers on one Windows runner
+      - name: Measure 32 pairs of serial launches without loading an extension
         shell: bash
         env:
           FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
-        run: python -u tests/browser/diagnose_windows_tabs.py
+        run: python -u ../probe/tests/browser/observe_startup.py
+        working-directory: lab
