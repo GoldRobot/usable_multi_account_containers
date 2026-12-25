@@ -12,7 +12,7 @@ import zipfile
 
 from websockets.sync.client import connect
 
-from diagnostics import Trace, startup_report
+from diagnostics import Trace, startup_report, startup_window
 from lab import IP, make_tls, require, until
 
 
@@ -32,12 +32,17 @@ class Browser:
         self.number = 0
         self.extension = "moz-extension://" + addon_uuid + "/"
 
-    def call(self, method, **params):
+    def call(self, method, *, deadline=None, **params):
+        if deadline is not None and time.monotonic() >= deadline:
+            raise TimeoutError("Firefox observation deadline")
         self.trace.command = method
         self.number += 1
         self.socket.send(json.dumps(dict(id=self.number, method=method, params=params)))
         while True:
-            response = json.loads(self.socket.recv(timeout=20))
+            timeout = 20 if deadline is None else deadline - time.monotonic()
+            if timeout <= 0:
+                raise TimeoutError("Firefox observation deadline")
+            response = json.loads(self.socket.recv(timeout=timeout))
             if response.get("id") != self.number:
                 continue
             if response["type"] == "error":
@@ -102,8 +107,8 @@ class Browser:
             self.trace.mark("interrupted", code)
             self.lab.record("runner", "navigate-interrupted", code=code)
 
-    def evaluate(self, context, expr):
-        result = self.call("script.evaluate", target={"context": context}, awaitPromise=True,
+    def evaluate(self, context, expr, *, deadline=None):
+        result = self.call("script.evaluate", deadline=deadline, target={"context": context}, awaitPromise=True,
                            expression=f"(async()=>JSON.stringify(await ({expr})))()")
         if result["type"] != "success":
             raise DriverError("script.evaluate failed in " +
@@ -220,6 +225,7 @@ def initial_tab_ready(driver, report, *, windows, restart):
         report["samples"] += 1
         return ctx
 
+    report["stage"] = "tree"
     ctx = sample()
     if windows and ctx is None:
         # A short confirmation catches a transient miss. A restart must
@@ -229,10 +235,16 @@ def initial_tab_ready(driver, report, *, windows, restart):
             time.sleep(0.05)
             ctx = sample()
     if ctx is None:
+        # Freeze the decision before inspecting chrome. A window is never
+        # evidence that the original content document is usable.
+        report["stage"] = "observer"
+        report["window"] = startup_window(driver)
+        report["stage"] = "tree"
         return False
 
     # Read the original document without navigating or creating a substitute.
     # A restart may restore a page from the previous session.
+    report["stage"] = "document"
     expression = "document.readyState === 'complete' && document.documentElement !== null"
     if not restart:
         expression += " && location.href === 'about:blank'"
@@ -247,6 +259,11 @@ def initial_tab_ready(driver, report, *, windows, restart):
     return True
 
 
+def windows_startup_pause():
+    """The BiDi port can appear before Firefox attaches the first remote tab."""
+    time.sleep(2)
+
+
 @contextlib.contextmanager
 def browser_process(firefox, profile, addon_uuid, *, lab=None, headed=False, restart=False):
     """Retry only a Windows launch with no BiDi context, before any test operations."""
@@ -255,14 +272,10 @@ def browser_process(firefox, profile, addon_uuid, *, lab=None, headed=False, res
     for attempt in range(1, launches + 1):
         with contextlib.ExitStack() as stack, Trace(lab, attempt, restart) as trace:
             port_file = profile / "WebDriverBiDiServer.json"
-            port_file.unlink(missing_ok=True)
             command = [str(firefox), "--no-remote", "--profile", str(profile),
                        "--remote-debugging-port", "0"]
             if not headed:
                 command.append("--headless")
-            proc = subprocess.Popen(command + ["about:blank"],
-                                    env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS":"1"},
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
             def stop():
                 if proc.poll() is None:
@@ -280,25 +293,35 @@ def browser_process(firefox, profile, addon_uuid, *, lab=None, headed=False, res
                 except (FileNotFoundError, json.JSONDecodeError):
                     return None
 
-            stack.callback(stop)
             with startup_report(attempt, restart) as report:
+                port_file.unlink(missing_ok=True)
+                proc = subprocess.Popen(command + ["about:blank"],
+                                        env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS":"1"},
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                stack.callback(stop)
+                report["stage"] = "port"
                 port = until(debug_port, "WebDriver BiDi server", 35)
-                if windows and restart:
-                    time.sleep(2)
+                if windows:
+                    windows_startup_pause()
+                report["stage"] = "connect"
                 client = stack.enter_context(connect(f"ws://{IP}:{port}/session", proxy=None,
                                                      open_timeout=10, close_timeout=2))
                 driver = Browser(client, lab, addon_uuid, trace)
+                report["stage"] = "session"
                 caps = driver.call("session.new", capabilities={})["capabilities"]
                 if lab:
                     lab.record("runner", "firefox", version=caps["browserVersion"], os=caps["platformName"])
                 if not initial_tab_ready(driver, report, windows=windows, restart=restart):
                     if attempt == launches:
-                        report["result"] = "exhausted"
+                        if launches > 1:
+                            report["result"] = "exhausted"
                         raise AssertionError("Firefox returned no initial WebDriver context ID")
+                    report["stage"] = "close"
                     driver.call("browser.close")
                     require(proc.wait(timeout=15) == 0, "Failed Firefox launch did not exit cleanly")
                     report["result"] = "relaunch"
                     continue
+                report["stage"] = "ready"
                 report["result"] = "ready" if attempt == 1 else "recovered"
             # From here all failures propagate, including signed restart checks.
             trace.phase = "setup"
