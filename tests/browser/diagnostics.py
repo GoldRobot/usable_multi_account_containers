@@ -1,5 +1,6 @@
 """Bounded failure evidence for disposable Firefox trials. Never dump a BiDi reply."""
 from collections import deque
+from contextlib import contextmanager
 import json
 import sys
 import time
@@ -66,6 +67,20 @@ def traffic(lab):
     return [[round(e['t'] * 1000), e['endpoint'], e['kind'],
              e['path'] if e.get('path') in PATHS else '-']
             for e in lab.hits() if e['endpoint'] in ENDPOINTS and e['kind'] in KINDS][-32:]
+
+
+@contextmanager
+def startup_report(attempt, restart):
+    """One summary per process, including launches that never get a session."""
+    start = time.monotonic()
+    report = dict(mode="restart" if restart else "fresh", attempt=attempt,
+                  samples=0, result="failed")
+    try:
+        yield report
+    finally:
+        report["elapsed_ms"] = round(1000 * (time.monotonic() - start))
+        print("Firefox startup", json.dumps(report, separators=(",", ":")),
+              file=sys.stderr, flush=True)
 
 
 class Trace:
